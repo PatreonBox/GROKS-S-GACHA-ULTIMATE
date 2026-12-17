@@ -2,7 +2,7 @@ import {buildGate,buildNotice,buildShortfalls} from './build-feedback.js';
 import {compactStat} from './display-numbers.js';
 import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
 import {computerCost,computerCosts,computerHz,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
-import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
+import {housePlan,houseStars,skipRateLabel,towerSkipCost} from './kingdom-rules.js';
 import {playerCube} from './cube-catalog.js';
 import {gameCommand,isGameOwner} from './game-client.js';
 import {ico} from './icons.js';
@@ -164,7 +164,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(site){
    const seconds=Math.max(0,Math.ceil((site.endsAt-now)/1000)),gems=towerSkipCost(site,now);
    meter.value=Math.max(0,(now-site.startedAt)/Math.max(1,site.endsAt-site.startedAt));
-   time.textContent='Builders working · '+seconds+'s remaining';
+   time.textContent=seconds+'s remaining · '+skipRateLabel;
    get('[data-room-skip]').textContent=compactStat(gems);
    action('skip').disabled=working||!gems;
    buildGate(action('skip'),{gems},state().wallet);
@@ -260,9 +260,10 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    upgrade.hidden=busy||Boolean(broken)||!next;
    if(next){
     const locked=plot.tower.level<next.towerLevel;
-    upgrade.disabled=working||Boolean(house.upgrade)||locked;
-    upgrade.innerHTML=locked?'Requires Tower Level '+next.towerLevel:'<span>Upgrade to Level '+(pc.level+1)+'</span>'+roomCost(next,computerBuildMs[pc.level]);
-    buildGate(upgrade,locked?{}:next,funds);
+    const reason=house.upgrade?'Finish the house upgrade first.':locked?'Requires Tower Level '+next.towerLevel:'';
+    upgrade.disabled=working;
+    upgrade.innerHTML='<span>Upgrade to Level '+(pc.level+1)+'</span>'+(reason?'<span>'+reason+'</span>':roomCost(next,computerBuildMs[pc.level]));
+    buildGate(upgrade,next,funds,reason);
    }
    action('position').hidden=busy;action('relocate').hidden=busy||!plot.houses.some(h=>h.id!==house.id&&!h.computer&&!h.upgrade);
   }

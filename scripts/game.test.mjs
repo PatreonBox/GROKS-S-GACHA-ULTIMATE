@@ -67,7 +67,7 @@ import {playerXpTimeline,playerXpFrame} from '../web/player-progress-view.js';
 import {setupLevelUps} from '../web/level-up.js';
 import {dropAccess,dropEligible,dropAccessSummary} from '../web/drop-access.js';
 import {featureLevel,levelCue,packLevels,unlockedBetween} from '../web/level-access.js';
-import {buildingFootprint,buildingPlacementError,campfirePrice,collectForge,forgePlan,gemMine,gemMinePlan,housePlacementError,housePlan,insideFootprint,kingdomBounds,kingdomDaylight,kingdomStats,kingdomTrail,visitorSlots} from '../web/kingdom-rules.js';
+import {buildingFootprint,buildingPlacementError,campfirePrice,collectForge,forgePlan,gemMine,gemMinePlan,housePlacementError,housePlan,insideFootprint,kingdomBounds,kingdomDaylight,kingdomStats,kingdomTrail,towerSkipCost,visitorSlots} from '../web/kingdom-rules.js';
 import {computerPlan} from '../web/kingdom-computer.js';
 import {houseGeometry,houseResidentCapacity,houseRoomCells} from '../web/kingdom-house-layout.js';
 import {availableVisitorSlots,visitorEligible} from '../web/kingdom-visitor-catalog.js';
@@ -4056,13 +4056,21 @@ function addTowerTwoBuildings(kingdom,now){
  kingdom.houses[0].computer={level:1,cell:0,rotation:0,stored:0,work:0,since:now,playing:false};
 }
 
+test('Construction skips cost two gems per started ten seconds and stop charging on completion',()=>{
+ const now=100_000;
+ assert.equal(towerSkipCost(null,now),0);
+ for(const [left,price] of [[-1,0],[0,0],[1,2],[9999,2],[10_000,2],[10_001,4],[20_000,4],[30_000,6],[90_000,18]]){
+  assert.equal(towerSkipCost({endsAt:now+left},now),price);
+ }
+});
+
 test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 building, grants 600 XP once, and retains three lots',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open(),houses=[
   {id:'north',x:-8,z:-7,rotation:0},{id:'west',x:-8,z:7,rotation:1},{id:'east',x:8,z:7,rotation:0}
  ];
- f.store(player.id,w=>{w.playerXp=playerXpAt(14);w.coins=225_000;w.gems=12.5;w.kingdom={towerLevel:2,mana:2499,houses};});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(14);w.coins=225_000;w.gems=28.5;w.kingdom={towerLevel:2,mana:2499,houses};});
  const command=(action,args,id)=>f.command(player,'kingdom.'+action,args,id);
  assert.match((await (await command('tower',{level:2})).json()).error,/Level 15/);
  f.store(player.id,w=>{w.playerXp=playerXpAt(15);});
@@ -4075,24 +4083,24 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  assert.deepEqual(upgrade.result.tower.construction,{level:3,startedAt:start,endsAt:start+240_000,price:180_000});
  assert.equal(upgrade.wallet.coins,45_000);
  assert.equal(upgrade.wallet.kingdom.mana,100);
- assert.equal((await command('tower.skip',{maxGems:11})).status,400);
+ assert.equal((await command('tower.skip',{maxGems:48})).status,400);
  t.mock.timers.setTime(start+120_000);
  const requestId=crypto.randomUUID();
- for(const result of await Promise.all([command('tower.skip',{maxGems:8},requestId),command('tower.skip',{maxGems:8},requestId)])){
+ for(const result of await Promise.all([command('tower.skip',{maxGems:24},requestId),command('tower.skip',{maxGems:24},requestId)])){
   const {wallet,result:receipt}=await result.json();
-  assert.equal(receipt.tower.gems,8);
+  assert.equal(receipt.tower.gems,24);
   assert.equal(wallet.gems,4.5);
   assert.equal(wallet.kingdom.towerLevel,3);
   assert.equal(nonAchievementXp(wallet),playerXpAt(15)+600);
   assert.ok(wallet.achievements['tower-3']);
   assert.equal(wallet.kingdom.houses.length,3);
  }
- assert.equal((await command('tower.skip',{maxGems:8})).status,400);
+ assert.equal((await command('tower.skip',{maxGems:24})).status,400);
  assert.equal((await command('tower',{level:3})).status,400);
  const fourth=await command('house',{x:8,z:-7,rotation:.5,expectedPrice:60_000});
  assert.equal(fourth.status,400);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,3);
- f.store(player.id,w=>{w.coins=2_000_000;w.kingdom.mana=6000;w.gems=35;});
+ f.store(player.id,w=>{w.coins=2_000_000;w.kingdom.mana=6000;w.gems=85;});
  assert.match((await (await command('tower',{level:3})).json()).error,/Level 2 Mana Forge.*Level 2 Spike Shooter/);
  f.store(player.id,w=>{
   w.kingdom.houses[0].level=w.kingdom.houses[1].level=2;
@@ -4101,7 +4109,7 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  const last=await (await command('tower',{level:3})).json();
  assert.equal(last.result.tower.construction.price,1_680_000);
  assert.equal(last.result.tower.construction.endsAt,start+540_000);
- assert.equal((await command('tower.skip',{maxGems:28})).status,200);
+ assert.equal((await command('tower.skip',{maxGems:84})).status,200);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,4);
  const newLot=await command('house',{x:8,z:-7,rotation:.5,expectedPrice:60_000});
  assert.equal(newLot.status,200);
@@ -6073,10 +6081,12 @@ test('a computer counts only played time, breaks offline, preserves its replay a
  const placed=await (await act('computer.place',{cell:0})).json();
  const site=placed.wallet.kingdom.houses[0].computer.construction;
  assert.equal(site.endsAt-site.startedAt,10_000);
- assert.equal((await act('building.skip',{kind:'computer',id:houseId,startedAt:site.startedAt+1,maxGems:1})).status,400);
- const quote={kind:'computer',id:houseId,startedAt:site.startedAt,maxGems:1},skipId=crypto.randomUUID();
+ assert.equal((await act('building.skip',{kind:'computer',id:houseId,startedAt:site.startedAt+1,maxGems:2})).status,400);
+ const quote={kind:'computer',id:houseId,startedAt:site.startedAt,maxGems:2},skipId=crypto.randomUUID();
+ assert.equal((await act('building.skip',{...quote,maxGems:1})).status,400);
+ assert.equal((await f.wallet(p)).gems,4);
  await Promise.all([act('building.skip',quote,skipId),act('building.skip',quote,skipId)]);
- assert.equal((await f.wallet(p)).gems,3);
+ assert.equal((await f.wallet(p)).gems,2);
  // Put the saved next successful draw at the first played minute; use only ordinary player commands after this.
  f.store(p.id,w=>{w.kingdom.houses[0].computer.safeMs=60_000;});
  const play=playing=>act('computer.play',{resident:'cube',playing});
@@ -6106,7 +6116,7 @@ test('extra legacy forges and campfires retain investment in storage and campfir
  const start=Date.now();t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),p=await f.open();
  f.store(p.id,w=>{
-  w.coins=100_000;w.playerXp=playerXpAt(15);w.gems=10;
+  w.coins=100_000;w.playerXp=playerXpAt(15);w.gems=14;
   w.kingdom={towerLevel:1,mana:900,forges:['f1','f2'].map((id,i)=>({id,kind:'forge',price:18_000,collectedAt:start-15_000,x:6,z:i?7:-7,rotation:0})),
    campfires:[{id:'c',kind:'campfire',price:2500,x:-7,z:7,rotation:0}]};
  });
@@ -6124,9 +6134,9 @@ test('extra legacy forges and campfires retain investment in storage and campfir
   }
   const res=await (await cmd('campfire.upgrade',{id:'c',level})).json();
   const site=res.result.campfire.construction;
-  assert.equal((await cmd('building.skip',{id:'c',kind:'campfire',startedAt:site.startedAt,maxGems:4})).status,200);
+  assert.equal((await cmd('building.skip',{id:'c',kind:'campfire',startedAt:site.startedAt,maxGems:[2,4,8][level-1]})).status,200);
  }
- saved=await f.wallet(p);assert.equal(saved.kingdom.campfires[0].level,4);
+ saved=await f.wallet(p);assert.equal(saved.gems,0);assert.equal(saved.kingdom.campfires[0].level,4);
  assert.equal((await cmd('building.place',{id:'f2',mode:'restore',x:6,z:7,rotation:0})).status,200);
  assert.equal((await cmd('forge',{x:7,z:0,rotation:0})).status,400);
 });
@@ -6196,13 +6206,13 @@ test('Tower 4 houses have a larger footprint and twelve server-validated desk po
  t.mock.timers.enable({apis:['Date'],now:start});
  const cmd=(name,args)=>f.command(p,'kingdom.'+name,args);
  const old={id,level:3,x:8,z:7,rotation:0};
- f.store(p.id,w=>{w.playerXp=playerXpAt(20);w.coins=600_000;w.gems=6;w.kingdom={mana:1000,towerLevel:3,houses:[old]};});
+ f.store(p.id,w=>{w.playerXp=playerXpAt(20);w.coins=600_000;w.gems=12;w.kingdom={mana:1000,towerLevel:3,houses:[old]};});
  assert.equal((await cmd('house.upgrade',{id,level:3})).status,400);
  f.store(p.id,w=>{w.kingdom.towerLevel=4;});
  assert.equal((await cmd('computer.place',{houseId:id,cell:11})).status,400);
  const started=await (await cmd('house.upgrade',{id,level:3})).json();
  assert.equal(started.result.house.construction.level,4);
- assert.equal((await cmd('building.skip',{id,kind:'house',startedAt:start,maxGems:4})).status,200);
+ assert.equal((await cmd('building.skip',{id,kind:'house',startedAt:start,maxGems:12})).status,200);
  const home=(await f.wallet(p)).kingdom.houses[0];
  assert.equal(home.level,4);assert.equal(houseRoomCells(home.level).length,12);
  assert.deepEqual([1,2,3,4].map(level=>houseRoomCells(level).length),[6,6,9,12]);

@@ -471,11 +471,19 @@ export function refreshQuest(w,id,now=Date.now()){
 export function claimQuest(w,id,now=Date.now()){
  const {group,index,q}=findQuest(w,id,now);
  if(!complete(q))reject('This reward is not available.',409);
- const prize=questReward(q.rank,group.weekly,levelOf(w));
- prize.gems=earnGems(w,gemTenths(prize.gems))/10;
- rewardDemonKeys(w,prize.keys);
- awardPlayerXp(w,prize.xp);
- q.claimed=true;q.paid=prize;
+ // Snapshot the pre-claim level. The XP can change both boards, and a daily
+ // can be replaced in this same transaction. Never infer a payout from the new slot.
+ const level=playerProgress(w.playerXp).level,base=questReward(q.rank,group.weekly);
+ const scaled=questReward(q.rank,group.weekly,level);
+ const gems=earnGems(w,gemTenths(scaled.gems)),keys=rewardDemonKeys(w,scaled.keys);
+ const before=w.playerXp||0,pending=w.tutorial?.pendingXp||0;
+ const deferred=awardPlayerXp(w,scaled.xp)==null;
+ const xp=deferred?w.tutorial.pendingXp-pending:w.playerXp-before;
+ const paid={xp,gems:gems/10,keys};
+ const bonus={level,percent:levelBonus(level),deferred,
+  xp:Math.max(0,Math.min(xp,scaled.xp)-base.xp),gems:(gemTenths(scaled.gems)-gemTenths(base.gems))/10,
+  clanXp:Math.max(0,xp-scaled.xp),clanGems:(gems-gemTenths(scaled.gems))/10};
+ q.claimed=true;q.paid=paid;
  for(const board of Object.values(w.questBook))board.level=playerProgress(w.playerXp).level;
  group.claimed++;
  if(!group.weekly)(group.used??=[]).push(...q.goals.map(g=>g.key));
@@ -484,5 +492,5 @@ export function claimQuest(w,id,now=Date.now()){
  }else if(!group.weekly&&group.claimed+group.list.filter(item=>!item.claimed).length<dailyLimit){
   group.list[index]=newDaily(w,group,dailyRank(group),now,q);
  }
- return prize;
+ return {paid,bonus};
 }

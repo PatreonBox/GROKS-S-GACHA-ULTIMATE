@@ -177,6 +177,7 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
  content:"";display:inline-block;width:1.15em;height:1.15em;flex:none;margin-inline-end:.3em;vertical-align:-.17em;
  background:url("/assets/ui/history-clock.webp") center/contain no-repeat;
 }
+.kingdom-upgrade small[data-counting]{flex-wrap:nowrap;font-variant-numeric:tabular-nums}
 .kingdom-upgrade [data-counting]::before{margin-inline-end:0}
 
 .kingdom-upgrade small img{width:14px;height:14px;object-fit:contain}
@@ -530,8 +531,8 @@ body #kingdomRoom .kingdom-room-panel .room-furniture{margin-top:14px;--gd-plate
 .room-actions button{flex:1 1 100%;--gd-plate:var(--gd-blue)}
 .room-actions [data-furnish=play],.room-actions [data-furnish=collect]{flex-basis:45%}
 .room-actions :is([data-furnish=play],[data-furnish=resident-play],[data-furnish=place],[data-furnish=buy],[data-furnish=repair]){--gd-plate:var(--gd-green)}
-.room-actions :is([data-furnish=collect],[data-furnish=upgrade]){--gd-plate:var(--gd-orange)}
-.room-actions :is([data-furnish=skip],[data-furnish=relocate]){--gd-plate:var(--gd-violet)}
+.room-actions [data-furnish=collect]{--gd-plate:var(--gd-orange)}
+.room-actions [data-furnish=relocate]{--gd-plate:var(--gd-violet)}
 .room-actions :is([data-furnish=keys-smash],[data-furnish=screen-smash]){order:1;--gd-plate:var(--gd-gray)}
 body #kingdomRoom .kingdom-room-panel .room-actions [data-furnish=max-rage]{--gd-plate:var(--gd-orange);--gd-face-tint:#ff5746;font-size:18px}
 body #kingdomRoom .kingdom-room-panel .room-actions :is([data-furnish=upgrade],[data-furnish=buy],[data-furnish=repair],[data-furnish=collect]){
@@ -642,7 +643,16 @@ body button.build-info:hover img{filter:brightness(1.18)}
 .build-upgrades .kingdom-upgrade{align-content:start;background:#102243;border:1px solid #5488be;box-shadow:0 3px #091023}
 .kingdom-upgrade [data-upgrade-object]{min-height:38px}
 body button[data-build-blocked]{cursor:pointer;--gd-plate:var(--gd-gray);--gd-ink:white;--gd-letter-shadow:0 1px 2px #16101d,0 0 2px #201126}
-.kingdom-build-menu .kingdom-upgrade button[data-upgrade-object]:not([data-build-blocked]){--gd-plate:var(--gd-blue)}
+/* Keep blocked upgrades clickable so the lock can explain the missing requirements. */
+body .kingdom-upgrade button:is([data-upgrade-object],[data-skip-construction]):enabled,
+body #kingdomRoom .room-actions button:is([data-furnish=upgrade],[data-furnish=skip]):enabled{
+ --gd-plate:var(--gd-green);--gd-ink:#152900;--gd-letter-shadow:0 1px #eeffb9;
+}
+body .kingdom-upgrade button[data-build-blocked]:enabled,
+body #kingdomRoom .room-actions button:is([data-furnish=upgrade],[data-furnish=skip])[data-build-blocked],
+body .kingdom-suggestion-drawer button[data-upgrade-unmet]{
+ --gd-plate:var(--gd-orange);--gd-face-tint:#ff484f;--gd-ink:#fff;--gd-letter-shadow:0 1px 2px #560510,0 0 2px #4e0b16;
+}
 .kingdom-build-menu .build-viewport>span{width:fit-content;margin:auto;background:#06122cb8;padding:2px 8px;border-radius:5px;color:#ecfcff}
 .kingdom-build-menu [data-build-notice]{color:#ffe0b8}
 .kingdom-build-menu [data-lots-available]{font-size:.85rem}

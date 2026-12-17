@@ -7,6 +7,7 @@ import {ico} from './icons.js';
 import {gdText} from './gd-text.js';
 import {compactStat} from './display-numbers.js';
 import {cardFace} from './card-print.js';
+import {playRewardParticles,rewardParticles} from './reward-panel.js';
 
 const clanLevel=features.clans.level;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,6 +19,45 @@ const action=(key,text,art,primary=false,attr='')=>`<button type="button" class=
 const tab=(key,text,art,on)=>action('tab',key==='safe'?gdText(text):text,art,on,`data-tab="${key}" aria-pressed="${on}"`);
 const nametag=m=>`<button type="button" class="member-link" data-ranked-profile="${esc(m.id)}" data-profile-source="social">${esc(m.name)} ${ico('right')}</button>`;
 const reward=r=>`<span class="prize">${r.xp?label(r.xp,'playerXp'):''}${r.gems?label(r.gems,'gem'):''}${r.keys?label(r.keys,'demonKey'):''}</span>`;
+function showClaim(board,sound,{paid,bonus={}},quest,period){
+ const drops=[
+  [paid.xp,bonus.deferred?'XP after tutorial':'Player XP','/assets/ui/player-xp.webp',period==='weekly'?'gdAchievement':'gdBonus'],
+  [paid.gems,'Diamonds','/assets/packs/gem.png','gdShards'],
+  [paid.keys,'Demon Keys','/arcade-art/room/GJ_bigKey.png','gdDemonKey']
+ ].filter(([amount])=>amount>0);
+ if(!drops.length)return;
+ const box=document.createElement('dialog');
+ box.className='quest-receipt gd-reward-box';
+ box.setAttribute('aria-labelledby','claimTitle');
+ const title=quest?'Quest complete!':'Clan rewards!';
+ const details=quest?`<img src="${cardFace(quest.rank===5?'Hard Demon':quest.difficulty)}" alt="">
+  <div><small>${period==='weekly'?'Weekly':'Daily'} · ${esc(quest.difficulty)}</small>${esc(quest.name)}</div>`:
+  icon('shield')+'Daily gift · Clan level '+bonus.tier;
+ const extras=[
+  ['Level '+bonus.level+' (+'+bonus.percent+'%)',bonus.xp,bonus.gems],
+  [bonus.clanXp?'Clan bonus':'Clan Safe',bonus.clanXp,bonus.clanGems]
+ ].filter(([,xp,gems])=>xp||gems).map(([name,xp,gems])=>`<div><span>${name}</span><b>${[
+  xp?'+'+xp+' XP':'',gems?'+'+gems+' '+icon('gem'):''
+ ].filter(Boolean).join(' · ')}</b></div>`).join('');
+ box.innerHTML=`<h2 id="claimTitle">${gdText(title,'gold')}</h2><div class="claim-source">${details}</div>
+  <div class="claim-drops">${drops.map(([amount,label,art],i)=>`<div style="--delay:${i*170}ms">
+   <img alt="" src="${art}"><strong>+${amount.toLocaleString('en-US')}</strong>${label}</div>`).join('')}</div>
+  ${extras?'<div class="claim-extras"><strong>Bonuses included</strong>'+extras+'</div>':''}
+  <button type="button" class="primary" autofocus>${gdText('Continue')}</button>${rewardParticles}`;
+ document.body.append(box);box.showModal();
+ const stop=playRewardParticles(box.querySelector('canvas'),'clear');
+ const active=()=>box.open&&board.open&&!document.hidden;
+ const timers=drops.map(([,,,cue],i)=>setTimeout(()=>{
+  if(active())sound?.playGameReady?.(cue,{level:i ? .42 : .54},active);
+ },100+i*170));
+ const close=()=>box.close();
+ box.querySelector('button').onclick=close;
+ board.addEventListener('close',close,{once:true});
+ box.onclose=()=>{
+  board.removeEventListener('close',close);timers.forEach(clearTimeout);stop();box.remove();
+  if(board.open)board.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+ };
+}
 const roleNames={member:'Member',trusted:'Trusted member',moderator:'Moderator',coowner:'Co-owner',owner:'Owner'};
 const rank=r=>Object.keys(roleNames).indexOf(r);
 const permissions={
@@ -77,7 +117,7 @@ function questSteps(q){
   return `<div class="quest-step" data-done="${done}">${bar(g.label,g.value,g.target)}${jump}</div>`;
  }).join('');
  const claim=q.locked?action('locked','Limit reached','lock',false,'disabled'):q.ready?
-  action('claim',q.claimed?'Claimed':'Claim',q.claimed?'check':'claim',!q.claimed,
+  action('claim',q.claimed?'Claimed':gdText('Claim'),q.claimed?'check':null,!q.claimed,
    `data-quest="${esc(q.id)}" ${q.claimed?'disabled':''}`):'';
  const refresh=q.refreshAt==null?'':action('reroll','<span>Refresh</span>','retry',false,
   `data-quest="${esc(q.id)}" title="Replace only this quest at the same difficulty" aria-label="Refresh ${esc(q.name)}"`);
@@ -328,6 +368,8 @@ export function openCommunity(panel,call,sound){
  }
  async function run(op='read',values={},goto='',message=''){
   if(busy)return;
+  const claiming=op==='claim',quest=claiming&&quests?data.quests[page].list.find(row=>row.id===values.quest):null;
+  const safeBefore=op==='deposit'?safeTier(data.clan.safeCoins):0;
   busy=true;chatVersion++;notice.textContent='';box.setAttribute('aria-busy','true');
   try{
    const response=await call({panel,op,q,clan:data?.clan?.id,...values});
@@ -340,14 +382,20 @@ export function openCommunity(panel,call,sound){
     data=response;receivedAt=performance.now();
     if(goto)page=goto;
     paint();
-    if(op==='claim'||op==='collect'||op==='deposit')sound?.playGameReady?.('gdAchievement',{level:.55});
+    if(claiming&&response.paid)showClaim(box,sound,response,quest,page);
+    if(op==='deposit'){
+     const tier=safeTier(data.clan.safeCoins),unlocked=tier>safeBefore;
+     if(unlocked)message='Clan Safe reached Level '+tier+'!';
+     sound?.playGameReady?.(unlocked?'gdUnlocked':'gdCoinCollect',{level:.5});
+    }else if(['join','create','expand','customize','refresh'].includes(op)){
+     sound?.playGameReady?.(op==='join'||op==='create'?'gdUnlocked':'gdUpgrade',{level:.48});
+    }
    }
-   const paid=response.paid;
-   notice.textContent=paid?'Claimed! +'+paid.xp+' XP · +'+paid.gems+' diamonds · +'+paid.keys+' keys':message;
+   notice.textContent=message;
   }catch(e){
    fail(e);
    // A second tab may have replaced or claimed this ID. Re-read once without retrying the mutation.
-   if((quests||op==='deposit')&&op!=='read'&&box.open)queueMicrotask(()=>run('read',{},page,e.message));
+   if((quests||op==='deposit'||claiming)&&op!=='read'&&box.open)queueMicrotask(()=>run('read',{},page,e.message));
    else if(quests&&box.open)notice.append(' ',document.createRange().createContextualFragment(action('refresh','Retry','retry')));
   }
   finally{busy=false;box.removeAttribute('aria-busy');if(!quests||deadline>serverTime())tick();}
@@ -421,8 +469,13 @@ export function openCommunity(panel,call,sound){
     run('refresh',{quest},'daily','Quest replaced!');
    return;
   }
-  if(act==='claim')return run('claim',{quest},page,'Quest reward collected!');
-  if(act==='collect')return run('claim',{day:Number(day)},page,'Daily benefits collected!');
+  if(act==='claim'||act==='collect'){
+   const content=button.innerHTML;
+   button.disabled=true;button.textContent='Claiming…';
+   await run('claim',quests?{quest}:{day:Number(day)},page,quests?'Quest reward collected!':'Daily benefits collected!');
+   if(button.isConnected){button.innerHTML=content;button.disabled=false;}
+   return;
+  }
   if(act==='join'){
    const name=data.list.find(row=>row.id===id)?.name;
    if(name&&await confirmAction('Join '+name+'?'+warning,{accept:'Join'}))run('join',{clan:id},'home','Joined clan!');

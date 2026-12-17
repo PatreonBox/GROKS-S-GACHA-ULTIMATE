@@ -135,7 +135,9 @@ test('Each clan tier uses three permanent totals, grants once per UTC day and re
   assert.equal(m.cmd('join',{clan}).clan.tier,i+1);
   assert.equal(a.wallet().clanBonus.power,tiers[i+1].boost);
   const w=a.wallet(),at=start+i*dayMs;
-  a.cmd('claim',{clan,day:day+i},at);
+  const gift=a.cmd('claim',{clan,day:day+i},at);
+  assert.deepEqual(gift.paid,{xp:0,gems:tiers[i+1].gems,keys:tiers[i+1].keys});
+  assert.deepEqual(gift.bonus,{tier:i+1,clanGems:0});
   assert.equal(a.wallet().gems,w.gems+tiers[i+1].gems);
   assert.equal(a.wallet().demonKeys,w.demonKeys+tiers[i+1].keys);
   assert.throws(()=>a.cmd('claim',{clan,day:day+i},at));
@@ -458,6 +460,33 @@ test('existing daily boards keep progress, past payments and the latest slot coo
  refreshQuest(w,ids[0],later);
  assert.throws(()=>refreshQuest(w,ids[1],later+1),/cooldown/);
 });
+test('Quest receipts match the actual payout across a level up, clan carry and a daily replacement',t=>{
+ const {add,s}=world(t),a=add('Builder');
+ const clan=a.cmd('create',{name:'Aurora',visibility:'public'}).clan.id;
+ const save=w=>s.prepare('UPDATE game_profiles SET wallet=? WHERE player_id=?').run(JSON.stringify(w),a.id);
+ save({...a.wallet(),coins:2e9});
+ a.cmd('deposit',{clan,amount:'1000000000',expected:'0'});
+ const panel='quests';
+ a.cmd('read',{panel});
+ const w=a.wallet(),q=w.questBook.daily.list[0];
+ w.playerXp=playerXpAtLevel(17)-1;
+ w.clanXpCarry=w.clanGemCarry=99;
+ q.rank=5;
+ for(const goal of q.goals)goal.value=goal.target;
+ save(w);
+ const quest=a.cmd('read',{panel}).quests.daily.list[0].id;
+ const result=a.cmd('claim',{panel,quest}),after=a.wallet();
+ assert.deepEqual(result.paid,{xp:97,gems:14.3,keys:15});
+ assert.deepEqual(result.bonus,{level:16,percent:15,deferred:false,xp:12,gems:1.8,clanXp:5,clanGems:.5});
+ assert.equal(after.playerXp,w.playerXp+result.paid.xp);
+ assert.equal(after.gems,w.gems+result.paid.gems);
+ assert.equal(after.demonKeys,w.demonKeys+result.paid.keys);
+ assert.equal(result.quests.daily.level,17);
+ assert.notEqual(result.quests.daily.list[0].id,quest);
+ assert.throws(()=>a.cmd('claim',{panel,quest}));
+ assert.equal(a.cmd('read',{panel}).paid,undefined);
+ assert.deepEqual(a.wallet(),after);
+});
 test('daily and weekly limits enforce eight and two even on replays and simultaneous completions',()=>{
  const w={...newWallet(),playerXp:playerXpAtLevel(42),demonBanner:{},demonKeys:0};
  const board=syncQuests(w,'limits',start);
@@ -471,7 +500,7 @@ test('daily and weekly limits enforce eight and two even on replays and simultan
    const q=list.find(item=>!item.claimed);
    assert.ok(!seen.has(q.id));seen.add(q.id);
    const old=w.demonKeys;
-   assert.deepEqual(claimQuest(w,q.id,start),q.reward);
+   assert.deepEqual(claimQuest(w,q.id,start).paid,q.reward);
    assert.equal(w.demonKeys-old,q.reward.keys);
    assert.throws(()=>claimQuest(w,q.id,start));
   }

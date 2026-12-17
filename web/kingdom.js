@@ -13,7 +13,7 @@ import {createRoomControls,interiorChooser,interiorControls} from './kingdom-roo
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
 import {gameCommand,gameRead,showAward} from './game-client.js';
-import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,campfireLimit,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorWelcomeMs} from './kingdom-rules.js';
+import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,campfireLimit,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,skipRateLabel,towerSkipCost,visitorWelcomeMs} from './kingdom-rules.js';
 import {treePlan} from './kingdom-forest.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {spikeIcon,spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
@@ -193,14 +193,14 @@ export function createKingdom(root,sound,applyWallet,rewards){
    skip.disabled=upgrading;
    buildGate(skip,{gems:costGems},balances());
    if(skip.dataset.cost!==String(costGems)){
-    skip.dataset.cost=costGems;skip.innerHTML=gem+'Finish now · '+costGems+(costGems===1?' gem':' gems');
+    skip.dataset.cost=costGems;skip.innerHTML=gem+'Finish now · '+costGems+' gems';
    }
   }
   let status='Max level';
   if(construction){
    meter.max=(construction.endsAt-construction.startedAt)/1000;
    meter.value=Math.max(0,meter.max-timeLeft(construction));
-   status='Building Lv. '+(construction.level??level+1)+' · '+timerText(construction);
+   status='Lv. '+(construction.level??level+1)+' · '+timerText(construction)+' · '+skipRateLabel;
   }else if(next){
    button.dataset.upgradeObject=id;
    button.disabled=Boolean(upgrading||expanding||placing);
@@ -705,6 +705,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    track.textContent=selected?'Tracking':'Track';
    const action=card.querySelector('[data-suggested-action]');
    action.className=row.ready?'primary':'outline';
+   action.toggleAttribute('data-upgrade-unmet',Boolean(row.action.object&&!row.site&&!row.ready));
    action.textContent=suggestionLabel(row);
    action.setAttribute('aria-label',action.textContent+' · '+row.title);
    action.disabled=upgrading||expanding||placing||editing;

@@ -14,7 +14,8 @@ export function buildShortfalls(cost,balance){
   const need=cost?.[key]||0,have=balance?.[key]||0;
   if(have>=need)return [];
   const missing=Math.max(.01,Math.ceil((need-have)*100-1e-7)/100);
-  return [{icon,text:'Need '+number.format(missing)+' more '+name,
+  const unit=missing===1&&name.endsWith('s')?name.slice(0,-1):name;
+  return [{icon,text:'Need '+number.format(missing)+' more '+unit,
    detail:number.format(Math.floor(have*100)/100)+' / '+number.format(need)}];
  });
 }

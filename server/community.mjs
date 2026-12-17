@@ -176,13 +176,12 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
  if(w.pending)reject('Finish your pack opening first.',409);
  if(mine&&settleSafeKeys(w,now))save(sql,id,w,now);
  const level=playerProgress(w.playerXp).level;
- let view;
+ let view,claim;
  if(panel==='quests'){
   const before=JSON.stringify(w.questBook);
   const state=syncQuests(w,id,now);
   const priorTier=w.clanBonus?.tier;
-  let paid;
-  if(op==='claim')paid=claimQuest(w,body.quest,now);
+  if(op==='claim')claim=claimQuest(w,body.quest,now);
   else if(op==='refresh')refreshQuest(w,body.quest,now);
   else if(op!=='read')reject('Unknown quest action.');
   if(before!==JSON.stringify(state)){
@@ -190,7 +189,7 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
    save(sql,id,w,now);
    if(mine&&priorTier!==w.clanBonus?.tier)syncMembers(sql,mine.id,now);
   }
-  view={quests:questView(state),serverNow:now,...(paid?{paid}:{})};
+  view={quests:questView(state),serverNow:now};
  }else if(panel==='clans'){
   // Recheck invitations after privacy changes or a friendship ending.
   if(!mine){
@@ -298,8 +297,9 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
     const reward=tiers[info.tier];
     if(info.claimed||!reward.gems||body.day!==day)reject('Check your current daily benefits.',409);
     sql.prepare('INSERT OR REPLACE INTO game_clan_rewards VALUES(?,?)').run(id,day);
-    earnGems(w,10*reward.gems);
-    rewardDemonKeys(w,reward.keys);save(sql,id,w,now);
+    const gems=earnGems(w,10*reward.gems),keys=rewardDemonKeys(w,reward.keys);
+    claim={paid:{xp:0,gems:gems/10,keys},bonus:{tier:info.tier,clanGems:(gems-10*reward.gems)/10}};
+    save(sql,id,w,now);
    }else if(op==='invite'){
     permit(rank>=1);
     const username=clean(body.player,64,1).replace(/^@/,'');
@@ -369,5 +369,5 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
   const currentWallet=view.wallet||w;
   view.safeWallet={coins:currentWallet.coins,nextKeyAt:currentWallet.clanBonus?.nextKeyAt};
  }
- return view;
+ return claim?{...view,...claim}:view;
 }

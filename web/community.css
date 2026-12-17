@@ -154,7 +154,10 @@ body dialog.community-dialog.club-confirm{
 [data-ready=true] .quest-goal i,[data-unlocked=true] .quest-goal i{background:#83ef2e}
 .quest-face{grid-row:1/3}
 .quest-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
-.quest-heading .prize{font-size:15px;gap:10px}
+.quest-heading .prize{font-size:15px;gap:5px}
+.quest-heading .club-value{background:#060e22aa;border-radius:5px;padding:2px 6px;gap:4px;color:#fff}
+.quest-card[data-ready=true][data-claimed=false]{box-shadow:inset 0 0 16px #b7ff3930,0 3px #172319}
+.quest-card [data-act=claim]:enabled .gd-text-art{font-size:17px}
 .quest-step,.quest-objectives{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .quest-step+.quest-step{margin-top:12px}
 .quest-step .quest-goal{margin-top:0;align-items:center;row-gap:6px}
@@ -172,6 +175,54 @@ body .community-dialog .quest-step button[data-act=visit]:active{transform:trans
 .prize,.club-value,.club-stats,.club-stats>span,.benefit-daily,.benefit-grid h3,.permission-row,.club-roster article span{display:flex;align-items:center;gap:6px}
 .prize,.club-stats,.benefit-daily,.club-price{flex-wrap:wrap;gap:12px;color:#ffe589}
 .club-value,.club-stats>span{white-space:nowrap}
+
+/* Show only items that the server credited, even if a fresh daily has replaced the old one. */
+body dialog.quest-receipt{
+ position:fixed;inset:0;margin:auto;padding:15px clamp(8px,3vw,22px) 17px;
+ width:min(500px,96vw);max-width:96vw;max-height:96dvh;overflow:auto;overscroll-behavior:contain;
+ text-align:center;font:400 clamp(13px,3.4vw,16px)/1.25 var(--gd-print-font);text-shadow:0 2px #06163b;
+}
+body dialog.quest-receipt::backdrop{background:#010614bb}
+.quest-receipt .reward-particles{z-index:0;opacity:.82}
+.quest-receipt :is(h2,.claim-source,.claim-drops,.claim-extras){position:relative;z-index:1}
+.quest-receipt h2{font-size:clamp(20px,5.7vw,33px);line-height:1.05;margin:0}
+.claim-source{display:flex;align-items:center;justify-content:center;gap:9px;margin:9px auto 13px;font-size:1.1em}
+.claim-source img{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 2px #041334)}
+.claim-source div{text-align:left;overflow-wrap:anywhere}
+.claim-source small{display:block;color:#a2f6ff;font-size:.82em}
+.claim-drops{display:flex;justify-content:space-evenly;gap:4px;background:#081b4db8;border-radius:10px;box-shadow:inset 0 2px #030d2799,0 1px #9cecff69;padding:15px 3px}
+.claim-drops>div{position:relative;isolation:isolate;flex:1;min-width:0;display:grid;justify-items:center;align-content:start;gap:4px}
+.claim-drops>div::before{content:"";position:absolute;z-index:-1;top:-9px;width:95%;max-width:105px;aspect-ratio:1;background:url('/title/art/rays.png') center/contain no-repeat;opacity:.17;mask-image:radial-gradient(#000 10%,transparent 70%)}
+.claim-drops img{width:81%;max-width:95px;height:clamp(44px,13vw,66px);object-fit:contain;filter:drop-shadow(0 3px 1px #040b27)}
+.claim-drops strong{font-size:clamp(21px,5.8vw,30px);color:#ffe56e;line-height:1.12;text-shadow:0 2px #190c19,1px 0 #190c19,-1px 0 #190c19}
+.claim-extras{margin-top:13px;font-size:.94em}
+.claim-extras strong{color:#baff59}
+.claim-extras>div{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:5px}
+.claim-extras span{text-align:left}
+.claim-extras b{display:flex;align-items:center;gap:3px;text-align:right;white-space:nowrap;color:#fff2a2}
+.claim-extras img{width:1.45em;height:1.45em}
+@media(max-width:420px){
+ .claim-drops>div{font-size:clamp(10px,3vw,12.5px)}
+ .claim-extras{font-size:clamp(11px,3.3vw,13px)}
+}
+body .quest-receipt button.primary{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;margin:18px auto 0;min-height:46px;padding:6px 23px;font-size:20px}
+@media(max-height:480px){
+ body dialog.quest-receipt{padding-block:6px;font-size:13px}
+ .quest-receipt h2{font-size:22px}
+ .claim-source{margin:4px auto 6px}
+ .claim-source img{height:32px;width:32px}
+ .claim-drops{padding-block:5px}
+ .claim-drops img{height:38px}
+ .claim-drops strong{font-size:19px}
+ .claim-extras,.claim-extras>div{margin-top:3px}
+ body .quest-receipt button.primary{min-height:37px;margin-top:8px;font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-quality=high] .claim-drops>div{animation:claim-drop .45s var(--delay) both}
+ :root[data-quality=high] .claim-extras{animation:claim-bonus .34s .48s both}
+}
+@keyframes claim-drop{0%{opacity:0;transform:translateY(-26px) scale(.58)}40%{opacity:1;transform:translateY(4px) scale(1.1,.94)}70%{transform:translateY(-3px) scale(.98,1.05)}100%{opacity:1;transform:none}}
+@keyframes claim-bonus{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .club-stats{gap:8px 20px;font-size:15px}
 .club-hero,[data-banner]{--b1:#244692;--b2:#12183e;--banner-tint:#21346d;background:linear-gradient(120deg,transparent 55%,#ffffff0c 55% 68%,transparent 68%),linear-gradient(104deg,var(--b1),var(--b2) 72%,var(--banner-tint))}
 [data-banner=aurora]{--b1:#13877d;--b2:#32286f}
