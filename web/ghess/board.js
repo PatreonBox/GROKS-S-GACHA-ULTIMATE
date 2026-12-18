@@ -1,3 +1,4 @@
+import {trace,squareTrace} from './trace.js';
 import {annotations,moveRows} from './notation.js';
 import {pieceArt,geloIcon} from './pieces.js';
 import {names,roles,clocks,rivals,orbGoal,bonusSeconds} from './rules.js';
@@ -6,7 +7,7 @@ import {createVoice} from './banter.js';
 import {gdText} from '../gd-text.js';
 import {ico} from '../icons.js';
 import {gameSession} from '../game-client.js';
-import {audioPercent} from '../audio-levels.js';
+import {audioPercent,onAudioLevels,toggleAudioChannel} from '../audio-levels.js';
 import {equippedLook,lookClasses} from '../profile-cosmetics.js';
 
 const startFen='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
@@ -34,11 +35,11 @@ const cards=['p','n','b','r','q','k'];
 const motion={p:'One forward, two on its first move. Captures diagonally.',n:'Two squares, then one across. Jumps over pieces.',b:'Moves diagonally any distance.',r:'Moves in a straight line along a row or file.',q:'Moves any distance straight or diagonally.',k:'Moves one square. Keep it out of check.'};
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function makeSounds(dialog,sound){
- let muted=false;const tracks={};
+ const tracks={};
  for(const key of ['move','mate','capture']){
-  const clip=new Audio('/owner/'+key+'.mp3');clip.preload='auto';clip.load();tracks[key]=clip;
+  const clip=new Audio('/ghess/'+key+'.mp3');clip.preload='auto';clip.load();tracks[key]=clip;
  }
- const allowed=()=>dialog.open&&!document.hidden&&!muted&&sound.enabled&&audioPercent('sfx')>0;
+ const allowed=()=>dialog.open&&!document.hidden&&sound.enabled&&audioPercent('sfx')>0;
  function play(key,rate=1){
   if(!allowed())return;
   const audio=tracks[key];
@@ -50,7 +51,7 @@ function makeSounds(dialog,sound){
  const stop=()=>Object.values(tracks).forEach(audio=>audio.pause());
  for(const bank of ['portalBloop1','portalBloop2','gdUnlocked'])sound.prepareGame(bank);
  dialog.addEventListener('close',stop,{once:true});
- return {play,toggle(){muted=!muted;if(muted)stop();return muted}};
+ return {play,stop};
 }
 
 const surfaces={gd:'GD',classic:'Classic',wood:'Wood'};
@@ -91,13 +92,13 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  const profile=session.playerProfile||{},style=lookClasses(equippedLook(session.wallet||{}));
  const cube=equippedCube(session.wallet||{}).kit;
  const fx=makeSounds(dialog,sound),listeners=new AbortController(),voice=createVoice();
- const opts={mode:'classic',side:'w',clock:'3+2',difficulty};
+ const opts={mode:'classic',opponent:'bot',side:'w',clock:'3+2',difficulty};
  const q=sel=>dialog.querySelector(sel);
  const grades=annotations(dialog);
  let returnView='setup';
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let state,match,pos={},cells=new Map(),selected,busy=false,queued=false,flipped=false,view='setup',pending,expired=false;
- let clockMark=0,serverNow=0,lastTick=11,muted=false,drag=null,dialogSheet=null;
+ let clockMark=0,serverNow=0,lastTick=11,drag=null,dialogSheet=null;
  let theme=preferredBoard(),invite,banter=true,line='',polling=false,nextPoll=0;
  const glyph=(key,extra='',kit)=>'<span class="gh-man '+extra+'" data-piece="'+key+'">'+pieceArt(key[1],key[0],kit??(view==='board'?match?.cubes?.[key[0]]:cube))+'</span>';
  const botName=()=>rivals[match.difficulty].level;
@@ -107,6 +108,18 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  dialog.innerHTML=`<div class="gh-wrap"><header class="gh-head"><button data-back class="gh-icon" aria-label="Back to Games">${ico('exit')}</button><h2>${gdText('Ghess!','gold')}</h2><span data-clock-kind></span>
   <div class="gh-quick">${controlsFull}<button data-sound class="gh-icon" aria-label="Toggle chess sounds">${ico('volume')}</button></div></header>
   <div class="gh-content"></div><div class="gh-problem" role="alert" hidden></div></div>`;
+ const speaker=q('[data-sound]');
+ function syncSpeaker(){
+  const enabled=sound.enabled&&audioPercent('sfx')>0;
+  speaker.innerHTML=ico(enabled?'volume':'muted');
+  speaker.setAttribute('aria-pressed',String(enabled));
+  speaker.setAttribute('aria-label',enabled?'Mute sound effects':'Enable sound effects');
+  if(!enabled)fx.stop();
+ }
+ syncSpeaker();
+ const unsubscribe=onAudioLevels(syncSpeaker);
+ dialog.addEventListener('close',unsubscribe,{once:true});
+ document.addEventListener('gdlb-game-sound',syncSpeaker,{signal:listeners.signal});
  const root=q('.gh-content'),problem=q('.gh-problem'),label=q('[data-clock-kind]');
  const announce=message=>{const el=q('[data-status]');if(el)el.textContent=message};
  const delay=()=>reduced?0:205;
@@ -118,16 +131,17 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   const initial=pieces(frame?.fen||startFen),list=bottom==='w'?squareList:[...squareList].reverse();
   return `<div class="gh-frame" data-theme="${theme}"><div class="gh-board" ${preview?'aria-hidden="true"':'role="group" aria-label="Chessboard"'}>${list.map((sq,i)=>{
    const content=(i%8===0?'<small class="gh-rank">'+sq[1]+'</small>':'')+(i>=56?'<small class="gh-file">'+sq[0]+'</small>':'');
-   const cell=' class="gh-tile '+((i+(i>>3))%2?'gh-dark':'')+((frame?frame.orbs.includes(sq):preview&&opts.mode==='orbs'&&['d4','e5'].includes(sq))?' gh-orb':'')+'"';
+   const cell=' class="gh-tile '+((i+(i>>3))%2?'gh-dark':'')+((frame?.orbs.includes(sq))?' gh-orb':'')+'"';
    if(frame){
     const key=initial[sq],piece=key?glyph(key,'',match.cubes?.[key[0]]||'1'):'';
     const lean=key?.[1]==='b'?bishopLean({moves:match.moves.slice(0,ply+1)},sq,bottom):0;
-    const highlight=sq===last.from||sq===last.to?' data-trace':'';
+    const role=squareTrace(sq,last);
+    const highlight=role?' data-trace="'+role+'"':'';
     return '<div data-square="'+sq+'" style="--lean:'+lean+'deg"'+highlight+cell+'>'+content+piece+'</div>';
    }
    if(preview)return '<div'+cell+'>'+content+(initial[sq]?glyph(initial[sq],'',initial[sq][0]===bottom?cube:'1'):'')+'</div>';
    return '<button type="button" data-sq="'+sq+'"'+cell+'>'+content+'</button>';
-  }).join('')}</div></div>`;
+  }).join('')}${frame?trace(last,bottom,last.insight):''}</div></div>`;
  }
  function themeRow(){
   return '<div class="gh-switch gh-themes">'+Object.entries(surfaces).map(([key,title])=>option('theme',key,'<i data-theme="'+key+'"></i>'+title,theme)).join('')+'</div>';
@@ -139,18 +153,17 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  function setup(){
   view='setup';invite=null;pending=null;label.textContent='Geometry Chess';
   const {rating,wins,losses,draws}=state;
-  const mode=opts.mode==='orbs',bottom=opts.side==='b'?'b':'w';
+  const bottom=opts.side==='b'?'b':'w';
   root.innerHTML=`<div class="gh-setup gh-layout">
    <div class="gh-preview">${squares(bottom,true)}</div>
    <div class="gh-panel">
     <div class="gh-record"><strong>${geloIcon()}${gdText(rating+' Gelo','gold')}</strong>${match?.end&&match.moves.length?'<button class="gh-last-review" data-review>Last review</button>':'<span>'+wins+' wins · '+draws+' draws · '+losses+' losses</span>'}</div>
-    <div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>
-    <div class="gh-field"><h3>Game mode</h3><div class="gh-switch">${option('mode','classic','Classic',opts.mode)}${option('mode','orbs','<i class="gh-jump"></i>Orb Race',opts.mode)}</div>
-     <p>${mode?'Land on orbs for +'+bonusSeconds(opts.clock)+'s. Collect five or checkmate to win.':'Checkmate the king to win. Tap a piece to see its moves.'}</p></div>
+    <div class="gh-switch gh-rival" role="group" aria-label="Opponent">${option('opponent','bot','Play a bot',opts.opponent)}${option('opponent','friend',ico('roomFriends')+' Invite a friend',opts.opponent)}</div>
+    ${opts.opponent==='friend'?'<p class="gh-info">Create a link for a friend who has unlocked Puzzle Games. Both players play for Gelo. The clock starts when they join.</p>':`<div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>`}
     <div class="gh-field"><h3>Board style</h3>${themeRow()}</div>
     <div class="gh-field"><h3>Play as</h3><div class="gh-switch gh-sides">${['w','random','b'].map(c=>option('side',c,c==='random'?'Random':glyph(c+'p')+sideName(c),opts.side)).join('')}</div></div>
     <button type="button" class="gh-clock-select" data-clocks>${ico('roomTime')}<span>${clockText(opts.clock)}</span><small>Change</small></button>
-    <div class="gh-start"><button class="gh-icon" data-guide aria-label="How to play">${ico('info')}</button><button type="button" data-begin>${ico('gamePlay')}${gdText('Play')}</button></div>
+    <div class="gh-start"><button class="gh-icon" data-guide aria-label="How to play">${ico('info')}</button><button type="button" data-begin>${ico('gamePlay')}${gdText(opts.opponent==='friend'?'Create link':'Play')}</button></div>
    </div></div>`;
  }
  function waiting(){
@@ -429,7 +442,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    }
    const g=data.game,reset=!!g&&(!prev||prev!==g.id);
    if(reset)grades.stop();
-   if(!g||!guest&&g.end&&(view==='setup'||view==='waiting'||op==='cancel')){
+   if(!g||!guest&&g.end&&(view==='setup'||op==='cancel'||view==='waiting'&&op==='read')){
     state=data;match=g;setup();return;
    }
    if(op==='move'&&received-started<delay())await sleep(delay()-(received-started));
@@ -450,7 +463,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    pending=null;clockMark=received;serverNow=data.now;nextPoll=0;
    expired=false;lastTick=11;state=data;match=g;pos=pieces(g.fen);
    if(reset)flipped=false;
-   Object.assign(opts,{difficulty:g.difficulty,side:g.side,mode:g.mode,clock:g.clock});
+   Object.assign(opts,{opponent:g.opponent?'friend':'bot',difficulty:g.difficulty,side:g.side,mode:'classic',clock:g.clock});
    if(reset||view!=='board'||g.end){board()}else{draw();refresh()}
    if(showEnd){
     if(!g.opponent)speak(voice(g,theirRating(),'end'));
@@ -526,10 +539,14 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   const d=b.dataset;
   if('sq'in d){if(e.detail===0)tap(d.sq);return;}
   if('back'in d){leave();return}
-  if('sound'in d){muted=fx.toggle();b.innerHTML=ico(muted?'muted':'volume');b.setAttribute('aria-pressed',String(muted));return}
+  if('sound'in d){
+   if(!sound.enabled){sound.toggle();if(!audioPercent('sfx'))toggleAudioChannel('sfx')}
+   else toggleAudioChannel('sfx');
+   return;
+  }
   if('guide'in d){
    sheet('Pieces',cards.map(id=>'<div class="gh-guide">'+glyph('w'+id)+'<div><strong>'+names[id]+' · '+roles[id]+'</strong><p>'+motion[id]+'</p></div></div>').join('')+
-   '<p>Tap a piece and a square, or drag to move. In Orb Race, land on a glowing orb to collect it and gain time. Both orbs move after a pickup. Five orbs or checkmate wins.</p><p>Gelo changes after each game based on the strength of your opponent. Clocks keep running while you read.</p>');return
+   '<p>Tap a piece and a square, or drag to move. Checkmate the crowned cube to win.</p><p>Gelo changes after each game based on the strength of your opponent. Clocks keep running while you read.</p>');return
   }
   if('closeReview'in d){closeReview();return}
   if('retryAnalysis'in d){grades.retry();return}
@@ -573,7 +590,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    q(d.setting==='clock'?'[data-clocks]':'[data-setting="'+d.setting+'"][data-choice="'+d.choice+'"]')?.focus({preventScroll:true});
    return;
   }
-  if('begin'in d||'again'in d){dialogSheet?.close();request('start',opts);return}
+  if('begin'in d||'again'in d){dialogSheet?.close();request('begin'in d&&opts.opponent==='friend'?'invite':'start',opts);return}
   if('flip'in d){flipped=!flipped;board();return}
   if('new'in d){dialogSheet?.close();setup();return}
   if('resign'in d){

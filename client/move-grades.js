@@ -1,6 +1,6 @@
 import openings from './openings.json' with {type:'json'};
 import {Chess} from 'chess.js';
-import {orbGoal,bonusSeconds,placeOrbs} from '../web/owner/rules.js';
+import {orbGoal,bonusSeconds,placeOrbs} from '../web/ghess/rules.js';
 
 // Analysis must never affect moves, scores or ratings.
 const prizeOn=(frame,from,to)=>frame.orbs.includes(to)?{points:1,seconds:bonusSeconds(frame.clock)}:null;
@@ -85,6 +85,39 @@ function continuation(fen,line){
  }
  return result;
 }
+// Only draw threats from the piece that actually moved. For instance,
+// a discovered check need not come from the square we just landed on.
+const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+function insight(board,move){
+ const {to,color,captured,flags,promotion}=move,type=promotion||move.piece;
+ const subjects=board.board().flat().filter(p=>p&&p.color!==color);
+ const king=subjects.find(p=>p.type==='k');
+ const attacks=p=>board.attackers(p.square,color).includes(to);
+ if(board.inCheck()&&king&&attacks(king)){
+  return {text:'The '+names[type]+' on '+to+' checks the king on '+king.square+'.',targets:[king.square]};
+ }
+ if(promotion)return {text:'The pawn promotes to a '+names[promotion]+' on '+to+'.'};
+ if(flags.includes('k')||flags.includes('q'))return {text:'Castling moves the king and rook together.'};
+ if(flags.includes('e'))return {text:'En passant removes the pawn on '+to[0]+move.from[1]+'.'};
+ if('brq'.includes(type)){
+  for(const target of subjects.filter(p=>p.type==='k'||p.type==='q')){
+   const dx=target.square.charCodeAt(0)-to.charCodeAt(0),dy=target.square[1]-to[1];
+   const n=Math.max(Math.abs(dx),Math.abs(dy));
+   if(n<2||!(Math.abs(dx)===Math.abs(dy)&&type!=='r'||(!dx||!dy)&&type!=='b'))continue;
+   const line=[];
+   for(let i=1;i<n;i++){
+    const sq=String.fromCharCode(to.charCodeAt(0)+i*Math.sign(dx))+(Number(to[1])+i*Math.sign(dy));
+    if(board.get(sq))line.push({sq,...board.get(sq)});
+   }
+   if(line.length!==1||line[0].color===color||line[0].type==='k'||target.type==='q'&&line[0].type==='q')continue;
+   return {text:'The '+names[type]+' pins the '+names[line[0].type]+' on '+line[0].sq+' to the '+names[target.type]+'.',targets:[target.square]};
+  }
+ }
+ const threats=subjects.filter(p=>p.type!=='k'&&pieceCost[p.type]>pieceCost[type]&&attacks(p)).sort((a,b)=>pieceCost[b.type]-pieceCost[a.type]);
+ if(threats.length>=2)return {text:'The '+names[type]+' forks the pieces on '+threats[0].square+' and '+threats[1].square+'.',targets:threats.slice(0,2).map(p=>p.square)};
+ if(captured)return {text:'The '+names[type]+' takes the '+names[captured]+' on '+to+'.'};
+ return null;
+}
 export function replay(game){
  if(!game.end)throw Error('Finish the match before reviewing it.');
  const board=new Chess(),moves=[],notation=[],orbs=game.mode==='orbs';
@@ -105,7 +138,7 @@ export function replay(game){
   }
   const prefix=!orbs&&notation.length<=16?book.get(notation.join(' ')):null;
   const opening=!orbs&&notation.length<=40?openings.names[openings.positions[board.hash()]]:null;
-  moves.push({...item,uci:uci(item),san:actual.san,prize,book:opening||prefix,knownPrefix:!!prefix});
+  moves.push({...item,uci:uci(item),san:actual.san,insight:insight(board,actual),prize,book:opening||prefix,knownPrefix:!!prefix});
   frames.push(frame());
  }
  if(frames.at(-1).fen!==game.fen)throw Error('The saved move list is incomplete.');

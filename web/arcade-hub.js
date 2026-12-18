@@ -45,12 +45,12 @@ function sprite(category,index){
   '<rect width="1" height="1" x="'+i%size+'" y="'+Math.floor(i/size)+'" fill="'+inks[colors[color-1]][1]+'"/>':'').join('')+'</svg>';
 }
 const pictures=sprite('currency',2)+sprite('cubes',0)+sprite('currency',0);
-const gameArt=game=>game.art||'<div class="puzzle-art '+game.id+'-art" aria-hidden="true">'+(game.id==='wordle'?wordLetters():game.id==='nonogram'?pictures:
+const gameArt=(game,wallet)=>typeof game.art==='function'?game.art(wallet):game.art||'<div class="puzzle-art '+game.id+'-art" aria-hidden="true">'+(game.id==='wordle'?wordLetters():game.id==='nonogram'?pictures:
  '<b>🚩</b><img src="/arcade-art/mine.webp" alt="">')+'</div>';
 
-export function arcadeTile(game,active){
+export function arcadeTile(game,active,wallet){
  return '<button type="button" data-arcade-game="'+game.id+'" aria-pressed="'+active+'" style="--course-color:'+game.accent+'">'+
-  gameArt(game)+gameAlert(game.id,active)+'<span><small>'+game.mode+'</small><strong>'+game.title+'</strong></span></button>';
+  gameArt(game,wallet)+gameAlert(game.id,active)+'<span><small>'+game.mode+'</small><strong>'+game.title+'</strong></span></button>';
 }
 export function resetClock(now=Date.now()){
  const left=86400-Math.floor(now/1000)%86400;

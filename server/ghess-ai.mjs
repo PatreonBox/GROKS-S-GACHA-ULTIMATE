@@ -1,6 +1,6 @@
 import {Chess} from 'chess.js';
 import {parentPort,workerData} from 'node:worker_threads';
-import {orbGoal,rivals} from '../web/owner/rules.js';
+import {orbGoal,rivals} from '../web/ghess/rules.js';
 
 const value={p:100,n:320,b:335,r:500,q:920,k:0};
 const square=i=>'abcdefgh'[i&7]+(8-(i>>4));

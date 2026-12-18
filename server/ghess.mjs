@@ -1,6 +1,7 @@
+import {canPlayChess,chessLevel} from './ghess-access.mjs';
 import {Worker} from 'node:worker_threads';
 import {Chess} from 'chess.js';
-import {clocks,rivals,orbGoal,bonusSeconds,placeOrbs} from '../web/owner/rules.js';
+import {clocks,rivals,orbGoal,bonusSeconds,placeOrbs} from '../web/ghess/rules.js';
 import {equippedLook} from '../web/profile-cosmetics.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {isUuid,reject} from './game-http.mjs';
@@ -85,6 +86,8 @@ function think(g,rating){
  const key=g.id+'/'+g.moves.length;
  if(searches.has(key))return searches.get(key);
  const {fen,difficulty,orbs,score}=g;
+ // Bound concurrent bot searches across the public game server.
+ if(searches.size>=4)reject('The bots are busy. Sync the board to resume.',503);
  const task=new Promise((resolve,rejectTask)=>{
   const thread=new Worker(new URL('./ghess-ai.mjs',import.meta.url),{workerData:{ghess:{fen,difficulty,orbs,score,rating}},execArgv:[]});
   const max=setTimeout(()=>{thread.terminate();rejectTask(Error('Search timed out'))},4000);
@@ -133,13 +136,20 @@ function mirror(sql,state,me,otherState){
 }
 function challenge(sql,auth,id,state,input,now){
  if(!isUuid(input.code))unavailable();
- const room=sql.prepare('SELECT r.* FROM game_board_rooms r JOIN game_profiles p ON p.player_id=r.host WHERE code=? AND p.owner=?').get(input.code,auth.adminOwner);
- if(!room||room.host===id||room.guest&&room.guest!==id||room.expires<=now)unavailable();
+ const room=sql.prepare(`SELECT r.*,json_extract(p.wallet,'$.playerXp') AS xp,p.banned_at,p.banned_until
+  FROM game_board_rooms r JOIN game_profiles p ON p.player_id=r.host WHERE code=?`).get(input.code);
+ if(!canPlayChess(room)||room.host===id||room.guest&&room.guest!==id||room.expires<=now)unavailable();
  const {options,host}=JSON.parse(room.settings);
+ if(options.mode!=='classic')unavailable();
+ if(room.guest&&state.game?.opponent?.id!==room.host)unavailable();
  if(input.op==='preview')return {joined:room.guest===id,host:host.name,clock:options.clock,mode:options.mode};
  if(room.guest)return snapshot(state,now);
  const hostState=byId(sql,room.host);
- if(hostState.game&&!hostState.game.end||state.game&&!state.game.end)reject('A game is already in progress.',409);
+ if(hostState.game&&!hostState.game.end||state.game&&!state.game.end)reject('Finish your current game first.',409);
+ if(sql.prepare('SELECT 1 FROM game_board_rooms WHERE host=? AND guest IS NULL AND expires>?').get(id,now))
+  reject('Cancel your own invite first.',409);
+ // Revoke any earlier claimed link before reusing the unique guest seat.
+ sql.prepare('DELETE FROM game_board_rooms WHERE guest=? OR host=?').run(id,id);
  const guest=player(sql,id,auth.profile,state.rating);
  const game=startMatch(hostState,options,now,guest);
  game.cubes={[game.side]:host.cube,[other(game.side)]:guest.cube};
@@ -151,17 +161,16 @@ function challenge(sql,auth,id,state,input,now){
 }
 function transition(db,owner,input,auth,reply){
  return db.immediate(sql=>{
-  const row=sql.prepare('SELECT player_id,state FROM game_profiles LEFT JOIN game_board_matches USING(player_id) WHERE owner=?').get(owner);
-  if(!row)unavailable();
+  const row=sql.prepare(`SELECT player_id,state,banned_at,banned_until,json_extract(wallet,'$.playerXp') AS xp
+   FROM game_profiles LEFT JOIN game_board_matches USING(player_id) WHERE owner=?`).get(owner);
+  if(!canPlayChess(row))reject('Unlock Puzzle Games at Level '+chessLevel+' to play Ghess!',403);
   const id=row.player_id,state=load(row),now=Date.now(),g=state.game;
-  // Private release. Old room links cannot unlock seats or stall the owner.
-  if(auth.solo){
-   if(!auth.admin||owner!==auth.adminOwner||!['read','start','move','resign'].includes(input.op))unavailable();
-   if(g?.opponent&&!g.end){
-    // A legacy two-player game cannot continue under this policy. Preserve
-    // the moves and both ratings without awarding wins or charging a loss.
+  if((input.op==='start'||input.op==='invite')&&input.mode!=='classic')reject('Only classic chess is available.');
+  if(g?.mode==='orbs'&&!g.end){
+   g.end={at:now,reason:'Match closed',winner:null,delta:0};
+   save(sql,id,state);
+   if(g.opponent){
     const partner=byId(sql,g.opponent.id);
-    g.end={at:now,reason:'Match closed',winner:null,delta:0};
     if(partner.game?.id===g.id&&!partner.game.end){
      partner.game.end={...g.end};
      save(sql,g.opponent.id,partner);
@@ -169,14 +178,11 @@ function transition(db,owner,input,auth,reply){
    }
   }
   if(input.op==='preview'||input.op==='join')return challenge(sql,auth,id,state,input,now);
-  const room=auth.solo?null:sql.prepare('SELECT * FROM game_board_rooms WHERE host=? OR guest=?').get(id,id);
-  if(!auth.admin&&(!room||room.expires<=now||room.guest!==id||g?.opponent?.id!==room.host||
-   !['read','poll','move','resign'].includes(input.op)))unavailable();
-  const waiting=room&&!room.guest&&room.expires>now;
+  const room=sql.prepare('SELECT * FROM game_board_rooms WHERE host=? AND guest IS NULL AND expires>?').get(id,now);
   if(input.op==='cancel'){
-   if(waiting&&room.code===input.code)sql.prepare('DELETE FROM game_board_rooms WHERE host=?').run(id);
-   else if(waiting)reject('Open the current invite.',409);
-  }else if(waiting){
+   if(room&&room.code!==input.code)reject('Open the current invite.',409);
+   if(room)sql.prepare('DELETE FROM game_board_rooms WHERE host=?').run(id);
+  }else if(room){
    if(!['read','poll'].includes(input.op))reject('Cancel the current invite first.',409);
    return {invite:{code:room.code,expires:room.expires,...JSON.parse(room.settings).options},now};
   }
@@ -188,7 +194,7 @@ function transition(db,owner,input,auth,reply){
    if((g?.id||null)!==input.previous)reject('The board has changed. Sync the game.',409);
    if(g&&!g.end)reject('Finish the current game first.',409);
    if(!g||wasOver){
-    sql.prepare('DELETE FROM game_board_rooms WHERE host=?').run(id);
+    sql.prepare('DELETE FROM game_board_rooms WHERE host=? OR guest=?').run(id,id);
     const me=player(sql,id,auth.profile,state.rating);
     if(input.op==='invite'){
      const options=settings(input),code=crypto.randomUUID(),expires=now+600000;
@@ -242,7 +248,7 @@ function waitForChange(key,signal){
  });
 }
 export async function boardRequest(db,owner,input,auth){
- if(!input||typeof input!=='object')reject('Choose a game.');
+ if(!input||typeof input!=='object'||Array.isArray(input))reject('Choose a game.');
  let current=transition(db,owner,input,auth);
  if(input.op==='poll'&&(current.unchanged||current.invite&&current.invite.code===input.code)){
   await waitForChange(current.unchanged?input.id:input.code,auth.signal);

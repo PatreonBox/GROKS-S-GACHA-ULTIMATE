@@ -101,16 +101,16 @@ function collect(dir){
 }
 collect('web');
 // Analysis runs locally after the match. Never send the game to an engine API.
-const analysisPath='/owner/analysis/';
+const analysisPath='/ghess/analysis/';
 const analysis=await build({entryPoints:['client/game-analysis.js'],bundle:true,write:false,
  platform:'browser',format:'esm',target:'es2022',minify:true});
 pack(analysisPath+'moves.js','text/javascript','br',brotliCompressSync(analysis.outputFiles[0].contents));
-for(const ext of ['js','wasm']){
- const file='stockfish-18-lite-single.'+ext;
+for(const variant of ['lite-single','single'])for(const ext of ['js','wasm']){
+ const file='stockfish-18-'+variant+'.'+ext;
  pack(analysisPath+file,ext==='js'?'text/javascript':'application/wasm',null,fs.readFileSync('node_modules/stockfish/src/'+file));
 }
 pack(analysisPath+'licenses.txt','text/plain; charset=utf-8',null,Buffer.from([
- 'Stockfish.js 18 Lite Single · https://github.com/nmrugg/stockfish.js/tree/v18.0.0',
+ 'Stockfish.js 18 Single and Lite Single · https://github.com/nmrugg/stockfish.js/tree/v18.0.0',
  fs.readFileSync('node_modules/stockfish/AUTHORS','utf8'),fs.readFileSync('node_modules/stockfish/Copying.txt','utf8'),
  'chess.js 1.4.0',fs.readFileSync('node_modules/chess.js/LICENSE','utf8')
 ].join('\n')));
@@ -135,9 +135,9 @@ for(const [route,source] of await sceneBundles(true)){
 // Make each browser module resolve to a single URL tied to its contents. This
 // includes nested imports (e.g. trade-rules.js), even if the entry JS is cached.
 const versioned=route=>route+'?v='+assets[route][4];
-const ownerRoute=route=>route.startsWith('/owner/')||['/admin-tools.js','/market-admin.js','/match-invite.js'].includes(route);
+const ownerRoute=route=>route.startsWith('/owner/')||['/admin-tools.js','/market-admin.js'].includes(route);
 for(const owner of [false,true]){
- const imports=Object.fromEntries(Object.keys(assets).filter(route=>route.endsWith('.js')&&(owner||!ownerRoute(route))).map(route=>[route,versioned(route)]));
+ const imports=Object.fromEntries(Object.keys(assets).filter(route=>route.endsWith('.js')&&!route.startsWith(analysisPath)&&(owner||!ownerRoute(route))).map(route=>[route,versioned(route)]));
  let template=fs.readFileSync('web/index.html','utf8');
  if(!owner){
   const start=template.indexOf('<dialog class="player-dialog admin-dialog"'),end=template.indexOf('</template>',start);
@@ -176,6 +176,7 @@ import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
 import {gameRoutes} from './server/game.mjs';
+import {chessAssetAllowed} from './server/ghess-access.mjs';
 export {launchFilm} from './server/launch-film.mjs';
 export {scheduleLaunch} from './server/launch-reset.mjs';
 export {releaseMusic} from './web/title/lineup.js';
@@ -208,20 +209,19 @@ export default {async fetch(request,env){
  if(key==='/index.html'&&canManage)key='/owner/index.html';
  const unavailable=()=>new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
  if(ownerRoute(key)&&!canManage)return unavailable();
- if(key.startsWith('/owner/analysis/')){
-  const match=env.DB?.immediate(sql=>sql.prepare("SELECT json_extract(state,'$.game.end.at') AS finished FROM game_board_matches JOIN game_profiles USING(player_id) WHERE owner=?").get('discord:'+env.discordUser));
-  if(!match?.finished)return unavailable();
- }
+ const chess=key.startsWith('/ghess/');
+ if(chess&&!chessAssetAllowed(env,key))return unavailable();
+ const personalized=chess||ownerRoute(key)||key==='/index.html';
  const data=Object.prototype.hasOwnProperty.call(assets,key)?assets[key]:null;
  if(!data)return new Response('Page not found',{status:404});
  const media=/\\.(mp3|ogg|mp4)$/.test(key);
  const immutable=u.searchParams.get('v')===data[4];
- const policy=ownerRoute(key)||key==='/index.html'?'private, no-store':immutable?'public, max-age=31536000, immutable':
+ const policy=personalized?'private, no-store':immutable?'public, max-age=31536000, immutable':
   media?'public, max-age=604800':
   /\\.(avif|webp|jpg|png|ico|woff2|svg|glb)$/.test(key)?'public, max-age=86400':'no-cache';
  const tag='"'+data[4]+'"';
  const head={'Content-Type':data[0],'Cache-Control':policy,'ETag':tag,'X-Content-Type-Options':'nosniff'};
- if(ownerRoute(key)||key==='/index.html')head.Vary='Cookie';
+ if(personalized)head.Vary='Cookie';
  const match=request.headers.get('If-None-Match');
  if(match&&(request.method==='GET'||request.method==='HEAD')&&match.split(',').some(item=>{
   const token=item.trim();return token==='*'||token===tag||token==='W/'+tag;

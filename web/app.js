@@ -27,7 +27,7 @@ import {setupBackgroundMusic} from './background-music.js';
 import {coinSaleReceipt,createRewardFlight} from './reward-flight.js';
 import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
-import {gameSession,gameCommand,setupGameAdmin} from './game-client.js';
+import {gameSession,gameCommand,setupGameAdmin,extraPuzzle} from './game-client.js';
 import {confirmGameDisclaimer} from './game-disclaimer.js';
 import {creditsPanel} from './game-credits.js';
 import {createStarterTutorial} from './starter-tutorial.js';
@@ -290,7 +290,7 @@ function setSection(route){
   if(section+'/'+activeTier===active)return;
   route=active;
  }
- const selected=readRoute(route);
+ const selected=readRoute(route,extraPuzzle()?.id);
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
  section=selected.section;activeTier=selected.tier;
  document.dispatchEvent(new Event('gdk-section'));
@@ -592,7 +592,22 @@ $('pageJump').onsubmit=event=>{
 function changePage(delta){if(delta>0&&!nextPage||page+delta<0)return;if(section==='leaderboard'&&!offline&&delta>0)cursors[page+1]=nextPage;page+=delta;loadPage();if(document.querySelector('.board').getBoundingClientRect().top<0)document.querySelector('.board').scrollIntoView({block:'start'})}
 $('nextPage').onclick=()=>changePage(1);$('prevPage').onclick=()=>changePage(-1);
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!dailyRewardsPage()&&!playerRanks()&&!['gacha','economy','battle','kingdom','trading','progression'].includes(section)&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus()}});
-window.addEventListener('hashchange',()=>seed&&setSection(location.hash.slice(1)));
+function challengeCode(){
+ return /^#challenge\/([a-f0-9-]{36})$/i.exec(location.hash)?.[1];
+}
+async function showChallenge(code){
+ if(!extraPuzzle())return;
+ try{
+  const {openChallenge}=await import('./ghess/invite.js');
+  if(challengeCode()===code&&!document.querySelector('.gh-sheet[open],.gh-invite[open]'))await openChallenge(code,sound);
+ }catch{announce('Unable to open your invitation. Reload to retry.')}
+}
+window.addEventListener('hashchange',()=>{
+ if(!seed)return;
+ const code=challengeCode();
+ if(code)void showChallenge(code);
+ else setSection(location.hash.slice(1));
+});
 async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);heroImages=new Set(seed.heroImages||seed.featured.map(x=>x.row[0]));initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">'+ico('retry')+' Retry</button>';$('retryInit').onclick=init}}
 window.addEventListener('storage',event=>{
  if(event.key==='gdk-active-slot')location.replace('/');
@@ -617,7 +632,8 @@ async function start(){
   tutorial=createStarterTutorial({
    wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce,sound
   });
-  if(tutorial.fresh||location.hash.startsWith('#challenge/'))history.replaceState(history.state,'','#menu');
+  const invite=challengeCode();
+  if(tutorial.fresh||invite)history.replaceState(history.state,'','#menu');
   guides=createSectionGuides($('gameGuide'));
   arcade=createPackRoom({
    sound,rewards:rewardFlights,initialWallet:wallet,levelCover:cover,
@@ -638,7 +654,13 @@ async function start(){
   }
   delete document.body.dataset.boot;
   $('accountGate').hidden=document.body.dataset.account==='ready';
-  if($('accountGate').hidden)tutorial.show();
+  if($('accountGate').hidden){
+   tutorial.show();
+   if(invite){
+    history.replaceState(history.state,'','#challenge/'+invite);
+    void showChallenge(invite);
+   }
+  }
  }catch(error){
   delete document.body.dataset.boot;
   $('accountGate').hidden=false;

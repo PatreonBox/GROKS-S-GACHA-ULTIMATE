@@ -1,3 +1,7 @@
+import {playerXpAtLevel} from '../web/player-progression.js';
+import {squareTrace,trace,center,gradeTint,mark,evaluation} from '../web/ghess/trace.js';
+import {readRoute} from '../web/demon-tiers.js';
+import {pieceArt} from '../web/ghess/pieces.js';
 import {replay,parseLine,gradeMove,labels} from '../client/move-grades.js';
 import {evaluate,reviewRecord} from '../client/game-analysis.js';
 import test from 'node:test';
@@ -5,8 +9,8 @@ import assert from 'node:assert/strict';
 import {brotliDecompressSync} from 'node:zlib';
 import worker from '../dist/server/index.js';
 import {openGameDatabase} from '../server/sqlite.mjs';
-import {startMatch,applyMove,boardRequest} from '../server/ghess.mjs';
-import {clocks,rivals} from '../web/owner/rules.js';
+import {startMatch,applyMove} from '../server/ghess.mjs';
+import {clocks,rivals} from '../web/ghess/rules.js';
 import {updatePresence} from '../server/presence.mjs';
 import {grantTraining} from '../web/battle-engine.js';
 import {xpAt} from '../web/card-growth.js';
@@ -88,27 +92,39 @@ async function accounts(t){
  }),{DB,guestOnly:true,discordEnabled:true,discordUser:person,adminDiscordId:owner});
  for(const who of [owner,normal])assert.equal((await fetch(who,'/api/game')).status,200);
  const id=who=>sqlite.prepare('SELECT player_id FROM game_profiles WHERE owner=?').get('discord:'+who).player_id;
- return {fetch,DB,id};
+ const level=(who,target)=>sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.playerXp',?) WHERE player_id=?").run(playerXpAtLevel(target),id(who));
+ level(owner,5);
+ return {fetch,DB,id,level};
 }
 async function content(res){
  const bytes=Buffer.from(await res.arrayBuffer());
  return (res.headers.get('content-encoding')==='br'?brotliDecompressSync(bytes):bytes).toString();
 }
-test('Owner panel, commands, game, music-free board resources and server data stay private',async t=>{
- const {fetch}=await accounts(t);
+test('Only the owner gets tools. Discord players need the Puzzle unlock for the board and all bots.',async t=>{
+ const {fetch,level}=await accounts(t);
  const publicHtml=await content(await fetch(normal,'/'));
- assert.doesNotMatch(publicHtml,/id="adminTools"|data-open-admin|admin-market|market-admin\.js|\/owner\/|ghess/i);
+ assert.doesNotMatch(publicHtml,/id="adminTools"|data-open-admin|admin-market|market-admin\.js|\/owner\//i);
+ assert.match(publicHtml,/ghess\/games\.js/);
  assert.match(await content(await fetch(owner,'/')),/id="adminTools"/);
- for(const path of ['/admin-tools.js','/market-admin.js','/owner/index.html','/owner/games.js','/owner/board.js','/owner/pieces.js','/owner/board.css','/owner/banter.js','/owner/art/bq.webp','/owner/art/gain.webp','/owner/capture.mp3','/owner/move.mp3','/owner/mate.mp3']){
+ for(const path of ['/admin-tools.js','/market-admin.js','/owner/index.html']){
   assert.equal((await fetch(normal,path)).status,404,path);
   const res=await fetch(owner,path);
   assert.equal(res.status,200,path);
   assert.match(res.headers.get('cache-control'),/no-store/);
  }
- assert.equal((await fetch(normal,'/api/game?view=ghess',{op:'read'})).status,404);
+ level(normal,4);
+ assert.equal((await fetch(normal,'/api/game?view=ghess',{op:'read'})).status,403);
+ assert.equal((await fetch(normal,'/ghess/board.js')).status,404);
+ level(normal,5);
+ for(const path of ['board.js','pieces.js','board.css','banter.js','art/bq.webp','art/gain.webp','invite.js','capture.mp3','move.mp3','mate.mp3','review-sprites.webp',...labels.map(label=>'grades/'+label.toLowerCase()+'.png')]){
+  assert.equal((await fetch(undefined,'/ghess/'+path)).status,404);
+  const res=await fetch(normal,'/ghess/'+path);
+  assert.equal(res.status,200,path);
+  assert.match(res.headers.get('cache-control'),/no-store/);
+ }
  assert.equal((await fetch(normal,'/api/game?view=admin-market')).status,403);
  const board=async(input,code=200)=>{
-  const res=await fetch(owner,'/api/game?view=ghess',input),result=await res.json();
+  const res=await fetch(normal,'/api/game?view=ghess',input),result=await res.json();
   assert.equal(res.status,code,result.error);
   return result;
  };
@@ -152,95 +168,88 @@ test('Profile reports are limited and privately reviewed. Last active respects o
  await updatePresence(DB,target,{...presence,mode:'offline'},310000);
  assert.equal((await updatePresence(DB,me,check,430000)).away,undefined);
 });
-test('Isolated multiplayer rules still bind seats and score each match once while HTTP invitations are disabled',async t=>{
- const {fetch,DB,id}=await accounts(t);
- const stranger='10000000000000003';
- await fetch(stranger,'/api/game');
+test('Two ordinary players claim one link, settle once and can both review',async t=>{
+ const {fetch,DB,id,level}=await accounts(t);
+ const stranger='10000000000000003',host='10000000000000004';
+ await fetch(stranger,'/api/game');await fetch(host,'/api/game');
+ for(const who of [normal,host,stranger])level(who,5);
  async function post(who,body,status=200){
-  const auth={admin:who===owner,adminOwner:'discord:'+owner};
-  const result=boardRequest(DB,'discord:'+who,body,auth);
-  if(status!==200)return assert.rejects(result,err=>err.status===status);
-  return result;
+  const r=await fetch(who,'/api/game?view=ghess',body),payload=await r.json();
+  assert.equal(r.status,status,payload.error||body.op);
+  return payload;
  }
- const invite=async()=> (await post(owner,{...opts,op:'invite',previous:null})).invite;
- await post(normal,{...opts,op:'invite',previous:null},404);
+ const invite=async()=> (await post(host,{...opts,op:'invite',previous:null})).invite;
  const cancelled=await invite();
- await post(owner,{op:'cancel',code:cancelled.code});
+ await post(host,{op:'cancel',code:cancelled.code});
  await post(normal,{op:'join',code:cancelled.code},404);
  const expired=await invite();
  DB.immediate(sql=>sql.prepare('UPDATE game_board_rooms SET expires=0').run());
  await post(normal,{op:'join',code:expired.code},404);
  const {code}=await invite();
- await post(owner,{op:'join',code},404);
+ await post(host,{op:'join',code},404);
  assert.equal((await post(normal,{op:'preview',code})).joined,false);
- assert.equal((await fetch(normal,'/owner/board.js')).status,404);
- const watching=post(owner,{op:'poll',code});
+ const own=await post(normal,{...opts,op:'invite',previous:null});
+ await post(normal,{op:'join',code},409);
+ await post(normal,{op:'cancel',code:own.invite.code});
+ const watching=post(host,{op:'poll',code});
  const b=await post(normal,{op:'join',code});
  assert.equal((await watching).game.id,b.game.id);
  assert.equal(b.game.side,'b');
- assert.equal(b.game.opponent.id,id(owner));
+ assert.equal(b.game.opponent.id,id(host));
  assert.equal(b.legal.length,0);
  assert.equal(b.rating,400);
  assert.equal((await post(normal,{op:'join',code})).game.id,b.game.id);
  await post(stranger,{op:'join',code},404);
- await post(stranger,{op:'read'},404);
- await post(normal,{...opts,op:'start',previous:null},404);
- assert.equal((await fetch(normal,'/owner/board.js')).status,404);
- for(const path of ['/owner/index.html','/market-admin.js','/admin-tools.js'])assert.equal((await fetch(normal,path)).status,404);
+ assert.equal((await post(stranger,{op:'read'})).game,null);
+ await post(normal,{...opts,op:'start',previous:null},409);
+ for(const path of ['/owner/index.html','/market-admin.js','/admin-tools.js','/ghess/analysis/moves.js'])assert.equal((await fetch(normal,path)).status,404);
  const move=(ply,from,to)=>({op:'move',id:b.game.id,ply,from,to});
  await post(normal,move(0,'e2','e4'),409);
+ await post(stranger,move(0,'e2','e4'),409);
  const waitingForWhite=post(normal,{op:'poll',id:b.game.id,ply:0});
- await post(owner,move(0,'f2','f3'));
+ await post(host,move(0,'f2','f3'));
  assert.equal((await waitingForWhite).game.moves[0].san,'f3');
- await post(owner,move(0,'f2','f3'),409);
+ await post(host,move(0,'f2','f3'),409);
  await post(normal,move(1,'e7','e5'));
- await post(owner,move(2,'g2','g4'));
+ await post(host,move(2,'g2','g4'));
  const winner=await post(normal,move(3,'d8','h4'));
- const loser=await post(owner,{op:'read'});
+ const loser=await post(host,{op:'read'});
  assert.equal(winner.game.end.reason,'Checkmate');
  assert.equal(winner.game.end.delta,16);
  assert.equal(loser.game.end.delta,-16);
  assert.equal(loser.game.fen,winner.game.fen);
  assert.equal(loser.rating+winner.rating,800);
  assert.equal((await post(normal,{op:'resign',id:b.game.id,ply:4})).wins,1);
- assert.equal((await post(owner,{op:'read'})).losses,1);
- await post(owner,{...opts,op:'start',previous:b.game.id});
- assert.equal((await fetch(normal,'/owner/board.js')).status,404);
- await post(normal,{op:'read'},404);
+ assert.equal((await post(host,{op:'read'})).losses,1);
+ for(const who of [host,normal])assert.equal((await fetch(who,'/ghess/analysis/moves.js')).status,200);
+ assert.equal((await fetch(stranger,'/ghess/analysis/moves.js')).status,404);
+ const next=await post(stranger,{op:'invite',previous:null,...opts});
+ const again=await post(normal,{op:'join',code:next.invite.code});
+ assert.notEqual(again.game.id,b.game.id);
+ await post(normal,{op:'join',code},404);
+ assert.equal((await post(host,{op:'read'})).game.id,b.game.id);
+ await post(host,{...opts,op:'start',previous:b.game.id});
+ assert.equal((await fetch(host,'/ghess/analysis/moves.js')).status,404);
 });
-test('The owner-only release rejects old invitation links, guest seats and assumed roles',async t=>{
- const {fetch,DB,id}=await accounts(t);
+test('Sign-in, bans and Puzzle unlock apply to direct links, moves and reviews regardless of asserted roles',async t=>{
+ const {fetch,level,DB,id}=await accounts(t);
  const endpoint='/api/game?view=ghess';
- assert.doesNotMatch(await content(await fetch(normal,'/')),/match-invite|\/owner\/|ghess/i);
- assert.doesNotMatch(await content(await fetch(normal,'/app.js')),/match-invite|openChallenge/);
- assert.doesNotMatch(await content(await fetch(owner,'/owner/board.js')),/option\('opponent'|'Create link'/);
- const code=crypto.randomUUID(),adminOwner='discord:'+owner;
- const legacy=(who,input)=>boardRequest(DB,'discord:'+who,input,{admin:who===owner,adminOwner});
- const room=(await legacy(owner,{op:'invite',...opts,previous:null})).invite;
- const guest=await legacy(normal,{op:'join',code:room.code});
+ const room=(await (await fetch(owner,endpoint,{op:'invite',...opts,previous:null})).json()).invite;
+ level(normal,4);
  for(const op of ['preview','join','unlock','invite','read','poll','start','move','resign','cancel']){
-  const body={...opts,op,id:guest.game.id,code:room.code,ply:0,admin:true,solo:false,adminOwner,owner,discordUser:owner};
-  assert.equal((await fetch(undefined,endpoint,body)).status,401);
-  assert.equal((await fetch(normal,endpoint,body)).status,404,op);
+  const body={...opts,op,code:room.code,admin:true,solo:false,adminOwner:'discord:'+owner,owner,discordUser:owner,xp:99999999};
+  assert.equal((await fetch(undefined,endpoint,body)).status,401,op);
+  assert.equal((await fetch(normal,endpoint,body)).status,403,op);
  }
- for(const op of ['invite','join','preview','poll','cancel'])
-  assert.equal((await fetch(owner,endpoint,{...opts,op,code,solo:false})).status,404);
- for(const path of ['/match-invite.js','/owner/index.html','/owner/board.js','/owner/board.css','/owner/games.js','/owner/art/bq.webp','/owner/move.mp3']){
-  for(const account of [undefined,normal]){
-   const response=await fetch(account,path+'?v=1');
-   assert.equal(response.status,404,path);
-   assert.match(response.headers.get('cache-control'),/no-store/);
-  }
- }
- const state=await (await fetch(owner,endpoint,{op:'read'})).json();
- assert.equal(state.game.end.delta,0);
- assert.equal(state.rating,400);
- const old=DB.immediate(sql=>JSON.parse(sql.prepare('SELECT state FROM game_board_matches WHERE player_id=?').get(id(normal)).state));
- assert.equal(old.game.end.delta,0);
- assert.equal(old.rating,400);
- const next=await (await fetch(owner,endpoint,{op:'start',...opts,previous:state.game.id})).json();
- assert.equal(next.legal.length,20);
- assert.equal((await fetch(normal,'/api/game')).status,200);
+ level(normal,5);
+ assert.equal((await fetch(normal,endpoint,{op:'invite',...opts,mode:'orbs'})).status,400);
+ level(owner,4);
+ assert.equal((await fetch(normal,endpoint,{op:'join',code:room.code})).status,404);
+ level(owner,5);
+ DB.immediate(sql=>sql.prepare("UPDATE game_profiles SET banned_at=? WHERE player_id=?").run(Date.now(),id(normal)));
+ assert.equal((await fetch(normal,endpoint,{op:'join',code:room.code})).status,403);
+ assert.equal((await fetch(normal,'/ghess/board.js')).status,404);
+ assert.equal((await fetch(owner,endpoint,{op:'cancel',code:room.code})).status,200);
 });
 
 test('Ladder starts at 400 once for legacy game saves and rolls a strength in each difficulty band',async t=>{
@@ -335,11 +344,11 @@ test('Legacy orb matches rebuild the scored squares and grade the pickup that wi
  const verdict=await gradeMove(record,2,[{cp:10,pv:['e2e4'],depth:11}],[{cp:20,pv:['b8c6']}]);
  assert.equal(verdict.label,'Best');assert.equal(verdict.wonRace,true);
 });
-test('Analysis can only be fetched for a completed owner game and never from the public page',async t=>{
+test('Analysis is available only to a signed-in player with a completed game',async t=>{
  const {fetch}=await accounts(t),url='/api/game?view=ghess';
  const call=async input=>{const response=await fetch(owner,url,input);assert.equal(response.status,200);return response.json()};
- const paths=['moves.js','stockfish-18-lite-single.js','stockfish-18-lite-single.wasm','licenses.txt'].map(p=>'/owner/analysis/'+p);
- assert.doesNotMatch(await content(await fetch(normal,'/')),/stockfish|owner\/analysis/i);
+ const paths=['moves.js','stockfish-18-lite-single.js','stockfish-18-lite-single.wasm','stockfish-18-single.js','stockfish-18-single.wasm','licenses.txt'].map(p=>'/ghess/analysis/'+p);
+ assert.doesNotMatch(await content(await fetch(normal,'/')),/stockfish|ghess\/analysis/i);
  const start=await call({op:'start',previous:null,...opts});
  for(const path of paths)assert.equal((await fetch(owner,path)).status,404);
  const {game}=await call({op:'move',id:start.game.id,ply:0,from:'e2',to:'e4'});
@@ -368,4 +377,61 @@ test('Named opening positions cover transpositions without hiding major errors',
  const b=ended('g1f3 b8c6 e2e4 e7e5 f1b5');
  assert.equal(a.moves[4].book,b.moves[4].book);
  assert.match(b.moves[4].book,/Ruy Lopez/);
+});
+
+test('Each king uses its pawn face and a separate crown, including the default kit',()=>{
+ for(const side of ['w','b'])for(const kit of ['1','13','133','308']){
+  const pawn=pieceArt('p',side,kit),king=pieceArt('k',side,kit);
+  const body=html=>html.match(/class="gh-body"[^>]*src="([^"]+)"/)[1];
+  assert.equal(body(pawn),body(king));assert.match(king,/gh-crown/);assert.doesNotMatch(pawn,/gh-crown/);
+ }
+});
+test('New games are classic only. A suspended Orb Race closes without a rating change',async t=>{
+ const {fetch,DB,id}=await accounts(t),url='/api/game?view=ghess';
+ assert.equal((await fetch(owner,url,{op:'start',previous:null,...opts,mode:'orbs'})).status,400);
+ const s=fresh({mode:'orbs'});s.version=2;
+ DB.immediate(sql=>sql.prepare('INSERT INTO game_board_matches(player_id,state) VALUES(?,?)').run(id(owner),JSON.stringify(s)));
+ const state=await (await fetch(owner,url,{op:'read'})).json();
+ assert.equal(state.game.end.delta,0);
+ assert.equal(state.rating,1000);assert.equal(state.losses,0);assert.equal(state.draws,0);
+ assert.equal((await fetch(owner,url,{op:'start',previous:s.game.id,...opts})).status,200);
+});
+test('Full and light analysis never share engine results',()=>{
+ const game=play(fresh(),'f2f3 e7e5 g2g4 d8h4');
+ const light=reviewRecord(game),full=reviewRecord(game,true);
+ assert.notEqual(light,full);
+ assert.equal(full.deep,true);assert.equal(light.deep,false);
+ assert.equal(reviewRecord(game),light);
+ assert.equal(full.grades.at(-1).label,'Checkmate');
+});
+test('Direct puzzle links resolve only when the account has that game',()=>{
+ const link='#battle/arcade/ghess';
+ assert.equal(readRoute(link).activity,undefined);
+ assert.equal(readRoute(link,'ghess').activity,'ghess');
+ assert.equal(readRoute('#battle/arcade/fun','ghess').activity,'fun');
+ assert.equal(readRoute('#battle/arcade/drills','ghess').activity,undefined);
+});
+test('Replay uses the supplied grade art on every move, with orientation-aware vectors and special square markers',()=>{
+ for(const label of labels){
+  assert.ok(mark(label).includes('/grades/'+label.toLowerCase()+'.png'));
+  assert.notEqual(gradeTint(label),gradeTint('pending'));
+ }
+ assert.equal(evaluation(-52),'-0.52');
+ assert.equal(evaluation(29999),'+M1');
+ assert.deepEqual(center('h8','b'),[50,750]);
+ assert.deepEqual(center('h8','w'),[750,50]);
+ const castle=play(fresh(),'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 e1g1').moves.at(-1);
+ for(const sq of ['f1','h1'])assert.equal(squareTrace(sq,castle),'rook');
+ const ep=play(fresh(),'e2e4 a7a6 e4e5 d7d5 e5d6').moves.at(-1);
+ assert.equal(squareTrace('d5',ep),'captured');
+ const record=replay({...play(fresh(),'d2d4 g8f6 b1c3 e7e6 c1g5'),end:{reason:'Resignation'}});
+ const knight=record.moves[1],pin=record.moves[4];
+ assert.match(trace(knight,'w'),/M650 50 L650 250/);
+ assert.match(trace(knight,'b'),/M150 750 L150 550/);
+ assert.match(pin.insight.text,/pins the knight/);
+ assert.deepEqual(pin.insight.targets,['d8']);
+ for(const m of record.moves){
+  assert.equal(squareTrace(m.from,m),'from');assert.equal(squareTrace(m.to,m),'to');
+  assert.match(trace(m,'b',m.insight),new RegExp('data-to="'+m.to+'"'));
+ }
 });

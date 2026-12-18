@@ -1,11 +1,11 @@
 import {cubeCatalog} from '../cube-catalog.js';
 const faces=new Map(cubeCatalog.map(({kit,icon})=>[kit,icon]));
 export function pieceArt(piece,side,kit='1'){
- const custom=piece==='p'&&kit!=='1'&&faces.has(kit);
- const source=custom?faces.get(kit):'/owner/art/'+side+piece+'.webp';
+ const custom=(piece==='k'||piece==='p')&&kit!=='1'&&faces.has(kit);
+ const source=custom?faces.get(kit):'/ghess/art/'+side+(piece==='k'?'p':piece)+'.webp';
  const crown=piece==='k'?'<img class="gh-crown" src="/assets/ui/crown.webp" alt="">':'';
  return '<span class="gh-sprite gh-'+side+' gh-'+((piece==='b')?'bishop':piece)+(custom?' gh-custom':'')+'">'+crown+
-  '<img class="gh-body" draggable="false" alt="" src="'+(piece==='k'?'/owner/art/'+side+'p.webp':source)+'"></span>';
+  '<img class="gh-body" draggable="false" alt="" src="'+source+'"></span>';
 }
 // Keep the supplied badge for a win. The smaller horse and loss mark share a silhouette.
 const horse=`<g fill="#ffdd18" stroke="#090919" stroke-linejoin="round" stroke-width="3.5">

@@ -1,8 +1,8 @@
 import {packPresenceMs} from './pack-stock.js';
 import {renderPlayerMenu,setupPlayerMenu} from './account-menu.js';
 import {buildNotice} from './build-feedback.js';
-let adminSound,ownerSetup,privateGame;
-export const extraPuzzle=()=>canAdmin?privateGame:null;
+let adminSound,ownerSetup,chessGame;
+export const extraPuzzle=()=>canCommunity?chessGame:null;
 import {monitorGameAccess} from './game-maintenance.js';
 import {renderPlayerProgress} from './player-progress-view.js';
 import {setupNotifications} from './notifications.js';
@@ -93,12 +93,14 @@ export function gameSession() {
      data=sandbox.session;
     }
     renderAccount(data);
+    if(canCommunity&&data.accountProvider==='discord'){
+     chessGame=(await import('./ghess/games.js').catch(()=>null))?.boardGame;
+    }
     if(canAdmin&&document.getElementById('adminTools')){
      ownerSetup??=import('./admin-tools.js').then(m=>m.mountOwnerTools({
       sound:adminSound,canAdmin:()=>canAdmin,gameRead,gameCommand,submit,exchange,queue,updates
      })).catch(e=>{ownerSetup=null;console.error('Owner tools unavailable',e)});
      await ownerSetup;
-     if(!sandbox)privateGame=await import('./owner/games.js').then(m=>m.boardGame).catch(()=>null);
     }
     showAward(data);
     return data;

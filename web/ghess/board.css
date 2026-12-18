@@ -1,4 +1,4 @@
-/* Artwork lives only in the private game bundle. */
+/* Ghess on the Puzzle shelf and in the full-screen board. */
 body .arcade-hub :is([data-arcade-game=ghess],[data-feature=ghess] .arcade-featured-art){
  background:linear-gradient(112deg,#081439ef,#184d99a8 52%,#07bbdd52),repeating-conic-gradient(#60baff22 0 25%,transparent 0 50%) 0/74px 74px,url('/arcade-art/observatory-backdrop.webp') center/cover
 }
@@ -45,11 +45,11 @@ body .gh-sheet button:focus-visible,body .gh-sub button:focus-visible{outline:3p
 body dialog.gh-sheet :is(.gh-switch button,.gh-tools button,button.gh-clock-select,button[data-begin],button[data-copy]){
  all:unset;flex:1 1 0;min-width:0;box-sizing:border-box;cursor:pointer;display:flex;gap:6px;align-items:center;justify-content:center;text-align:center;
  font:400 clamp(14px,1.25vw,20px)/1.16 'Russo One',sans-serif;color:#fff;text-shadow:0 2px 1px #071634,-1px -1px 1px #13264b,1px -1px 1px #13264b;
- min-height:clamp(43px,6.5dvh,66px);padding:8px 5px;border:solid 0 transparent;border-image:url(/owner/art/blue.png) 25 fill / 15px / 3px stretch;
+ min-height:clamp(43px,6.5dvh,66px);padding:8px 5px;border:solid 0 transparent;border-image:url(/ghess/art/blue.png) 25 fill / 15px / 3px stretch;
  filter:drop-shadow(0 2px #061231);transition:transform .12s;
 }
 body dialog.gh-sheet :is(.gh-switch button,.gh-tools button,button.gh-clock-select,button[data-begin],button[data-copy]):active{transform:scale(.96)}
-body dialog.gh-sheet :is(.gh-switch button[aria-pressed=true],button[data-begin],button[data-copy],button[data-new]){border-image-source:url(/owner/art/green.png)}
+body dialog.gh-sheet :is(.gh-switch button[aria-pressed=true],button[data-begin],button[data-copy],button[data-new]){border-image-source:url(/ghess/art/green.png)}
 body dialog.gh-sheet button.gh-clock-select{flex:none;justify-content:space-between;text-align:left;gap:10px;padding-inline:14px}
 body .gh-sheet .gh-clock-select small{margin-left:auto;color:white;font:700 15px Barlow,sans-serif}
 .gh-switch img,.gh-start button img,.gh-tools button img,.gh-clock-select img{width:1.46em;height:1.46em;object-fit:contain;flex-shrink:0}
@@ -92,8 +92,8 @@ body dialog.gh-sheet .gh-board button.gh-check{background:radial-gradient(#ffb28
 .gh-sprite{display:grid;place-items:center;position:relative;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 2px 0 #08122555)}
 .gh-sprite.gh-b{filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 2px 1px #0006)}
 body .gh-sprite img.gh-body,body .gh-sprite img.gh-crown{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;max-width:none;max-height:none;filter:none;margin:0;transform:none}
-body .gh-sprite.gh-custom.gh-b img.gh-body{filter:grayscale(1) invert(1)}
-body .gh-sprite.gh-custom.gh-w img.gh-body{filter:grayscale(1)}
+body .gh-sprite.gh-custom.gh-b img.gh-body{filter:grayscale(1) brightness(1.48) invert(1) brightness(.62)}
+body .gh-sprite.gh-custom.gh-w img.gh-body{filter:grayscale(1) brightness(1.48)}
 body .gh-sprite.gh-k img.gh-body{inset:38% 20% 2%;width:60%;height:60%}
 body .gh-sprite.gh-k img.gh-crown{inset:0 16% 50%;width:68%;height:50%;z-index:1}
 body .gh-sprite.gh-b.gh-k img.gh-crown{filter:grayscale(1) brightness(.25)}
@@ -143,7 +143,7 @@ body .gh-drag{position:fixed!important;transform:translate(-50%,-64%) scale(1.17
 .gh-promotion .gh-man{width:52px}
 .gh-problem{padding:10px;background:#6b2330;border-radius:8px;color:white;margin:8px 0}
 .gh-gelo,.gh-rating{position:relative;display:inline-block;flex:none;aspect-ratio:1;vertical-align:middle;width:1.35em;overflow:hidden}
-.gh-rating.gh-up{background:center/contain no-repeat url(/owner/art/gain.webp)}
+.gh-rating.gh-up{background:center/contain no-repeat url(/ghess/art/gain.webp)}
 body .gh-sheet :is(.gh-gelo,.gh-rating) svg{width:100%;height:100%;display:block;filter:drop-shadow(0 1px 0 #06123499)}
 .gh-end .gh-rating,.gh-end .gh-gelo{width:108px;justify-self:center}
 .gh-end em.gh-minus{color:#ff918a}
@@ -215,6 +215,9 @@ body dialog.gh-sheet .gh-tools button[data-resign]{filter:hue-rotate(127deg)}
  .gh-strip strong{font-size:17px}
  .gh-tools{grid-row:6}
  body dialog.gh-sheet .gh-tools button{min-height:44px;font-size:14px}
+}
+@media(min-height:755px) and (max-width:950px) and (orientation:portrait){
+ .gh-setup .gh-preview{display:block;max-height:none;width:min(100%,100dvh - 617px);margin:auto}
 }
 @media(max-height:740px) and (orientation:portrait){
  .gh-preview{max-height:11dvh}
@@ -315,34 +318,22 @@ body dialog.gh-sheet button[data-ply]:hover{background:#295c9a}
 body dialog.gh-sheet button[data-ply][aria-current]{background:#215d9f;border-color:#70ebff;box-shadow:inset 0 0 0 1px #70ebff}
 body dialog.gh-sheet button[data-ply]>span{min-width:0;overflow-wrap:anywhere}
 body dialog.gh-sheet button[data-ply] small{display:block;margin-top:2px;color:#bce4ff;letter-spacing:0;font:700 clamp(12px,.96vw,15px)/1.12 Barlow,system-ui,sans-serif}
-body dialog.gh-sheet :is(.gh-mark,.gh-dot){
- position:relative;display:grid;place-items:center;flex:none;width:var(--diameter,26px);aspect-ratio:1;box-sizing:border-box;
- color:#fff;background:linear-gradient(105deg,#ffffff35,transparent 55%,#0002),var(--mark,#163471);
- border:2px solid #070e25;border-radius:50%;box-shadow:0 0 0 1px #fff,0 2px 2px #0008;font-style:normal;line-height:1
+body dialog.gh-sheet :is(img.gh-mark,.gh-dot){
+ position:relative;flex:none;display:block;width:var(--diameter,27px);height:var(--diameter,27px);margin:0;
+ max-width:none;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 2px 1px #020923a6);
 }
-body dialog.gh-sheet .gh-dot{background:#294d83;border:none;box-shadow:none;color:#bbe7ff}
-body dialog.gh-sheet .gh-mark b{
- color:#fff;font:400 calc(var(--diameter,26px) * .63)/1 'Russo One',sans-serif;
- -webkit-text-stroke:1.7px #07112b;paint-order:stroke fill;letter-spacing:-.055em;text-shadow:0 1px 0 #081126;translate:-.02em 0
-}
-body dialog.gh-sheet .gh-mark img{width:81%;height:81%;object-fit:contain;filter:drop-shadow(0 1px 0 #091026)}
-body dialog.gh-sheet .gh-mark[data-grade=Book] img{width:72%;height:72%}
-body dialog.gh-sheet .gh-mark[data-grade=Good] b{font-family:system-ui,sans-serif;font-weight:1000}
-body dialog.gh-sheet .gh-mark[data-grade=Forced] b{font-family:system-ui,sans-serif;font-weight:1000}
-body dialog.gh-sheet .gh-mark:is([data-grade=Blunder],[data-grade=Brilliant],[data-grade=Inaccuracy]) b{font-size:calc(var(--diameter,26px) * .52)}
+body dialog.gh-sheet .gh-dot{display:grid;place-items:center;border-radius:50%;background:#294d83;color:#bbe7ff}
 .gh-analysis.gh-panel{box-sizing:border-box;height:min(880px,var(--side));min-height:374px;gap:clamp(8px,1.5dvh,16px);padding:clamp(11px,1.25vw,22px)}
 .gh-replay .gh-log{display:flex;min-height:0}
 .gh-review-top,.gh-explanation>div,.gh-pager{display:flex;align-items:center;gap:8px}
 .gh-review-top{color:#a8eaff;font-size:16px}
 .gh-review-top [data-analysis-status]{margin-right:auto}
-body dialog.gh-sheet :is(.gh-review-top button,.gh-pager button,.gh-last-review){
+body dialog.gh-sheet :is(.gh-review-top button,.gh-last-review){
  all:unset;box-sizing:border-box;cursor:pointer;min-width:40px;padding:0 11px;min-height:36px;text-align:center;border-radius:8px;
  font:400 15px 'Russo One',sans-serif;color:white;background:linear-gradient(#5298ee,#2463b6);
  border:2px solid #afdcff;box-shadow:0 2px #030e35,inset 0 -3px #061a4640;text-shadow:0 1px 2px #03102e
 }
 body dialog.gh-sheet .gh-review-top button[hidden]{display:none}
-body dialog.gh-sheet .gh-pager button{min-height:38px;font:700 23px/1 system-ui,sans-serif;padding:0 6px}
-body dialog.gh-sheet .gh-pager button:disabled{opacity:.42;cursor:default}
 .gh-pager span{flex:1;text-align:center;white-space:nowrap;color:#f2fbff;font:400 16px 'Russo One',sans-serif}
 .gh-explanation{background:#081b4fbd;border:1px solid #76c5ff4d;border-radius:9px;padding:11px 13px;--diameter:34px}
 .gh-explanation>div{gap:10px}
@@ -353,9 +344,29 @@ body dialog.gh-sheet .gh-pager button:disabled{opacity:.42;cursor:default}
 .gh-analysis-info{color:#c1deff;font-size:13px;text-align:center}
 .gh-analysis-info a{color:#99f6ff;text-decoration:underline}
 .gh-replay .gh-position{width:100%;aspect-ratio:1;display:grid;place-items:center;margin:auto}
-body dialog.gh-sheet .gh-board .gh-tile[data-trace]{background-color:#e6fa76}
-body dialog.gh-sheet .gh-board .gh-dark[data-trace]{background-color:#a7d559}
-body dialog.gh-sheet .gh-position .gh-mark{--diameter:clamp(22px,calc(var(--side)*.05),46px);position:absolute;z-index:4;right:-4%;top:-5%}
+.gh-explanation>div em{font:400 14px/1 'Russo One',sans-serif;white-space:nowrap;color:white;padding:5px 7px;border-radius:6px;background:#041136}
+.gh-position .gh-board{position:relative;container-type:inline-size}
+body dialog.gh-sheet .gh-board [data-trace]::after{
+ content:'';position:absolute;inset:0;pointer-events:none;box-sizing:border-box;
+ background:color-mix(in srgb,var(--grade) 28%,transparent);
+ border:clamp(2px,.43cqw,4px) solid var(--grade);
+ box-shadow:inset 0 0 0 1px #07142b88,0 0 0 1px #07142b88;
+}
+body dialog.gh-sheet .gh-board [data-trace=to]::after{
+ background:color-mix(in srgb,var(--grade) 48%,transparent);border-width:clamp(3px,.68cqw,6px);
+}
+body dialog.gh-sheet .gh-board :is([data-trace=rook],[data-trace=captured])::after{opacity:.76;border-style:dashed}
+.gh-trace{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;color:var(--grade)}
+.gh-tactic{color:#ffb51c;opacity:.87}
+body dialog.gh-sheet .gh-position img.gh-mark{
+ --diameter:clamp(20px,5.8cqw,52px);position:absolute;z-index:5;right:-17%;top:-17%;pointer-events:none;
+}
+body dialog.gh-sheet .gh-position .gh-tile:nth-child(-n+8) img.gh-mark{top:-6%}
+body dialog.gh-sheet .gh-position .gh-tile:nth-child(8n) img.gh-mark{right:-6%}
+@media(prefers-reduced-motion:no-preference){
+ .gh-position .gh-mark{animation:gh-arrive .15s ease-out}
+ @keyframes gh-arrive{from{scale:.68}to{scale:1}}
+}
 .gh-end [data-analysis-status]{color:#aeeeff;font-size:14px}
 @media(max-width:950px) and (orientation:portrait),(max-width:559px){
  .gh-replay{gap:10px;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - var(--head) - 2.25 * var(--pad) - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:496px}
@@ -364,8 +375,9 @@ body dialog.gh-sheet .gh-position .gh-mark{--diameter:clamp(22px,calc(var(--side
  .gh-analysis-info{font-size:11px}
  .gh-explanation{padding:7px 9px;--diameter:26px}
  .gh-explanation p{font-size:14px;line-height:1.16;margin:5px 0 0}
- body dialog.gh-sheet .gh-position .gh-mark{--diameter:clamp(16px,4.75vw,30px)}
- body dialog.gh-sheet .gh-pager button{min-height:34px}
+ .gh-explanation>div{gap:6px}
+ .gh-explanation>div em{font-size:12px;padding:4px 5px}
+ .gh-explanation>div span{font-size:13px}
  body dialog.gh-sheet .gh-review-top button{min-height:32px}
  .gh-pager{gap:5px}
 }
@@ -376,7 +388,7 @@ body dialog.gh-sheet .gh-position .gh-mark{--diameter:clamp(22px,calc(var(--side
  .gh-explanation p{font-size:13px;margin-top:3px;line-height:1.15}
  .gh-explanation>div b{font-size:15px}
  .gh-explanation>div span{font-size:13px}
- body dialog.gh-sheet :is(.gh-review-top button,.gh-pager button){min-height:29px;min-width:32px}
+ body dialog.gh-sheet :is(.gh-review-top button){min-height:29px;min-width:32px}
  .gh-analysis-info{font-size:11px}
 }
 @media(max-width:700px),(max-height:620px){
@@ -392,3 +404,27 @@ body dialog.gh-sheet .gh-position .gh-mark{--diameter:clamp(22px,calc(var(--side
  .gh-replay .gh-explanation p{font-size:13px;margin-top:3px}
  .gh-replay .gh-explanation>div>b{font-size:15px}
 }
+/* Sprite rectangles in the supplied 2048px GameSheet03. The green arrow
+   points down in the atlas. The blue one already points to the start. */
+body dialog.gh-sheet .gh-pager button{
+ all:unset;display:grid;place-items:center;cursor:pointer;box-sizing:border-box;
+ width:clamp(38px,5.8dvh,54px);aspect-ratio:1;border-radius:50%;touch-action:manipulation;
+ transition:scale .12s,filter .12s;filter:drop-shadow(0 2px #030e35);
+}
+body dialog.gh-sheet .gh-pager button::before{
+ content:"";display:block;width:100%;aspect-ratio:1;border-radius:50%;
+ background:url('/ghess/review-sprites.webp') 74.0623% 9.9313% / 1321.29% no-repeat;transform:rotate(90deg)
+}
+body dialog.gh-sheet .gh-pager [data-next]::before{transform:rotate(-90deg)}
+body dialog.gh-sheet .gh-pager :is([data-first],[data-last])::before{
+ width:90%;background-position:64.6045% 66.2272%;background-size:2694.737%;transform:none
+}
+body dialog.gh-sheet .gh-pager [data-last]::before{transform:scaleX(-1)}
+body dialog.gh-sheet .gh-pager button:disabled{opacity:.43;cursor:default;filter:grayscale(.6)}
+body dialog.gh-sheet .gh-pager button:focus-visible{outline:3px solid #ffef66}
+body dialog.gh-sheet .gh-pager button:enabled:hover{filter:brightness(1.18)}
+body dialog.gh-sheet .gh-pager button:enabled:active{scale:.9}
+.gh-analysis-info{display:flex;align-items:center;justify-content:center;gap:3px 10px;flex-wrap:wrap}
+body dialog.gh-sheet button[data-engine-swap]{all:unset;color:#c4ff7d;cursor:pointer;text-decoration:underline;font-weight:700;padding:4px}
+body dialog.gh-sheet button[data-engine-swap]:focus-visible{outline:2px solid currentColor}
+@media(max-width:400px){.gh-analysis-info{gap:2px 4px;font-size:10px}}

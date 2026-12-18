@@ -1,7 +1,7 @@
 import {replay,parseLine,gradeMove} from './move-grades.js';
 
-function stockfish(signal){
- const worker=new Worker('/owner/analysis/stockfish-18-lite-single.js');
+function stockfish(signal,deep){
+ const worker=new Worker(deep?'/ghess/analysis/stockfish-18-single.js':'/ghess/analysis/stockfish-18-lite-single.js');
  let waiting=null,stopped=false;
  function close(){
   if(stopped)return;
@@ -34,8 +34,8 @@ function stockfish(signal){
  }
  return {close,
   async ready(){
-   await command('uci',line=>line==='uciok'?true:undefined,45000);
-   worker.postMessage('setoption name Hash value 16');
+   await command('uci',line=>line==='uciok'?true:undefined,deep?120000:45000);
+   worker.postMessage('setoption name Hash value '+(deep?64:16));
    worker.postMessage('setoption name MultiPV value 2');
    worker.postMessage('ucinewgame');
    await command('isready',line=>line==='readyok'?true:undefined);
@@ -43,8 +43,9 @@ function stockfish(signal){
   async search(prefix,allowed){
    const byDepth=new Map();
    worker.postMessage('position startpos'+(prefix.length?' moves '+prefix.join(' '):''));
-   const limit=allowed.length?'24000 movetime 230 searchmoves '+allowed.join(' '):'46000 movetime 360';
-   return command('go depth 12 nodes '+limit,line=>{
+   const limit=allowed.length?(deep?'200000 movetime 1300':'24000 movetime 230')+' searchmoves '+allowed.join(' '):
+    deep?'450000 movetime 2400':'46000 movetime 360';
+   return command('go depth '+(deep?18:12)+' nodes '+limit,line=>{
     if(line.startsWith('bestmove ')){
      const best=line.split(' ')[1],rows=[...byDepth.values()].reverse();
      const matching=rows.filter(row=>row[0]?.pv[0]===best);
@@ -62,10 +63,12 @@ function stockfish(signal){
 
 // A saved match is immutable once finished. Keep only its review in this tab.
 // Book and checkmate marks are certain even before the engine starts.
-let cached;
-export function reviewRecord(game){
+let records=new Map(),lastMatch;
+export function reviewRecord(game,deep=false){
  if(!game.end)throw Error('Complete the game first.');
- if(cached&&cached.game.id===game.id&&cached.game.fen===game.fen&&cached.game.end.at===game.end.at)return cached;
+ const key=[game.id,game.fen,game.end.at].join('|');
+ if(lastMatch!==key){records.clear();lastMatch=key}
+ if(records.has(deep))return records.get(deep);
  const record=replay(game);
  record.lines=new Map();
  record.grades=record.moves.map(m=>{
@@ -73,11 +76,13 @@ export function reviewRecord(game){
   if(m.knownPrefix)return {label:'Book',reason:m.book+' · This move is part of a known opening.'};
   return null;
  });
- return cached=record;
+ record.deep=deep;
+ records.set(deep,record);
+ return record;
 }
 export async function evaluate(record,signal,onGrade,connect=stockfish){
  if(signal.aborted||record.grades.every(Boolean))return;
- const engine=connect(signal),notation=record.moves.map(m=>m.uci);
+ const engine=connect(signal,record.deep),notation=record.moves.map(m=>m.uci);
  try{
   await engine.ready();
   async function analyze(index,only=[]){

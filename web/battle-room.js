@@ -355,7 +355,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(arcadeCategory==='fun')return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="fun">'+arcadeTabs('fun',playerLevel)+krillionFeature()+'</section>';
   const legacy=geometry?remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(!game&&level.id===selection.id)+'" style="--course-color:'+level.color+'">'+
    gameAlert(level.id,!game&&level.id===selection.id)+'<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+remixArtwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join(''):'';
-  const games=(geometry?[]:puzzleChoices()).map(choice=>arcadeTile(choice,choice===game)).join('');
+  const games=(geometry?[]:puzzleChoices()).map(choice=>arcadeTile(choice,choice===game,wallet)).join('');
   return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="'+arcadeCategory+'" style="--remix:'+(game?.accent||selection.color)+'">'+
    arcadeTabs(arcadeCategory,playerLevel)+'<div class="mini-course-grid arcade-course-grid" aria-label="'+arcadeCategories[arcadeCategory].name+' games">'+legacy+games+'</div>'+
    (game?arcadeFeatured(game,arcadeLevels.get(game.id)||'normal',wallet):remixPicker(selection))+'</section>';
