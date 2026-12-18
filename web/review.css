@@ -1,0 +1,15 @@
+@font-face{font-family:'Russo One';src:url(/fonts/arcade/russo-one.woff2);font-display:swap}
+@font-face{font-family:Barlow;font-weight:700;src:url(/fonts/barlow-latin-700-normal.woff2);font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(/fonts/barlow-latin-600-normal.woff2);font-display:swap}
+*{box-sizing:border-box}
+html,body{background:#081a46;color:white;margin:0}
+.gh-sheet .gh-head h2{color:#ffdc41;text-shadow:0 3px 0 #963d00,2px 4px 0 #091538,-1px -1px 0 #091538;font-family:'Russo One',sans-serif;letter-spacing:.04em}
+.gh-sheet .gh-head [data-outcome]{text-align:center;flex:1;font-size:clamp(13px,1.85vw,22px);line-height:1.12}
+.play-gdk,body .gh-copy button{font:400 clamp(13px,1.45vw,21px) 'Russo One',sans-serif;border:2px solid #f7fff9;background:linear-gradient(#b4fb49,#83df31 48%,#60c900 50%,#42ac00);color:#fff;box-shadow:0 0 0 2px #041437,inset 0 -4px #268600,0 4px #041437;border-radius:10px;padding:.54em 1em .65em;text-shadow:0 2px #116400,1px 0 #116400,-1px 0 #116400;text-decoration:none;white-space:nowrap;cursor:pointer}
+.play-gdk:hover{filter:brightness(1.12)}
+.gh-review-top{justify-content:space-between}
+.gh-sheet .gh-analysis-info{color:#bae8ff}
+.gh-load{padding:28vh 16px 10vh}
+.gh-load p{color:#d2f1ff;font:600 17px Barlow,system-ui}
+.gh-load a{display:inline-block;margin-top:16px}
+@media(max-width:500px){.gh-sheet .gh-head h2{font-size:18px}.play-gdk{padding:.56em .67em .65em}.gh-sheet .gh-head [data-outcome]{font-size:12px}}

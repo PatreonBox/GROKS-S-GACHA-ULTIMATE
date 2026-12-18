@@ -100,6 +100,20 @@ function collect(dir){
  }
 }
 collect('web');
+// The spectator page has its own static bundle. Only the artwork and styles
+// are shared. The playing board, workers and accounts keep their own gates.
+const shared=await build({entryPoints:['client/shared-review.js'],bundle:true,write:false,
+ format:'esm',platform:'browser',target:'es2022',minify:true});
+const spectatorPaths=text=>text.replaceAll('/ghess/art/','/review-assets/art/')
+ .replaceAll('/ghess/grades/','/review-assets/grades/').replaceAll('/ghess/review-sprites.webp','/review-assets/review-sprites.webp');
+for(const [route,asset] of Object.entries(assets)){
+ if((route.startsWith('/ghess/grades/')&&route.endsWith('.png'))||/^\/ghess\/art\/[wb][prqnb]\.webp$/.test(route)||
+  route==='/ghess/review-sprites.webp')assets[spectatorPaths(route)]=asset;
+}
+pack('/review-assets/board.css','text/css','br',brotliCompressSync(Buffer.from(spectatorPaths(fs.readFileSync('web/ghess/board.css','utf8')))));
+pack('/review.js','text/javascript','br',brotliCompressSync(Buffer.from(spectatorPaths(shared.outputFiles[0].text))));
+assets['/review']=assets['/review.html'];
+
 // Analysis runs locally after the match. Never send the game to an engine API.
 const analysisPath='/ghess/analysis/';
 const analysis=await build({entryPoints:['client/game-analysis.js'],bundle:true,write:false,

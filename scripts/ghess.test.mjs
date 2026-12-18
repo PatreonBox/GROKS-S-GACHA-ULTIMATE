@@ -435,3 +435,52 @@ test('Replay uses the supplied grade art on every move, with orientation-aware v
   assert.match(trace(m,'b',m.insight),new RegExp('data-to="'+m.to+'"'));
  }
 });
+
+import {accuracy,evidence} from '../web/ghess/share.js';
+
+
+test('Review links are opt-in, read-only snapshots and survive starting a new game',async t=>{
+ const {fetch,level,id,DB}=await accounts(t);
+ level(normal,5);
+ const share='/api/game?view=ghess-review',play='/api/game?view=ghess';
+ for(const path of ['/review','/review.js','/review.css','/review-assets/board.css','/review-assets/grades/book.png','/review-assets/art/wp.webp']){
+  assert.equal((await fetch(undefined,path)).status,200,path);
+ }
+ assert.equal((await fetch(undefined,'/ghess/board.js')).status,404);
+ assert.equal((await fetch(undefined,share)).status,404);
+ const begin=await (await fetch(normal,play,{op:'start',...opts,previous:null})).json();
+ const gameId=begin.game.id;
+ const draft={id:gameId,deep:false,lines:[]};
+ assert.equal((await fetch(normal,share,draft)).status,409);
+ await fetch(normal,play,{op:'move',id:gameId,ply:0,from:'e2',to:'e4'});
+ const {game}=await (await fetch(normal,play,{op:'resign',id:gameId,ply:2})).json();
+ assert.ok(game.end);
+ const count=()=>DB.immediate(sql=>sql.prepare('SELECT count(*) AS n FROM game_board_reviews').get().n);
+ assert.equal(count(),0);
+ const review=reviewRecord(game);
+ const fake=()=>({ready(){},close(){},search(prefix){return [{cp:13,pv:[['e2e4','e7e5','g1f3'][prefix.length]]}]}});
+ await evaluate(review,new AbortController().signal,()=>{},fake);
+ const payload={...draft,lines:evidence(review),name:'Spoofed',moves:[],account:'spoof'};
+ assert.equal((await fetch(undefined,share,payload)).status,401);
+ assert.ok([403,409].includes((await fetch(owner,share,payload)).status));
+ assert.equal((await fetch(normal,share,{...payload,lines:[[[42,'<script>']],null,null]})).status,400);
+ assert.equal(count(),0);
+ const {code}=await (await fetch(normal,share,payload)).json();
+ assert.ok(code&&code!==gameId);
+ assert.equal((await (await fetch(normal,share,payload)).json()).code,code);
+ assert.equal(count(),1);
+ const url=share+'&code='+code;
+ const data=await (await fetch(undefined,url)).json();
+ assert.deepEqual(data.match.moves.map(m=>m.san),game.moves.map(m=>m.san));
+ for(const excluded of [id(normal),normal,gameId,'Spoofed','avatarUrl','opponent','rating'])assert.ok(!JSON.stringify(data).includes(excluded));
+ assert.equal((await fetch(undefined,share+'&code='+gameId)).status,404);
+ assert.equal((await fetch(normal,play,{op:'start',...opts,previous:gameId})).status,200);
+ assert.deepEqual(await (await fetch(undefined,url)).json(),data);
+});
+test('Accuracy compares each color independently, ignores unfinished results and handles one-sided games',()=>{
+ const sample=[{loss:.2},{loss:0},{label:'Checkmate'}];
+ assert.equal(accuracy(sample,0),72.5);
+ assert.equal(accuracy(sample,1),100);
+ assert.equal(accuracy([{label:'Book'}],1),null);
+ assert.equal(accuracy([null],0),null);
+});

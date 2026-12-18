@@ -1,3 +1,4 @@
+import {publishReview,sharedReview} from './ghess-reviews.mjs';
 import {boardRequest} from './ghess.mjs';
 import {settleSafeKeys} from './clan-safe.mjs';
 import {bannerResponse} from './clan-art.mjs';
@@ -639,6 +640,9 @@ export function gameRoutes(readJson,hasArt){
    if((isTransfer||isReport)&&request.method!=='POST')reject('Method not supported.',405);
    if(request.method==='POST')sameOrigin(request);
    const view=url.searchParams.get('view')||'wallet';
+   if(url.pathname==='/api/game'&&view==='ghess-review'&&request.method==='GET'){
+    return json(sharedReview(db,url.searchParams.get('code')));
+   }
    const initial=request.method==='GET'&&view==='wallet'&&url.pathname==='/api/game';
    const subject=chatgpt?request.headers.get('oai-authenticated-user-id'):null;
    const owner=env.discordUser?'discord:'+env.discordUser:subject?'account:'+subject:null;
@@ -676,6 +680,10 @@ export function gameRoutes(readJson,hasArt){
     if(request.method!=='POST')reject('Choose a wiki action.',405);
     const input=await readBody(request,24576),source=await wikiData(input?.topic);
     return json(db.immediate(sql=>wikiRequest(sql,session.owner,admin,input,source)));
+   }
+   if(url.pathname==='/api/game'&&view==='ghess-review'){
+    if(!env.discordEnabled||!env.discordUser)reject('Sign in to share a game.',401);
+    return json(publishReview(db,owner,await readBody(request,65536)));
    }
    if(url.pathname==='/api/game'&&view==='ghess'){
     if(!env.discordEnabled||!env.discordUser)reject('Sign in to GDK to play.',401);

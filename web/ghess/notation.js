@@ -1,3 +1,4 @@
+import {accuracy,copyReview} from './share.js';
 import {gradeTint,mark,evaluation} from './trace.js';
 const colorOf=i=>i%2?'Black':'White';
 const notation=m=>m.san+(m.orb?' ◆':'');
@@ -18,7 +19,7 @@ export function moveRows(target,moves,grades=null,paused=false){
 
 // A single task feeds the end panel, regular board log and move-by-move view.
 // Do not start another worker on rotation, board flip, or a second click.
-export function annotations(dialog){
+export function annotations(dialog,shared=null){
  let current=null;
  function stop(){
   leave();
@@ -30,7 +31,10 @@ export function annotations(dialog){
   if(current?.game.id===match.id)return current;
   stop();
   const task=current={game:match,controller:new AbortController(),grades:[],paused:false,selected:0,deep:false};
-  run(task);
+  if(shared){
+   const {record,link}=shared;
+   Object.assign(task,{record,grades:record.grades,moves:record.moves,frames:record.frames,deep:record.deep,publicLink:link});
+  }else run(task);
   return task;
  }
  function paint(task,index){
@@ -45,6 +49,13 @@ export function annotations(dialog){
   const status=paused?'Review paused':ready===total?'Review complete':'Analyzing '+ready+' / '+total;
   for(const el of dialog.querySelectorAll('[data-analysis-status]'))el.textContent=status;
   for(const el of dialog.querySelectorAll('[data-retry-analysis]'))el.hidden=!paused;
+  for(const el of dialog.querySelectorAll('[data-accuracy]')){
+   const value=ready===total?accuracy(grades,+el.dataset.accuracy):null;
+   el.textContent=value===null?'—':value.toFixed(1)+'%';
+  }
+  for(const el of dialog.querySelectorAll('[data-copy-review]')){
+   if(!el.dataset.copying)el.disabled=ready!==total;
+  }
   if(index===undefined||task.selected===index)task.update?.();
  }
  async function run(task){
@@ -57,7 +68,7 @@ export function annotations(dialog){
    const {reviewRecord,evaluate}=await import(route);
    if(signal.aborted)return;
    const state=reviewRecord(task.game,task.deep);
-   task.frames=state.frames;task.moves=state.moves;
+   task.record=state;task.frames=state.frames;task.moves=state.moves;
    task.grades=state.grades;
    paint(task);
    await evaluate(state,signal,i=>{if(!signal.aborted)paint(task,i)});
@@ -82,26 +93,41 @@ export function annotations(dialog){
   root.innerHTML=`<div class="gh-layout gh-replay">
    <div class="gh-position" role="img"></div>
    <div class="gh-panel gh-analysis">
-    <div class="gh-review-top"><span role="status" data-analysis-status></span><button data-retry-analysis hidden>Retry</button><button data-close-review>Done</button></div>
+    <div class="gh-review-top">
+     ${shared?'<button data-flip-review>Flip board</button>':'<span role="status" data-analysis-status></span><button data-retry-analysis hidden>Retry</button>'}
+     ${match.mode==='classic'?'<button data-copy-review disabled title="Anyone with the link can view the moves and accuracy">Copy review link</button>':''}
+     ${shared?'':'<button data-close-review>Done</button>'}
+    </div>
+    <div class="gh-accuracy" title="Estimated accuracy based on how much each move reduced the chance of winning compared with the best line.">
+      <span>White <b data-accuracy="0">—</b></span><strong>Accuracy</strong><span>Black <b data-accuracy="1">—</b></span>
+    </div>
     <div class="gh-explanation" aria-live="polite"></div>
     <div class="gh-pager"><button data-first aria-label="First move"></button><button data-prev aria-label="Previous move"></button><span></span><button data-next aria-label="Next move"></button><button data-last aria-label="Last move"></button></div>
     <div class="gh-log"><div><b>#</b><span>White</span><span>Black</span></div><section role="group" aria-label="Graded moves"></section></div>
-    <small class="gh-analysis-info"><span data-engine></span><button data-engine-swap type="button"></button><a href="/ghess/analysis/licenses.txt" target="_blank" rel="noopener">Licenses</a></small>
+    <small class="gh-analysis-info"><span data-engine></span>${shared?'<span data-clock-summary></span>':'<button data-engine-swap type="button"></button><a href="/ghess/analysis/licenses.txt" target="_blank" rel="noopener">Licenses</a>'}</small>
    </div></div>`;
   const q=sel=>root.querySelector(sel);
   const scroller=q('.gh-log section'),stage=q('.gh-position');
+  const copy=q('[data-copy-review]');
+  if(copy)copy.onclick=()=>copyReview(copy,task);
+  if(shared){
+   q('[data-clock-summary]').textContent=shared.summary;
+   q('[data-flip-review]').onclick=()=>{shared.flip();delete stage.dataset.index;update()};
+   scroller.onclick=e=>{const b=e.target.closest('[data-ply]');if(b)show(Number(b.dataset.ply))};
+  }
   const engine=q('[data-engine]'),swap=q('[data-engine-swap]');
   function engineLabel(){
    engine.textContent=task.deep?'Stockfish 18 · Depth ≤18':'Stockfish 18 Lite · Depth ≤12';
+   if(!swap)return;
    swap.textContent=task.deep?'Use Lite':'Deep review · 108 MB';
    swap.title=task.deep?'Resume the faster local review':'Load the full Stockfish engine for this game';
   }
   engineLabel();
-  swap.onclick=()=>{
+  if(swap)swap.onclick=()=>{
    task.controller.abort();
    task.controller=new AbortController();
    task.deep=!task.deep;
-   task.grades=[];
+   task.grades=[];task.record=null;
    engineLabel();
    run(task);
   };
