@@ -437,7 +437,7 @@ export function roomChat(sql,id,cmd,now=Date.now()){
   .all(r.code,id,JSON.stringify(audience),id);
  return {rows,scope:own,count:audience.length};
 }
-export async function krillionRequest(db,record,request,url,body,readJson){
+export async function krillionRequest(db,record,request,url,body,readJson,rankOptions){
  if(!db.immediate)reject('GDKrillion requires the game server.',503);
  if(!body&&url.searchParams.get('cards')==='1'){
   requireGameLevel(JSON.parse(record.wallet),'krillion');
@@ -448,7 +448,7 @@ export async function krillionRequest(db,record,request,url,body,readJson){
  if(!body&&(url.searchParams.has('board')||url.searchParams.has('browse'))){
   return db.immediate(sql=>{
    requireGameLevel(JSON.parse(playerRow(sql,id).wallet),kind);
-   return url.searchParams.has('board')?standings(sql,id,kind,url.searchParams.get('board')==='week'):
+   return url.searchParams.has('board')?standings(sql,id,kind,url.searchParams.get('board')==='week',Date.now(),rankOptions):
     directory(sql,id,kind,url.searchParams.get('browse')==='watch');
   });
  }

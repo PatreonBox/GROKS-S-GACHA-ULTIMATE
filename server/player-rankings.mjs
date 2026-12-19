@@ -70,7 +70,7 @@ const visibility=`
  AND json_extract(p.wallet,'$.legacyTransfer.id') IS NULL`;
 
 export function rankScope({adminOwner,discordOnly,testRankingOwners}){
- return testRankingOwners?{where:`${unbannedSql('p')} AND p.owner IN (SELECT value FROM json_each(?))`,args:[JSON.stringify(testRankingOwners)]}:
+ return testRankingOwners?{where:`${unbannedSql('p')} AND p.leaderboard_excluded=0 AND p.owner IN (SELECT value FROM json_each(?))`,args:[JSON.stringify(testRankingOwners.filter(owner=>owner!==adminOwner))]}:
   {where:visibility,args:[adminOwner,discordOnly]};
 }
 async function fillPlayerPower(db,{where,args},inventory){

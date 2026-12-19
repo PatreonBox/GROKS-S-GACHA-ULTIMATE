@@ -3222,12 +3222,14 @@ test('private tester seats bind to verified Discord identities and rankings show
   assert.deepEqual(env.pendingTestInvites,[]);
   const get=path=>worker.fetch(new Request('https://game.example'+path),env);
   const {rows}=await (await get('/api/players')).json();
-  assert.deepEqual(rows.map(row=>row.alias).sort(),['bestofthanos','groksy']);assert.ok(rows.every(row=>row.population===2));
+  assert.deepEqual(rows.map(row=>row.alias).sort(),['bestofthanos']);assert.ok(rows.every(row=>row.population===1));
   const native=await (await get('/api/game')).json();assert.equal(native.admin,undefined);
   assert.equal((await get('/api/admin/players')).status,403);
-  const ownerRow=rows.find(r=>r.alias==='groksy');assert.equal((await get('/api/players?player='+ownerRow.id)).status,200);
-  sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.profileHidden',1) WHERE owner=?").run('discord:'+owner);
-  assert.equal((await get('/api/players?player='+ownerRow.id)).status,403);
+  const ownerRow=sqlite.prepare('SELECT player_id id FROM game_profiles WHERE owner=?').get('discord:'+owner);
+  assert.equal((await get('/api/players?player='+ownerRow.id)).status,404);
+  assert.equal((await get('/api/players?player='+rows[0].id)).status,200);
+  sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.profileHidden',1) WHERE owner=?").run('discord:'+tester);
+  assert.equal((await worker.fetch(new Request('https://game.example/api/players?player='+rows[0].id),{...env,discordUser:owner})).status,403);
  }finally{sqlite.close();}
 });
 
@@ -4106,6 +4108,22 @@ test('Only listed lobbies enter the directory and a host can close spectator acc
  assert.equal((await browse('watch')).rooms.length,0);
  assert.equal((await browse('join')).rooms.length,1);
  await f.json(b,krApi+'?watch='+r.code,undefined,403);
+});
+
+test('Fun boards exclude owner scores before ranking for both windows and both games',async t=>{
+ const f=krFixture(t),[a,b]=f.users;
+ const {recordScore,standings}=await import('../server/fun-scores.mjs');
+ const adminOwner=f.sqlite.prepare('SELECT owner FROM game_profiles WHERE player_id=?').get(a.id).owner;
+ const now=Date.now();
+ for(const day of [now,now-86400000]){
+  recordScore(f.sqlite,a.id,1000,92,day);
+  recordScore(f.sqlite,b.id,55,3,day);
+ }
+ for(const kind of ['krillion','guess'])for(const week of [true,false]){
+  const result=standings(f.sqlite,a.id,kind,week,now,{adminOwner,discordOnly:0});
+  assert.equal(result.rank,null);assert.equal(result.best,0);
+  assert.deepEqual(result.rows.map(r=>[r.id,r.rank,r.score]),[[b.id,1,kind==='guess'?3:55]]);
+ }
 });
 
 test('A 15-prompt solo run has no repeats and daily and weekly results are independent',async t=>{

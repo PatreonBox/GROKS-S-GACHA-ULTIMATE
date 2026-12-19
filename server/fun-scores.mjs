@@ -1,3 +1,4 @@
+import {rankScope,discordAvatar} from './player-rankings.mjs';
 const utcDay=now=>Math.floor(now/86400000);
 export function recordScore(sql,id,height,guesses,now){
  if(!height&&!guesses)return;
@@ -6,24 +7,25 @@ export function recordScore(sql,id,height,guesses,now){
  .run(utcDay(now),id,height,guesses);
 }
 
-export function standings(sql,id,kind,weekly,now=Date.now()){
+export function standings(sql,id,kind,weekly,now=Date.now(),options={adminOwner:'',discordOnly:0}){
+ const scope=rankScope(options);
  const day=utcDay(now),first=weekly?day-7:day,last=weekly?day-1:day;
  const list=sql.prepare(`SELECT s.player_id, ${kind==='guess'?'sum(s.guesses)':'max(s.height)'} score,
-  coalesce(nullif(d.display_name,''),d.username,'Player') name FROM fun_scores s
+  coalesce(nullif(d.display_name,''),d.username,'Player') name,d.discord_id,d.avatar_hash,d.default_avatar_index FROM fun_scores s
   JOIN game_profiles p USING(player_id) LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
-  WHERE s.day BETWEEN ? AND ? AND (p.banned_at IS NULL OR p.banned_until<=?)
-  GROUP BY s.player_id HAVING score>0 ORDER BY score DESC,s.player_id`).all(first,last,now);
+  WHERE s.day BETWEEN ? AND ? AND ${scope.where}
+  GROUP BY s.player_id HAVING score>0 ORDER BY score DESC,s.player_id`).all(first,last,...scope.args);
  let rank=0;
  const rows=list.slice(0,30).map((r,i)=>{
   if(i===0||list[i-1].score>r.score)rank=i+1;
-  return {rank,id:r.player_id,name:r.name,score:r.score,self:r.player_id===id};
+  return {rank,id:r.player_id,name:r.name,avatar:discordAvatar(r),score:r.score,self:r.player_id===id};
  });
  const best=list.find(p=>p.player_id===id)?.score||0;
  return {rows,total:list.length,best,weekly,rank:best?1+list.filter(r=>r.score>best).length:null};
 }
 
 export function comparison(sql,id,score,now){
- const others=sql.prepare('SELECT height FROM fun_scores WHERE day=? AND height>0 AND player_id<>?').all(utcDay(now),id);
+ const others=sql.prepare('SELECT height FROM fun_scores JOIN game_profiles USING(player_id) WHERE day=? AND height>0 AND player_id<>? AND leaderboard_excluded=0').all(utcDay(now),id);
  if(!others.length)return null;
  const width=Math.max(10,Math.ceil(others.reduce((n,p)=>Math.max(n,p.height),score)/100)*10);
  const buckets=Array(10).fill(0),bucket=ft=>Math.max(0,Math.ceil(ft/width)-1);

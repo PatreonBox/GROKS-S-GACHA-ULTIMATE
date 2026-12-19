@@ -150,7 +150,7 @@ export function scoreRows(board,guess){
  const value=n=>n.toLocaleString('en-US')+(guess?n===1?' guess':' guesses':' ft');
  return `<p>${board.weekly?'Previous 7 days · Excludes today':'Today · Resets at midnight UTC'}</p>
  ${board.rank?`<strong>Your best · #${board.rank} · ${value(board.best)}</strong>`:''}
- <div class="fun-rows">${board.rows.map(row=>`<div class="${row.self?'my-score':''}"><b>#${row.rank}</b><button class="fun-profile" data-ranked-profile="${esc(row.id)}" data-profile-source="social">${esc(row.name)}</button><strong>${value(row.score)}</strong></div>`).join('')||'<p>No scores yet.</p>'}</div>`;
+ <div class="fun-rows">${board.rows.map(row=>`<div class="${row.self?'my-score':''}"><b>#${row.rank}</b><button class="fun-profile" data-ranked-profile="${esc(row.id)}" data-profile-source="social">${row.avatar?`<img width="32" height="32" loading="lazy" referrerpolicy="no-referrer" src="${esc(row.avatar)}" alt="">`:''}<span>${esc(row.name)}</span></button><strong>${value(row.score)}</strong></div>`).join('')||'<p>No scores yet.</p>'}</div>`;
 }
 export function roomRows(rooms,watch){
  return rooms.map(r=>`<button data-open-room="${esc(r.code)}" class="outline"><span>${esc(r.name)} · ${r.friendsOnly?'Friends · ':''}${r.wager?'Wager':r.kind==='guess'?'Team':'Friendly'} · ${r.count}/${r.maxPlayers??(r.kind==='guess'?2:4)}</span> ${gdText(watch?'Watch':'Join')}</button>`).join('')||'<p>No public rooms right now.</p>';

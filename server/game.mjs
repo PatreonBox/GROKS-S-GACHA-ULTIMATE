@@ -778,7 +778,8 @@ export function gameRoutes(readJson,hasArt){
     if(!owner)reject('Sign in to play GDKrillion.',401);
     const record=await profile(db,owner,false);
     if(!record)reject('Open the game to start your save.',401);
-    return json(await krillionRequest(db,record,request,url,request.method==='POST'?await readBody(request,2048):null,readJson));
+    return json(await krillionRequest(db,record,request,url,request.method==='POST'?await readBody(request,2048):null,readJson,
+     {adminOwner,discordOnly:Number(requiresSignIn),testRankingOwners:env.testRankingOwners}));
    }
    if(url.pathname==='/api/pvp'){
     if(!owner)reject('Sign in to play in PVP Arena.',401);
