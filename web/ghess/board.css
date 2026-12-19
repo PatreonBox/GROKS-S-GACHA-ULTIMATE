@@ -640,3 +640,40 @@ body dialog.gh-sheet .gh-review-top:has([data-report]) button{font-size:13px;pad
 body dialog.gh-sheet .gh-review-top:has([data-report]) [data-analysis-status]{font-size:13px}
 .gh-report label{display:block;margin-bottom:12px}
 .gh-report p{font:600 16px/1.28 Barlow,sans-serif;color:#cdeaff}
+/* Separate rated bots from the coaches on the shelf and board. */
+body .arcade-hub [data-feature=ghess] .gh-picker{width:100%;display:grid;gap:12px;min-width:0}
+body .arcade-hub .gh-categories{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+body .arcade-hub .gh-categories button{min-height:40px;padding:5px;letter-spacing:0;font:400 clamp(14px,1.3vw,20px)/1.1 "Russo One",sans-serif}
+body .arcade-hub .gh-categories button[aria-pressed=true]{border-color:#d8ffac;color:white;text-shadow:0 2px #152422}
+body dialog.gh-trial .gh-setup .gh-rival{display:grid;grid-template-columns:.8fr 1.07fr .91fr 1.35fr;gap:6px}
+body dialog.gh-trial .gh-setup .gh-rival button{padding-inline:0;font-size:clamp(11px,1.02vw,16px)}
+body dialog.gh-trial .gh-setup .gh-panel{container-type:inline-size;min-width:0}
+body dialog.gh-sheet .gh-setup .gh-tiers{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+body dialog.gh-sheet .gh-setup .gh-tiers button{flex-direction:row;justify-content:flex-start;gap:1.35cqi;padding:6px 1.8cqi;text-align:left;min-height:clamp(46px,6.4dvh,62px)}
+body dialog.gh-sheet .gh-setup .gh-tiers button>img{width:min(8.5cqi,42px);border-radius:0}
+body dialog.gh-sheet .gh-setup .gh-tiers button strong{white-space:normal;font-size:clamp(10px,3.6cqi,17px);line-height:1.06}
+body dialog.gh-sheet .gh-setup .gh-tiers button small{font-size:clamp(11px,3.35cqi,15px);line-height:1.1}
+body dialog.gh-sheet .gh-setup .gh-coaches button strong{white-space:normal;overflow-wrap:anywhere}
+body dialog.gh-sheet .gh-setup .gh-rival button{font-size:clamp(10px,3.65cqi,16px)}
+body .arcade-hub [data-feature=ghess] .gh-tiers button strong{font-size:clamp(11px,1vw,16px);white-space:normal;line-height:1.07}
+body dialog.gh-sheet .gh-quick{align-items:center}
+body dialog.gh-sheet .gh-owner{gap:6px}
+body dialog.gh-sheet:not(:has(.gh-match .gh-bot,.gh-rival :is([data-choice=bot],[data-choice=coach])[aria-pressed=true])) .gh-owner [aria-pressed]{display:none!important}
+body dialog.gh-sheet .gh-owner button{flex:none;white-space:nowrap;min-height:35px;padding:4px 10px;font-size:clamp(12px,1vw,16px)}
+body dialog.gh-sheet .gh-owner button:disabled{opacity:.65;cursor:wait}
+@media(max-width:940px){
+ .gh-head:has(.gh-owner)>span{display:none}
+ .gh-head:has(.gh-owner) .gh-quick{gap:3px}
+ body dialog.gh-sheet .gh-owner button{font-size:12px;padding:4px 8px;min-height:32px}
+}
+@media(max-width:580px){
+ .gh-head:has(.gh-owner){padding-right:4px;gap:4px}
+ .gh-head:has(.gh-owner) [data-full]{display:none!important}
+ .gh-head:has(.gh-owner) h2{font-size:clamp(13px,4.2vw,21px)}
+ body dialog.gh-sheet .gh-owner button{font-size:clamp(10px,2.9vw,12px);padding:4px 5px}
+ body .arcade-hub [data-feature=ghess] .gh-tiers{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:365px){
+ .gh-head:has(.gh-owner) h2{display:none}
+ body dialog.gh-trial .gh-setup .gh-rival button{font-size:10px}
+}

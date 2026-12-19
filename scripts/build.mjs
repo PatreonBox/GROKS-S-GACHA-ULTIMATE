@@ -256,10 +256,13 @@ export default {async fetch(request,env){
 }};
 `;
 const result=await build({stdin:{contents:entry,resolveDir:root,sourcefile:'worker.mjs'},bundle:true,
- format:'esm',platform:'browser',external:['node:fs','node:sqlite','node:worker_threads','./owner/*','./admin-tools.js'],target:'es2023',minify:true,write:false});
+ format:'esm',platform:'browser',external:['node:fs','node:sqlite','node:worker_threads','node:child_process','node:url','./owner/*','./admin-tools.js'],target:'es2023',minify:true,write:false});
 const worker=result.outputFiles[0].text.replace('__GD_ASSETS__',()=>JSON.stringify(assets));
 fs.writeFileSync('dist/server/index.js',worker);
 await build({entryPoints:['server/ghess-ai.mjs'],bundle:true,platform:'node',format:'esm',target:'node24',outfile:'dist/server/ghess-ai.mjs'});
+// The single-threaded code and network also power the three strongest ranked bots.
+for(const ext of ['js','wasm'])fs.copyFileSync('node_modules/stockfish/src/stockfish-18-lite-single.'+ext,
+ 'dist/server/ghess-stockfish.'+(ext==='js'?'cjs':ext));
 const releaseHash=createHash('sha256').update(fs.readFileSync('dist/server/ghess-ai.mjs')).update(worker).update(fs.readFileSync('server/runtime.mjs'));
 for(const name of fs.readdirSync('drizzle').filter(name=>name.endsWith('.sql')).sort())releaseHash.update(name).update(fs.readFileSync('drizzle/'+name));
 fs.writeFileSync('dist/server/version',releaseHash.digest('hex').slice(0,20));

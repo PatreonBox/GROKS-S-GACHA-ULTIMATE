@@ -6,14 +6,11 @@ import {gdText} from '../gd-text.js';
 import {audioPercent} from '../audio-levels.js';
 import {setGameMusicActive} from '../game-music-focus.js';
 
-const names={groks:'Groks',doggie:'Doggie',trick:'TrickGMD',conix:'Conix',zoink:'Zoink',colon:'GD Colon',creatorgoal:'xCreatorGoal'};
 let stop;
 
 export function toggleEngine(button,note,session,canOpen){
  if(stop){stop();return}
  if(!canOpen()||!session.admin)return;
- const profile=session.playerProfile||{};
- const key='gdk-ghess-4:'+String(profile.id||profile.username||session.playerId||profile.name||'current')+':practice';
  let timer,engine,loading=false,last='',idle=0;
  const controller=new AbortController();
  function status(on,text){
@@ -23,14 +20,12 @@ export function toggleEngine(button,note,session,canOpen){
   note.textContent=text;
  }
  function read(){
-  if(document.hidden||!canOpen()||document.querySelector('dialog[open].gh-cinema'))return null;
+  if(document.hidden||!canOpen()||document.querySelector('dialog[open]:is(.gh-cinema,#adminTools)'))return null;
   const board=document.querySelector('dialog[open] .gh-match:not(.gh-past)');
-  if(!board||board.closest('dialog').querySelector('dialog[open]'))return null;
-  let g;
-  try{g=JSON.parse(localStorage.getItem(key))?.game}catch{return null}
-  if(!g?.practice||g.opponent||g.end||g.mode!=='classic'||g.turn!==g.side||!Object.hasOwn(names,g.difficulty))return null;
-  const bot=board.querySelector('.gh-bot .gh-person strong');
-  if(!bot?.textContent.startsWith(names[g.difficulty])||!/^[prnbkqPRNBKQ1-8/]+ [wb] [KQkq-]+ [a-h1-8-]+ \d+ \d+$/.test(g.fen))return null;
+  const dialog=board?.closest('dialog');
+  if(!dialog||dialog.querySelector('dialog[open]'))return null;
+  const g=dialog.practicePosition?.();
+  if(!g?.practice||g.opponent||g.end||g.mode!=='classic'||g.turn!==g.side)return null;
   return {board,g,id:g.id+'|'+g.moves.length+'|'+g.fen};
  }
  async function think(){
@@ -65,9 +60,9 @@ export function toggleEngine(button,note,session,canOpen){
  }
  stop=()=>{
   clearInterval(timer);controller.abort();stop=null;
-  status(false,'Play my side against creator bots in Classic. Favors strong sacrifices.');
+  status(false,'Play my side against any bot or coach in Classic. Assisted games are unrated.');
  };
- status(true,'Open Ghess and choose a creator bot. Stockfish will play your side in Classic.');
+ status(true,'Stockfish plays your side against bots and coaches. No Gelo is at stake.');
  timer=setInterval(think,180);think();
 }
 

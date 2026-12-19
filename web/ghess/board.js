@@ -83,7 +83,9 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  let settling=false,replyInFlight=null;
  if(!Object.hasOwn(bots,difficulty))difficulty='normal';
  dialog.classList.toggle('gh-trial',!!trial);
- const opts={mode:'classic',opponent:'bot',side:'w',clock:'3+2',difficulty};
+ const remembered={bot:'normal',coach:'doggie'};
+ const category=id=>trial.creator(id)?'coach':'bot';
+ const opts={mode:'classic',opponent:category(difficulty),side:'w',clock:'3+2',difficulty};
  const q=sel=>dialog.querySelector(sel);
  if(trial)dialog.ghPortrait=trial.face;
  const transfer=client(session,prefs,guest,listeners.signal);
@@ -91,7 +93,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  const grades=annotations(dialog);
  let returnView='setup';
  const reduced=ultraPerformance()||matchMedia('(prefers-reduced-motion: reduce)').matches;
- let state,match,pos={},cells=new Map(),selected,busy=false,queued=false,flipped=false,view='setup',pending,expired=false;
+ let state,match,pos={},cells=new Map(),selected,busy=false,queued=false,resigning=null,flipped=false,view='setup',pending,expired=false;
  let clockMark=0,serverNow=0,lastTick=11,drag=null,dialogSheet=null;
  let theme=preferredBoard(),invite,banter=true,line='',polling=false,nextPoll=0;
  const glyph=(key,extra='',kit)=>'<span class="gh-man '+extra+'" data-piece="'+key+'">'+pieceArt(key[1],key[0],kit??(view==='board'?match?.cubes?.[key[0]]:cube))+'</span>';
@@ -136,7 +138,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  const studying=()=>!!(trial&&prefs.review&&match&&!match.opponent&&!match.end);
  function preferences(){
   const locked=view!=='setup';
-  const practice=locked?!match?.opponent:opts.opponent==='bot';
+  const practice=locked?!match?.opponent:['bot','coach'].includes(opts.opponent);
   return trial.setting('targets','Legal dots',prefs.targets,locked)+trial.setting('premoves','Premoves',prefs.premoves,locked)+
    (practice?trial.setting('review','Move review each turn',prefs.review,locked):'');
  }
@@ -167,12 +169,18 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   q('[data-position-label]').textContent='';invite=null;pending=null;arrows?.reset();live?.stop();label.textContent='Geometry Chess';
   const {rating,wins,losses,draws}=state;
   const bottom=opts.side==='b'?'b':'w';
+  remembered[category(opts.difficulty)]=opts.difficulty;
   root.innerHTML=`<div class="gh-setup gh-layout">
    <div class="gh-preview">${squares(bottom,true)}</div>
    <div class="gh-panel">
     <div class="gh-record"><strong>${geloIcon()}${gdText(rating+' Gelo','gold')}</strong>${match?.end&&match.moves.length?'<button class="gh-last-review" data-review>Last review</button>':'<span>'+wins+' wins · '+draws+' draws · '+losses+' losses</span>'}</div>
-    <div class="gh-switch gh-rival" role="group" aria-label="Opponent">${option('opponent','bot',trial?'Bots':'Play a bot',opts.opponent)}${option('opponent','friend',ico('roomFriends')+(trial?' Friend':' Invite a friend'),opts.opponent)}${trial?option('opponent','quick','Quick match',opts.opponent):''}</div>
-    ${opts.opponent==='quick'?'<p class="gh-info">Find a player on the same clock. After 12 seconds you’ll practice against a creator near your Gelo.</p>':opts.opponent==='friend'?'<p class="gh-info">Create a link for a friend who has unlocked Puzzle Games. Both players play for Gelo. The clock starts when they join.</p>':trial?trial.choices(opts.difficulty)+(trial.creator(opts.difficulty)?'<p class="gh-practice-note">Creator practice · Your Gelo stays the same.</p>':''):`<div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>`}
+    <div class="gh-switch gh-rival" role="group" aria-label="Opponent">
+     ${option('opponent','bot','Bots',opts.opponent)}${option('opponent','coach','Coaches',opts.opponent)}
+     ${option('opponent','friend','Friend',opts.opponent)}${option('opponent','quick','Quick match',opts.opponent)}
+    </div>
+    ${opts.opponent==='quick'?'<p class="gh-info">Find a player on the same clock. After 12 seconds you can practice with a coach near your Gelo.</p>':
+     opts.opponent==='friend'?'<p class="gh-info">Invite a friend who has unlocked Puzzle Games. Play for Gelo once they join.</p>':
+     trial.choices(opts.difficulty)+(opts.opponent==='coach'?'<p class="gh-practice-note">Coach practice · Your Gelo stays the same.</p>':'')}
     <div class="gh-field"><h3>Board style</h3>${themeRow()}</div>
     ${opts.opponent==='quick'?'':`<div class="gh-field"><h3>Play as</h3><div class="gh-switch gh-sides">${['w','random','b'].map(c=>option('side',c,c==='random'?'Random':glyph(c+'p')+sideName(c),opts.side)).join('')}</div></div>`}
     ${trial?'<div class="gh-prefs">'+preferences()+'</div>':''}
@@ -204,7 +212,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  function setNames(){
   for(const row of root.querySelectorAll('[data-side]')){
    const human=row.dataset.side===match.side;
-   row.querySelector('strong').textContent=human?profile.name||profile.username||'You':foe()+(trial&&!match.opponent?' · Bot':'');
+   row.querySelector('strong').textContent=human?profile.name||profile.username||'You':foe()+(match.opponent?'':trial.creator(match.difficulty)?' · Coach':' · Bot');
    const avatar=human?profile.avatarUrl:match.opponent?.avatarUrl;
    if(avatar){
     const img=new Image();img.alt='';img.src=avatar;img.onerror=()=>img.remove();row.querySelector('.gh-face').append(img);
@@ -641,7 +649,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    pending=null;settling=false;clockMark=received;serverNow=data.now;nextPoll=0;
    expired=false;lastTick=11;state=data;match=g;pos=pieces(g.fen);
    if(reset)flipped=false;
-   Object.assign(opts,{opponent:g.opponent?'friend':'bot',difficulty:g.difficulty,side:g.side,mode:'classic',clock:g.clock});
+   Object.assign(opts,{opponent:g.opponent?'friend':category(g.difficulty),difficulty:g.difficulty,side:g.side,mode:'classic',clock:g.clock});
    if(reset||view!=='board'||g.end){board()}else{draw();refresh()}
    if(chat){
     chat.sync();
@@ -679,13 +687,19 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    report(error);
   }finally{
    busy=false;dialog.removeAttribute('aria-busy');
-   if(queued&&dialog.open){queued=false;void request('read')}
+   // A move can still be animating or waiting for a bot reply on confirmation.
+   const quit=resigning;resigning=null;
+   if(quit&&dialog.open&&match?.id===quit&&!match.end){queued=false;void request('resign')}
+   else if(queued&&dialog.open){queued=false;void request('read')}
    else if(!dataError())continueGame();
   }
  }
  function dataError(){return !dialog.open||!problem.hidden||view!=='board'||!match||match.end}
  function continueGame(){
   if(busy||dataError())return;
+  if(!match.opponent&&!match.practice&&match.mode==='classic'&&dialog.practiceEnabled?.()){
+   void request('practice');return;
+  }
   if(match.turn===match.side&&plans.length){
    const m=trial.nextPlan(plans,pos,state.legal);
    trial.paintPlans(cells,browse?[]:plans);
@@ -746,7 +760,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   const sub=sheet('Promote',`<div class="gh-promotion">${valid.map(m=>'<button class="outline" data-promote="'+m[4]+'">'+glyph(match.side+m[4])+roles[m[4]]+'</button>').join('')}</div>`);
   sub.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>{sub.close();if(!busy&&!match.end)commit(b.dataset.promote)});
  }
- const ready=()=>!browse&&!busy&&problem.hidden&&view==='board'&&!match.end&&match.side===match.turn;
+ const ready=()=>!browse&&!busy&&problem.hidden&&view==='board'&&!!match&&!match.end&&match.side===match.turn;
  function tap(sq){
   if(browse)return;
   if(canPlan()){
@@ -826,7 +840,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   }
   if('guide'in d){
    sheet('Pieces',cards.map(id=>'<div class="gh-guide">'+glyph('w'+id)+'<div><strong>'+names[id]+' · '+roles[id]+'</strong><p>'+motion[id]+'</p></div></div>').join('')+
-   '<p>Tap a piece and a square, or drag to move. Checkmate the crowned cube to win.</p><p>Games with friends, other players, Easy, Normal or Hard count toward Gelo. Creator bots are unrated. Clocks keep running while you read.</p>');return
+   '<p>Tap a piece and a square, or drag to move. Checkmate the crowned cube to win.</p><p>Bot games and matches with other players count toward Gelo. Practice with a coach is unrated. Clocks keep running while you read.</p>');return
   }
   if('closeReview'in d){closeReview();return}
   if('retryAnalysis'in d){grades.retry();return}
@@ -845,6 +859,16 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
    else document.documentElement.requestFullscreen().catch(()=>{});
    return;
+  }
+  if('resign'in d){
+   const id=match.id;
+   const sub=sheet('Resign?',(match.practice?'<p>End this practice game? Your Gelo stays the same.</p>':'<p>This counts as a loss and changes your Gelo.</p>')+'<button class="primary" data-confirm>Resign game</button> <button class="outline" data-stay>Keep playing</button>');
+   sub.querySelector('[data-confirm]').onclick=()=>{
+    sub.close();
+    if(match?.id!==id||match.end)return;
+    if(busy)resigning=id;else void request('resign');
+   };
+   sub.querySelector('[data-stay]').onclick=()=>sub.close();return;
   }
   if('report'in d){reportMatch();return}
   if(busy)return;
@@ -865,10 +889,13 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    if(d.setting==='theme'){
     theme=d.choice;
     try{localStorage.setItem('gdk-board-theme',theme)}catch{}
-   }else opts[d.setting]=d.choice;
+   }else{
+    opts[d.setting]=d.choice;
+    if(d.setting==='opponent'&&Object.hasOwn(remembered,d.choice))opts.difficulty=remembered[d.choice];
+   }
    if(d.setting==='clock')dialogSheet?.close();
-   const scroll=dialog.scrollTop;
-   setup();dialog.scrollTop=scroll;
+   const scroll=dialog.scrollTop,inside=q('.gh-panel')?.scrollTop||0;
+   setup();dialog.scrollTop=scroll;q('.gh-panel').scrollTop=inside;
    q(d.setting==='clock'?'[data-clocks]':'[data-setting="'+d.setting+'"][data-choice="'+d.choice+'"]')?.focus({preventScroll:true});
    return;
   }
@@ -877,15 +904,12 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    const op='again'in d?'start':({friend:'invite',quick:'queue'})[opts.opponent]||'start';
    const args=op==='start'?{...opts}:{...opts,difficulty:'normal'};
    if(trial)args.testPrefs={...prefs};
+   if(op==='start'&&dialog.practiceEnabled?.())args.practice=true;
    request(op,args);return
   }
   if('flip'in d){flipped=!flipped;board();return}
   if('new'in d){dialogSheet?.close();setup();return}
-  if('resign'in d){
-   const sub=sheet('Resign?',(match.practice?'<p>End this practice game? Your Gelo stays the same.</p>':'<p>This counts as a loss and changes your Gelo.</p>')+'<button class="primary" data-confirm>Resign game</button> <button class="outline" data-stay>Keep playing</button>');
-   sub.querySelector('[data-confirm]').onclick=()=>{sub.close();request('resign')};
-   sub.querySelector('[data-stay]').onclick=()=>sub.close();
-  }
+
  };
  function leave(){
   if(view==='review'){closeReview();return}
@@ -913,5 +937,10 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  const ticker=setInterval(tick,100),sync=setInterval(poll,150);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='board'&&!match.end)request('read')},{signal:listeners.signal});
  dialog.addEventListener('close',()=>{listeners.abort();live?.stop();clearInterval(ticker);clearInterval(sync);if(controlsFull&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});dialogSheet?.close();cancelDrag()},{once:true});
+ if(session.admin&&!guest){
+  dialog.practicePosition=()=>ready()&&match.practice&&!match.opponent&&match.mode==='classic'&&!drag&&!pending?match:null;
+  dialog.addEventListener('gh-practice',continueGame,{signal:listeners.signal});
+  dialog.dispatchEvent(new CustomEvent('gh-controls',{bubbles:true}));
+ }
  await request('read');
 }

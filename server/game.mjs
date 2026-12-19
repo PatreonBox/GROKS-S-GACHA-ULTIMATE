@@ -732,7 +732,7 @@ export function gameRoutes(readJson,hasArt){
    if(url.pathname==='/api/game'&&view==='ghess'){
     if(!env.discordEnabled||!env.discordUser)reject('Sign in to GDK to play.',401);
     if(request.method!=='POST')reject('Method not supported.',405);
-    return json(await boardRequest(db,owner,await readBody(request,1024),{profile:env.discordProfile,signal:request.signal}));
+    return json(await boardRequest(db,owner,await readBody(request,1024),{admin,profile:env.discordProfile,signal:request.signal}));
    }
    if(url.pathname==='/api/game'&&view==='fair-play'){
     if(!session.signedIn)reject('Sign in to report a player.',401);

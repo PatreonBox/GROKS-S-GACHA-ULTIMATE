@@ -19,8 +19,11 @@ export function botTempo(g,remaining,random=Math.random){
 }
 export const rivals={
  easy:{level:'Easy',range:[150,549],rating:350,art:'easy'},
- normal:{level:'Normal',range:[550,999],rating:750,art:'normal'},
- hard:{level:'Hard',range:[1000,1700],rating:1350,art:'demon-extreme'}
+ normal:{level:'Hard',range:[550,999],rating:750,art:'hard'},
+ hard:{level:'Easy Demon',range:[1000,1700],rating:1350,art:'demon-easy'},
+ harder:{level:'Insane Demon',range:[1700,2200],rating:1950,art:'demon-insane',searchMs:310},
+ insane:{level:'Extreme Demon',range:[2200,2500],rating:2350,art:'demon-extreme',searchMs:530},
+ impossible:{level:'Impossible Demon',range:[2600,2800],rating:2700,art:'impossible',searchMs:860}
 };
 export const names={p:'Cube',n:'Robot',b:'Wave',r:'Spider',q:'Swing Copter',k:'Crowned Cube'};
 export const roles={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen',k:'King'};

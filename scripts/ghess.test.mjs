@@ -147,7 +147,38 @@ test('Only the owner gets tools. Discord players need the Puzzle unlock for the 
   assert.ok(state.game.end.delta<0);
   assert.equal((await board({op:'resign',id,ply:2})).rating,state.rating);
  }
- assert.equal(state.losses,3);
+ assert.equal(state.losses,Object.keys(rivals).length);
+});
+test('The six bot bands keep their identities across older saves',()=>{
+ assert.deepEqual(Object.values(rivals).map(b=>[b.level,...b.range]),[
+  ['Easy',150,549],['Hard',550,999],['Easy Demon',1000,1700],
+  ['Insane Demon',1700,2200],['Extreme Demon',2200,2500],['Impossible Demon',2600,2800]
+ ]);
+ for(const [difficulty,{range:[lo,hi]}] of Object.entries(rivals)){
+  const state=fresh({difficulty});
+  assert.ok(state.bots[difficulty]>=lo&&state.bots[difficulty]<=hi);
+ }
+});
+test('Only the owner can make a solo game unrated and an assisted result leaves the ladder unchanged',async t=>{
+ const {fetch,level}=await accounts(t);
+ level(owner,20);level(normal,20);
+ const post=(who,data)=>fetch(who,'/api/game?view=ghess',data);
+ for(const who of [owner,normal]){
+  const data=await (await post(who,{op:'start',...opts,previous:null,practice:true})).json();
+  assert.equal(!!data.game.practice,who===owner);
+  const id=data.game.id;
+  assert.equal((await post(who,{op:'practice',id,ply:0})).status,who===owner?200:403);
+  const ended=await (await post(who,{op:'resign',id,ply:0})).json();
+  assert.equal(ended.losses,who===owner?0:1);
+  if(who===owner){
+   assert.equal(ended.game.end.delta,0);
+   assert.equal(ended.rating,data.rating);
+   const next=await (await post(who,{op:'start',...opts,previous:id})).json();
+   assert.ok(!next.game.practice);
+   const changed=await (await post(who,{op:'practice',id:next.game.id,ply:0})).json();
+   assert.equal(changed.game.practice,true);
+  }
+ }
 });
 test('Profile reports are limited and privately reviewed. Last active respects offline mode.',async t=>{
  const {fetch,DB,id}=await accounts(t);
@@ -168,6 +199,16 @@ test('Profile reports are limited and privately reviewed. Last active respects o
  assert.equal((await updatePresence(DB,me,check,300000)).away[target],3);
  await updatePresence(DB,target,{...presence,mode:'offline'},310000);
  assert.equal((await updatePresence(DB,me,check,430000)).away,undefined);
+});
+test('Owner practice cannot be switched on against another player',async t=>{
+ const {fetch,level}=await accounts(t),endpoint='/api/game?view=ghess';
+ level(normal,5);
+ const {invite}=await (await fetch(owner,endpoint,{...opts,op:'invite',previous:null,practice:true})).json();
+ const {game}=await (await fetch(normal,endpoint,{op:'join',code:invite.code})).json();
+ assert.ok(game.opponent&&!game.practice);
+ assert.equal((await fetch(owner,endpoint,{op:'practice',id:game.id,ply:0})).status,409);
+ const current=await (await fetch(owner,endpoint,{op:'read'})).json();
+ assert.ok(current.game.opponent&&!current.game.practice);
 });
 test('Two ordinary players claim one link, settle once and can both review',async t=>{
  const {fetch,DB,id,level}=await accounts(t);

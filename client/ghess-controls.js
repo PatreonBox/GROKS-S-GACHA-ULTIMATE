@@ -1,5 +1,5 @@
 import {newState,startMatch,applyMove,finish,other,settle,snapshot} from './creator-game.js';
-import {botTempo} from '../web/ghess/rules.js';
+import {botTempo,rivals} from '../web/ghess/rules.js';
 import {creators,isCreator} from '../web/ghess/roster.js';
 import {equippedCube} from '/cube-catalog.js';
 import {stockfish} from './game-analysis.js';
@@ -157,7 +157,7 @@ export function client(session,prefs,guest,signal){
   const body={...input};delete body.testPrefs;delete body.premove;
   if(['start','invite'].includes(op)){
    body.previous=remote?.game?.id||null;
-   if(op==='invite'||!['easy','normal','hard'].includes(body.difficulty))body.difficulty='normal';
+   if(op==='invite'||!Object.hasOwn(rivals,body.difficulty))body.difficulty='normal';
   }
   if(op==='poll'&&input.code){delete body.id;delete body.ply}
   const data=await json('/api/game?view=ghess',body);

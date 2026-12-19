@@ -10,7 +10,7 @@ const centrality=i=>7-Math.abs((i&7)-3.5)-Math.abs((i>>4)-3.5);
 // Public Chess.move validates the final choice on the server before saving.
 export function chooseBot({fen,difficulty,orbs=[],score={w:0,b:0},budget,rating},random=Math.random){
  const game=new Chess(fen),start=performance.now();
- const hard=difficulty==='hard',easy=difficulty==='easy';
+ const hard=difficulty==='hard'||!!rivals[difficulty].searchMs,easy=difficulty==='easy';
  const [min,max]=rivals[difficulty].range;
  const skill=Math.max(0,Math.min(1,((rating??rivals[difficulty].rating)-min)/(max-min)));
  const deadline=start+(budget??(hard?340+skill*450:easy?70:110+skill*150));

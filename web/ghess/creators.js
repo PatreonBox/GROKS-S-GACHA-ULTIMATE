@@ -2,7 +2,7 @@ import {gdText} from '../gd-text.js';
 import {cubeFaceUrl} from '../cube-appearance.js';
 import {cubeCatalog} from '../cube-catalog.js';
 import {rivals} from './rules.js';
-import {lineup,portrait,isCreator} from './roster.js';
+import {lineup,portrait,isCreator,opponentGrid} from './roster.js';
 export {chatBox} from './chat.js';
 import {narrator as createNarrator} from './voices.js';
 // Original in-game dialogue for the creator bots.
@@ -244,10 +244,7 @@ export function icon(id){
  return '<img alt="" '+(id==='trick'?'data-trick ':'')+'src="'+(id==='trick'&&trickFace||portrait(id,bot))+'">';
 }
 export function choices(active,shelf=false){
- return '<div class="'+(shelf?'arcade-difficulties':'gh-switch')+' gh-bots" role="group" aria-label="Choose a bot">'+Object.entries(all).map(([id,b])=>
-  '<button type="button" '+(shelf?'class="outline" data-arcade-difficulty="'+id+'"':'data-setting="difficulty" data-choice="'+id+'"')+
-  ' aria-pressed="'+(active===id)+'" aria-label="'+b.level+(isCreator(id)?' '+b.rating+' Elo':'')+'">'+icon(id)+
-  '<span><strong>'+b.level+'</strong><small>'+(isCreator(id)?b.rating+' Elo':b.range.join('–'))+'</small></span></button>').join('')+'</div>';
+ return opponentGrid(all,active,shelf,icon);
 }
 export const creator=isCreator;
 export function setting(id,title,on,locked=false){

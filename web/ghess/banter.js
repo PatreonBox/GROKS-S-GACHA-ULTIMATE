@@ -46,8 +46,15 @@ export function createVoice(){
   const line=fresh[Math.floor(Math.random()*fresh.length)];used.add(line);return line;
  }
  return (g,rating,event,move)=>{
-  const voice=voices[g.difficulty],[low,high]=rivals[g.difficulty].range;
-  if(event==='hello')return pick(voice.start);
+  const voice=voices[g.difficulty]||voices.hard,[low,high]=rivals[g.difficulty].range;
+  if(event==='hello'){
+   const greetings={
+    harder:['No checkpoints. Just the two of us.','The dual starts when both bishops come out.'],
+    insane:['Which file are you sending the wave down?','One opening. One attempt. Let’s verify it.'],
+    impossible:['Welcome to the Impossible Levels List. Your move.','Frame perfect or mate in two?']
+   };
+   return pick(greetings[g.difficulty]||voice.start);
+  }
   if(event==='end')return pick(voice.end);
   const {piece,captured,orb,from,to,promotion,check,time}=move;
   if(promotion)return pick(triggers.promotion);

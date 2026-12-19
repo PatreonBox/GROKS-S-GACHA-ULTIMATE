@@ -1,3 +1,5 @@
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {finishReports} from './player-reports.mjs';
 import {canPlayChess,chessLevel} from './ghess-access.mjs';
 import {Worker} from 'node:worker_threads';
@@ -21,7 +23,7 @@ export function startMatch(state,options,now,opponent=null){
   // Aim near the player, but vary each new rival within the selected band.
   const target=Math.min(high,Math.max(low,state.rating));
   const rolled=low+Math.random()*(high-low);
-  state.bots[difficulty]=Math.round(.50*rolled+.3*target+.2*Math.max(low,Math.min(high,state.bots[difficulty])));
+  state.bots[difficulty]=Math.round(.50*rolled+.3*target+.2*Math.max(low,Math.min(high,state.bots[difficulty]??rivals[difficulty].rating)));
  }
  const time=1000*clocks[clock][1],board=new Chess();
  const game=state.game={id:crypto.randomUUID(),difficulty,opponent,side:side==='random'?(Math.random()<.5?'w':'b'):side,mode,clock,
@@ -32,6 +34,9 @@ export function startMatch(state,options,now,opponent=null){
 function finish(state,winner,reason,now){
  const g=state.game;
  if(g.end)return;
+ if(g.practice&&!g.opponent){
+  g.end={winner,reason,delta:0,at:now};return;
+ }
  const won=winner===g.side,result=!winner?0.5:won?1:0;
  const rival=g.opponent?.rating??state.bots[g.difficulty],expected=1/(1+10**((rival-state.rating)/400));
  const change=Math.round(32*(result-expected));
@@ -83,21 +88,54 @@ function snapshot(state,now){
   board.moves({verbose:true}).map(({from,to,promotion})=>from+to+(promotion||'')):[]};
 }
 const searches=new Map();
+// Stockfish's single-threaded Node CLI expects a main thread. Run a bounded
+// UCI search in the same four search slots as the other bots. Only replay
+// server-confirmed coordinates, preserving threefold repetition history.
+function masterMove(g,rating,budget){
+ const {range:[lo,hi],searchMs}=rivals[g.difficulty];
+ const elo=Math.round(Math.min(hi,Math.max(lo,rating)));
+ const history=g.moves.map(m=>m.from+m.to+(m.promotion||'')).join(' ');
+ const file=fileURLToPath(new URL('./ghess-stockfish.cjs',import.meta.url));
+ return new Promise((resolve,fail)=>{
+  const engine=spawn(process.execPath,[file],{stdio:['pipe','pipe','ignore'],env:{},timeout:4000});
+  let done=false;
+  const finish=(err,move)=>{
+   if(done)return;
+   done=true;engine.kill();
+   if(err)fail(err);else resolve(move);
+  };
+  let buffer='';
+  engine.stdout.setEncoding('utf8');
+  engine.stdout.on('data',chunk=>{
+   buffer+=chunk;
+   const m=/(?:^|\n)bestmove ([a-h][1-8])([a-h][1-8])([qrbn])?(?:\s)/.exec(buffer);
+   if(m)finish(null,{from:m[1],to:m[2],...(m[3]?{promotion:m[3]}:{})});
+   else buffer=buffer.slice(buffer.lastIndexOf('\n')+1);
+  });
+  engine.on('error',finish);
+  engine.stdin.on('error',finish);
+  engine.once('close',()=>{if(!done)fail(Error('Search interrupted'))});
+  engine.stdin.write(['uci','setoption name Hash value 4','setoption name UCI_LimitStrength value true',
+   'setoption name UCI_Elo value '+elo,'position startpos'+(history?' moves '+history:''),
+   'go movetime '+Math.min(searchMs,budget??searchMs),''].join('\n'));
+ });
+}
 function think(g,rating,budget){
  const key=g.id+'/'+g.moves.length;
  if(searches.has(key))return searches.get(key);
  const {fen,difficulty,orbs,score}=g;
  // Bound concurrent bot searches across the public game server.
  if(searches.size>=4)reject('The bots are busy. Sync the board to resume.',503);
- const task=new Promise((resolve,rejectTask)=>{
+ const task=rivals[difficulty].searchMs&&g.mode==='classic'?masterMove(g,rating,budget):new Promise((resolve,rejectTask)=>{
   const thread=new Worker(new URL('./ghess-ai.mjs',import.meta.url),{workerData:{ghess:{fen,difficulty,orbs,score,rating,budget}},execArgv:[]});
   const max=setTimeout(()=>{thread.terminate();rejectTask(Error('Search timed out'))},4000);
   thread.once('message',resolve);
   thread.once('error',rejectTask);
   thread.once('exit',code=>{clearTimeout(max);if(code)rejectTask(Error('Search interrupted'))});
- }).finally(()=>searches.delete(key));
- searches.set(key,task);
- return task;
+ });
+ const running=task.finally(()=>searches.delete(key));
+ searches.set(key,running);
+ return running;
 }
 const unavailable=()=>reject('Page not found.',404);
 function load(row){
@@ -107,6 +145,8 @@ function load(row){
   settle(state,Date.now());
   Object.assign(state,{version:2,rating:400,bots:newState().bots});
  }
+ // Extend old ladders without resetting an existing game or rating.
+ for(const [id,bot] of Object.entries(rivals))state.bots[id]??=bot.rating;
  return state;
 }
 function save(sql,id,state){
@@ -206,8 +246,13 @@ function transition(db,owner,input,auth,reply){
      return {invite:{code,expires,...options},now};
     }
     const game=startMatch(state,input,now);
+    if(input.practice===true&&auth.admin&&game.mode==='classic')game.practice=true;
     game.cubes={[game.side]:me.cube};
    }
+  }else if(input.op==='practice'){
+   if(!auth.admin)reject('Owner access required.',403);
+   if(!g||g.id!==input.id||g.moves.length!==input.ply||g.opponent||g.end||g.mode!=='classic')reject('Choose an active solo game.',409);
+   g.practice=true;
   }else if(input.op==='move'||input.op==='resign'){
    if(!g||g.id!==input.id||g.moves.length!==input.ply)reject('The board has changed. Sync the game.',409);
    if(!g.end){
@@ -262,7 +307,8 @@ export async function boardRequest(db,owner,input,auth){
  if(!g||g.opponent||g.end||g.turn===g.side)return current;
  const thinkTime=g.ms[g.turn]-(current.now-g.since);
  const pause=botTempo(g,thinkTime);
- const budget=thinkTime<12000?Math.max(15,pause-50):undefined;
+ const ceiling=rivals[g.difficulty].searchMs;
+ const budget=ceiling?Math.min(ceiling,Math.max(25,pause-130)):thinkTime<12000?Math.max(15,pause-50):undefined;
  const [move]=await Promise.all([think(g,current.bots[g.difficulty],budget),new Promise(resolve=>setTimeout(resolve,pause))]);
  return transition(db,owner,input,auth,{id:g.id,ply:g.moves.length,move});
 }

@@ -173,6 +173,32 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
  const stockfish=panel.querySelector('#adminStockfish'),reel=panel.querySelector('#adminChessReel');
  const engineNote=panel.querySelector('#stockfishState');
+ document.addEventListener('gh-controls',event=>{
+  const dialog=event.target;
+  if(!canOpen()||!dialog.matches('dialog.gh-sheet[open]')||dialog.practiceEnabled)return;
+  const controls=document.createElement('div');
+  controls.className='gh-switch gh-owner';
+  const launch=document.createElement('button'),power=document.createElement('button');
+  launch.type=power.type='button';
+  launch.textContent='Admin';launch.title='Open Admin tools';
+  launch.onclick=()=>open('ghess');
+  power.onclick=()=>stockfish.click();
+  controls.append(launch,power);
+  dialog.querySelector('.gh-quick').prepend(controls);
+  dialog.practiceEnabled=()=>canOpen()&&stockfish.getAttribute('aria-pressed')==='true';
+  function sync(){
+   const enabled=dialog.practiceEnabled();
+   power.setAttribute('aria-pressed',String(enabled));
+   power.textContent='Stockfish '+(enabled?'ON':'OFF');
+   power.title=engineNote.textContent;
+   power.disabled=stockfish.disabled;
+   if(enabled)dialog.dispatchEvent(new Event('gh-practice'));
+  }
+  const watch=new MutationObserver(sync);
+  watch.observe(stockfish,{attributes:true,attributeFilter:['aria-pressed','disabled']});
+  dialog.addEventListener('close',()=>watch.disconnect(),{once:true});
+  sync();
+ });
  for(const button of [stockfish,reel])button.onclick=async()=>{
   if(!canOpen()||button.disabled)return;
   stockfish.disabled=reel.disabled=true;
@@ -459,6 +485,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   showStatus('');
   panel.showModal();
   panel.querySelector('.player-dialog-body').scrollTop=0;
+  if(pane==='ghess')return;
   if(pane==='players'){
    if(playerId){
     search.reset();

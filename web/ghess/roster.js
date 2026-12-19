@@ -11,9 +11,20 @@ export const creators={
 };
 export const isCreator=id=>typeof id==='string'&&Object.hasOwn(creators,id);
 export function lineup(standard){
- return {...standard,hard:{...standard.hard,art:'hard'},...creators};
+ return {...standard,...creators};
 }
 export function portrait(id,bot){
  if(id==='groks')return '/ghess/grades/groks.webp';
  return isCreator(id)?id==='trick'?'/cube-faces/kit-232.webp':'/ghess/play/'+id+'.webp':'/assets/faces/'+bot.art+'.webp';
+}
+
+export function opponentGrid(all,active,shelf,icon){
+ const coach=isCreator(active);
+ const list=Object.entries(all).filter(([id])=>isCreator(id)===coach);
+ return '<div class="'+(shelf?'arcade-difficulties':'gh-switch')+' gh-bots '+(coach?'gh-coaches':'gh-tiers')+'" role="group" aria-label="'+(coach?'Choose a coach':'Choose a bot')+'">'+list.map(([id,b])=>{
+  const rating=coach?b.rating+' Elo':b.range.join('–');
+  const choose=shelf?'class="outline" data-arcade-difficulty="'+id+'"':'data-setting="difficulty" data-choice="'+id+'"';
+  return '<button type="button" '+choose+' aria-pressed="'+(active===id)+'" aria-label="'+b.level+' '+rating+'">'+
+   icon(id,b)+'<span><strong>'+b.level+'</strong><small>'+rating+'</small></span></button>';
+ }).join('')+'</div>';
 }
