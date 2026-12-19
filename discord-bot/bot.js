@@ -1,3 +1,4 @@
+import { pickerId, pickGames, syncLikers } from './liker-roles.js';
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits } from 'discord.js';
 import { syncChatHistory } from './chat-activity.js';
 import { ChatProgressStore } from './chat-progress.js';
@@ -93,6 +94,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   try {
     const guild = await readyClient.guilds.fetch(guildId);
     tickets?.start(guild).catch((error) => console.error('Could not start support tickets.', describeError(error)));
+    if (chatProgress) syncLikers(guild, chatProgress.gameRoles).catch(error =>
+      console.error('Could not prepare game roles.', describeError(error)));
     const moderator = guild.roles.cache.find((role) => role.name.toLowerCase() === 'moderator');
     if (moderator && !moderator.permissions.has(PermissionFlagsBits.ModerateMembers)) {
       console.warn('The Moderator role needs Moderate Members or a /gdk-mod permission override in Discord Integrations.');
@@ -189,7 +192,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.guildId !== guildId || !interaction.inCachedGuild()) return;
 
   try {
-    if (interaction.isChatInputCommand() && interaction.commandName === 'gdk') {
+    if (interaction.isStringSelectMenu() && interaction.customId === pickerId) {
+      await pickGames(interaction, gameUrl.href);
+    } else if (interaction.isChatInputCommand() && interaction.commandName === 'gdk') {
       await runGdkCommand(interaction, gameUrl.href, chatProgress);
     } else if (interaction.isChatInputCommand() && interaction.commandName === 'gdk-mod') {
       await runGdkModCommand(interaction, tickets);

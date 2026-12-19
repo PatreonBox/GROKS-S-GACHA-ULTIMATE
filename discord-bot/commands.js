@@ -1,3 +1,4 @@
+import { pickGames } from './liker-roles.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -14,6 +15,9 @@ import { findTextChannel, isUnverified } from './server-setup.js';
 export const gdkCommand = new SlashCommandBuilder()
   .setName('gdk')
   .setDescription('GD Kingdom profiles, chat levels, and game links')
+  .addSubcommand((command) => command
+    .setName('roles')
+    .setDescription('Pick or remove your game Liker roles and badges'))
   .addSubcommand((command) => command
     .setName('ping')
     .setDescription('🟢 Check whether GDK AI is responding'))
@@ -91,6 +95,7 @@ export async function runGdkCommand(interaction, gameUrl, chatProgress) {
   }
 
   switch (command) {
+    case 'roles': return pickGames(interaction, gameUrl);
     case 'ping':
       return interaction.reply({
         content: '🟢 **GDK AI is online!**',
