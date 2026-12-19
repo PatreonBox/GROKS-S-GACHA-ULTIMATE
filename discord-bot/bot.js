@@ -94,6 +94,11 @@ client.once(Events.ClientReady, async (readyClient) => {
 
   try {
     const guild = await readyClient.guilds.fetch(guildId);
+    if (process.env.RAILWAY_VOLUME_MOUNT_PATH && guild.id === '1575128305231859732') {
+      import('./server-emojis.js')
+        .then(({ installReactions }) => installReactions(guild, process.env.RAILWAY_VOLUME_MOUNT_PATH))
+        .catch(error => console.warn('[GDK pack] install failed', error.code || error.name));
+    }
     tickets?.start(guild).catch((error) => console.error('Could not start support tickets.', describeError(error)));
     if (chatProgress) {
       const store = chatProgress.gameRoles;
