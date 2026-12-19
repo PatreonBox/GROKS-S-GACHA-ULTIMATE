@@ -6,6 +6,7 @@ import {equippedCube} from '../web/cube-catalog.js';
 import {playerProgress} from '../web/player-progression.js';
 import {catalog,weights,byId,dayMs} from '../web/plaza/catalog.js';
 
+import {levelRules,levelCount,difficulties,boardingDone,tierPayout} from '../web/plaza/rhythm/levels.js';
 const people=new Map();
 const invalidRequest=()=>reject('Invalid Plaza action.',400);
 const validSeat=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
@@ -114,7 +115,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
    return ({self:info(p),others:[...people.values()].filter(a=>a.seat!==seat).map(info)});
   }
   if(!marketOps.has(op)&&!['scores','start','finish','plaza-claim'].includes(op))return invalidRequest();
-  if((op==='start'||op==='finish')&&!['fixed','endless','punch'].includes(mode))return invalidRequest();
+  if((op==='start'||op==='finish')&&!['fixed','hell','tidal','endless','punch'].includes(mode))return invalidRequest();
   if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet);
   const day=Math.floor(now/dayMs),limit=rhythmLimit;
   const quest=today(account,day);
@@ -135,6 +136,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
     return ({balance:account.balance,paid:account.paid,runs,award,eligible,
+     boarded:boardingDone(account),hellPaid:account.hellPaid||0,tidalPaid:!!account.tidalPaid,levelBests:account.levelBests||{},
      quest:{...quest,reward:questPrize},limit,earned:account.earned,reset:(day+1)*86400000});
    };
    if(op==='scores')return view();
@@ -146,7 +148,10 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
    }
    if(op==='start'){
     const id=crypto.randomUUID();
-    account.active={id,mode,at:now,clan:user.clubId};
+    if(mode==='hell'&&!boardingDone(account))reject('Finish Supermarket Boarding first.',403);
+    const difficulty=mode==='tidal'?data.difficulty??'normal':null;
+    if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();
+    account.active={id,mode,at:now,clan:user.clubId,difficulty};
     save();
     return ({id});
    }
@@ -162,7 +167,11 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     ||!Number.isSafeInteger(data.playedMs)||data.playedMs<0||data.playedMs>now-run.at+2000||seconds>86400)return reject('Invalid result.',400);
    const accuracy=(perfect*100+(good-perfect)*72)/Math.max(1,good+miss+extra);
    const damage=good-perfect+5*(miss+extra);
-   const complete=mode==='fixed'?good+miss===95&&seconds>=43&&data.playedMs>=41000:damage>=50&&damage<55;
+   const rules=levelRules[mode];
+   const complete=rules?good+miss===levelCount(mode,run.difficulty)&&
+    (mode==='fixed'?seconds>=43&&data.playedMs>=41000:
+     seconds>=rules.duration-.15&&data.playedMs>=1000*(rules.duration-.15)&&data.playedMs<=1000*(rules.duration+4)):
+    damage>=50&&damage<55;
    if(!complete)reject('Run incomplete.',400);
    if(good&&run.clan&&run.clan===user.clubId&&row.joined_at<=run.at){
     const rhythmMs=Math.min(data.playedMs,now-run.at,10000+(good+miss)*3000);
@@ -170,20 +179,25 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
    }
    if(complete&&good>0&&quest.visited)quest.played=true;
    let award=0,entry=null;
-   if(mode==='fixed'){
-    if(complete&&accuracy>=80){
-     const total=accuracy>=98?700:accuracy>=95?300:accuracy>=90?250:200;
-     award=Math.max(0,total-account.paid);
-    }
+   const tierKey=mode==='hell'?'hellPaid':'paid';
+   if(rules){
+    if(mode==='fixed')account.boarded=true;
+    const bests=account.levelBests??={},key=run.difficulty||mode;
+    bests[key]=Math.max(bests[key]||0,Math.floor(accuracy*10)/10);
+    if(mode==='tidal'){
+     // One bonus for the whole level across difficulties. This never consumes daily earnings.
+     if(accuracy>=rules.pass&&!account.tidalPaid){award=rules.reward;account.tidalPaid=true}
+    }else award=Math.max(0,tierPayout(accuracy)-(account[tierKey]||0));
    }else if(complete&&good>0){
     award=Math.min(1000,10+Math.floor((good*2+combo+perfect)*accuracy/150));
     entry={mode,score,good,combo,accuracy:Math.floor(accuracy*10)/10,at:now};
    }
    const eligible=award;
-   award=Math.min(eligible,roomLeft());
-   account.earned+=award;
-   // If today's limit split a clear bonus, its unpaid amount can be won another day.
-   if(mode==='fixed')account.paid+=award;
+   if(mode!=='tidal'){
+    award=Math.min(eligible,roomLeft());
+    account.earned+=award;
+    if(rules)account[tierKey]=(account[tierKey]||0)+award;
+   }
    account.balance+=award;delete account.active;
    account.receipts=[{id,award,eligible},...account.receipts.slice(0,7)];
    save();

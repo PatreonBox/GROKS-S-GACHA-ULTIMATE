@@ -1,3 +1,4 @@
+import {curtains,tidalChart,hellChart,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
 import {plazaRoster} from '../web/plaza/plaza-store.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {plazaRequest} from '../server/plaza.mjs';
@@ -882,6 +883,78 @@ function submitRun(p,mode,at,perfect=95,good=perfect){
  assert.equal(p('finish',result,at+60_100).balance,view.balance);
  return view;
 }
+
+test('Tidal Wave charges have room for a release and breakers always repeat the previous bar',()=>{
+ assert.deepEqual(tidalChart(),tidalChart('normal'));
+ const sizes=difficulties.map(d=>{
+  const list=tidalChart(d);
+  assert.equal(list.filter(n=>n.hold>0).length,13);
+  assert.ok(list.at(-1).t<levelRules.tidal.duration);
+  for(let i=1;i<list.length;i++){
+   assert.ok(list[i].t-list[i].hold-list[i-1].t>=.199);
+   assert.equal(list[i].type==='core',list[i].hold>0);
+  }
+  for(let i=0;i<list.length;i++){
+   if(list[i].type!=='ice')continue;
+   assert.equal(list[i+1]?.type,'ice');assert.equal(list[i+1].beat-list[i].beat,.5);i++;
+  }
+  const pattern=b=>list.filter(n=>n.beat>=b*4&&n.beat<(b+1)*4).map(n=>[n.beat-b*4,n.hold]);
+  for(const bar of curtains){
+   assert.deepEqual(pattern(bar),pattern(bar-1));
+   assert.deepEqual(pattern(bar),(d==='easy'?[0,2]:[0,1,2,3]).map(t=>[t,0]));
+  }
+  return list.length;
+ });
+ assert.ok(sizes[0]<sizes[1]&&sizes[1]<sizes[2]);
+});
+
+test('Tidal Wave awards one 300-token clear across difficulties at the cap, never for an incomplete run',t=>{
+ const {add,s}=world(t),a=add('Waverider'),p=plazaPlayer(s,a);
+ s.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(a.id,
+  JSON.stringify({paid:0,earned:1800,rewardDay:Math.floor(start/86400000),balance:2700,receipts:[]}));
+ assert.throws(()=>p('start',{mode:'tidal',difficulty:'unknown'}));
+ let time=start;
+ function run(difficulty,pass){
+  const mode='tidal',count=tidalChart(difficulty).length;
+  const {id}=p('start',{mode,difficulty},time);
+  const good=Math.ceil(count*70/72)-(pass?0:1);
+  const data={id,mode,perfect:0,good,miss:count-good,extra:0,combo:0,score:good*65,playedMs:181660};
+  assert.throws(()=>p('finish',{...data,playedMs:15000},time+16000));
+  time+=182000;
+  assert.throws(()=>p('finish',{...data,miss:count-good-1},time));
+  const view=p('finish',data,time);
+  assert.equal(view.earned,1800);
+  assert.equal(p('finish',data,time+2).balance,view.balance);
+  time+=1000;return view;
+ }
+ const low=run('normal',false);assert.equal(low.award,0);assert.equal(low.tidalPaid,false);
+ const pass=run('normal',true);assert.equal(pass.award,300);assert.ok(pass.levelBests.normal>=70);
+ assert.equal(pass.balance,3000);
+ assert.equal(run('easy',true).award,0);
+ time+=86400000;
+ const replay=p('scores',{},time);
+ assert.equal(replay.tidalPaid,true);assert.equal(replay.earned,0);assert.equal(replay.balance,3000);
+ assert.deepEqual(replay.runs,[]);
+});
+
+test('Rhythm Hell unlocks on finishing Boarding and pays independent tiers for the complete response chart',t=>{
+ const {add,s}=world(t),a=add('Percussion'),p=plazaPlayer(s,a);
+ assert.throws(()=>p('start',{mode:'hell'}));
+ const boarded=submitRun(p,'fixed',start,1);
+ assert.equal(boarded.award,0);assert.equal(boarded.boarded,true);
+ const mode='hell',count=hellChart.length;
+ const {id}=p('start',{mode},start+61_000);
+ const data={id,mode,perfect:count,good:count,miss:0,extra:0,combo:count,score:count*160-930,playedMs:43580};
+ assert.ok(hellChart.at(-1)<levelRules.hell.duration);
+ assert.throws(()=>p('finish',{...data,miss:1},start+105_000));
+ const clear=p('finish',data,start+105_000);
+ assert.equal(clear.hellPaid,700);assert.equal(clear.paid,0);assert.equal(clear.award,700);
+ assert.equal(p('finish',data,start+106_000).balance,700);
+ assert.equal(submitRun(p,'fixed',start+108_000).award,700);
+ const legacy=add('Legacy');
+ s.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(legacy.id,JSON.stringify({paid:200,balance:0,receipts:[]}));
+ assert.ok(plazaPlayer(s,legacy)('start',{mode}).id);
+});
 
 test('Kingdom Plaza authorizes level, isolates seats, caps tokens and excludes owner scores',async t=>{
  const {add,s}=world(t),a=add('Owner'),b=add('Star'),c=add('Guest',14);

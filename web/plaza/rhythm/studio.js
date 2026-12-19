@@ -1,3 +1,5 @@
+import {levelRules,tidalChart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
+import {oceanStage,makeCargo,breaker,oceanCamera} from './ocean.js';
 import {gdText} from '../../gd-text.js';
 import {studio} from '.././plaza-store.js';
 import {cubeFaceUrl} from '../../cube-appearance.js';
@@ -11,13 +13,19 @@ export function openStudio(booth,parent,cube=starterCube){
  const number=new Intl.NumberFormat('en-US');
  const fmt=n=>number.format(n);
  const accuracyOf=a=>Math.floor((a.perfect*1000+720*(a.good-a.perfect))/Math.max(1,a.good+a.miss+a.extra))/10;
- const learnKey=()=> 'learned3-'+(mode==='punch'?'punch':'hammer');
+ const boxing=()=>mode==='punch'||mode==='tidal';
+ const timed=()=>!!levelRules[mode];
+ const learnKey=()=>boxing()?'learned4-punch':'learned3-hammer';
+ const steps=()=>boxing()?5:4;
+ let difficulty='normal',boarded=false,tidalPaid=false,hellPaid=0,levelBests={},charging=null,skipAt=0;
+ const durationText=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
+ const tierValue=()=>mode==='hell'?hellPaid:paid;
  const cueName=()=>style==='lofi'?'whoosh':'whistle';
  const daily=()=>`<span class="hs-day" title="Daily limit for all rhythm games. Resets at midnight UTC.">${rewardIcon}<b>${fmt(earned)} / ${fmt(limit)}</b> today</span>`;
  function tiers(){
-  return `<section class="hs-tiers" aria-label="Supermarket Boarding rewards">
-   <header>${rewardIcon} Best clear <small>${paid?fmt(paid)+' earned':'One-time rewards'}</small></header>
-   <div>${[[80,200],[90,250],[95,300],[98,700]].map(([a,b])=>`<span class="${paid>=b?'won':''}">${a}%${a<100?'+':''}<strong>${b}${paid>=b?' ✓':''}</strong></span>`).join('')}</div>
+  return `<section class="hs-tiers" aria-label="${titles[mode]} rewards">
+   <header>${rewardIcon} Best clear <small>${tierValue()?fmt(tierValue())+' earned':'One-time rewards'}</small></header>
+   <div>${[[80,200],[90,250],[95,300],[98,700]].map(([a,b])=>`<span class="${tierValue()>=b?'won':''}">${a}%${a<100?'+':''}<strong>${b}${tierValue()>=b?' ✓':''}</strong></span>`).join('')}</div>
    <small>Earn the difference when you improve your best tier.</small></section>`;
  }
  function setTraining(on){practice=on;el.dataset.training=on?'yes':'no'}
@@ -27,6 +35,7 @@ export function openStudio(booth,parent,cube=starterCube){
  let records=[];
  function updateBalance(data){
   balance=data.balance;records=data.runs||[];
+  boarded=!!data.boarded;tidalPaid=!!data.tidalPaid;hellPaid=data.hellPaid||0;levelBests=data.levelBests||{};
   earned=data.earned||0;paid=data.paid||0;limit=data.limit||1800;reset=data.reset||0;
   if(page==='lobby'){showScores();status()}
  }
@@ -34,7 +43,14 @@ export function openStudio(booth,parent,cube=starterCube){
   const box=$('[data-runs]');if(!box)return;
   const pocket=$('[data-pocket]');
   if(pocket)pocket.innerHTML=daily()+'<span>'+fmt(balance)+' total</span>';
-  if(mode==='fixed'){box.innerHTML=tiers();return}
+  const lock=$('[data-act=hell]');
+  if(lock){lock.disabled=!boarded;lock.setAttribute('aria-label',boarded?'Rhythm Hell':'Finish Supermarket Boarding to unlock Rhythm Hell')}
+  if(mode==='tidal'){
+   box.innerHTML=`<header><b>${tidalPaid?'Cleared ✓':'First clear'}</b><span>${rewardIcon} ${tidalPaid?'300 earned':'300 tokens'}</span></header>
+   <div><small>70% to pass</small><b>${levelBests[difficulty]!=null?'Best '+levelBests[difficulty]+'%':'No score yet'}</b></div>
+   <small>One bonus across all difficulties, even at the daily limit.</small>`;return;
+  }
+  if(timed()){box.innerHTML=tiers()+(boarded?'':'<small>Finish all 95 nails to unlock Rhythm Hell.</small>');return}
   const group=mode==='punch'?'punch':'endless';
   const list=records.filter(r=>r.mode===group&&r.id).slice(0,10);
   box.innerHTML='<header><b>Top runs</b><span>10–1,000 '+rewardIcon+'</span></header>';
@@ -56,11 +72,11 @@ export function openStudio(booth,parent,cube=starterCube){
  const ease=n=>{n=clamp(n);return n*n*(3-2*n)};
  const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('gdk.plaza.'+key))??def}catch{return def}};
  const save=(key,value)=>{try{localStorage.setItem('gdk.plaza.'+key,JSON.stringify(value))}catch{}};
- const titles={fixed:'Supermarket Boarding',endless:'Endless',punch:'Cube Break'};
+ const titles={tidal:'Tidal Wave',hell:'Rhythm Hell',fixed:'Supermarket Boarding',endless:'Endless',punch:'Cube Break'};
  const wood=[['Pine','Full beats','#ffdd96',1],['Cedar','Half beats','#ff916c',1.06],['Maple','Offbeats','#ffd15a',1.15],['Walnut','Triplets','#d4a9ff',.86]];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let quiet=read('steady',reduced)===true;
- let mode=booth==='punch'?'punch':'fixed',page='lobby',raf=0,ready=false,failed=false,loadError='';
+ let mode=booth==='punch'?'tidal':'fixed',page='lobby',raf=0,ready=false,failed=false,loadError='';
  let effects,musicBus,fxLevel=clamp(+read('effectLevel',.75)),trackLevel=clamp(+read('trackLevel',1));
  let ac,mix,song,knock,music,start=0,resumeTime=0,gain=clamp(+read('level',.8)),offset=clamp(+read('offset',0),-160,160);
  const held=new Set();
@@ -87,16 +103,20 @@ export function openStudio(booth,parent,cube=starterCube){
  const bestName=()=>mode==='endless'?'endless-length':mode+'-score';
  function view(next){
   $('.hs-lesson')?.remove();
+  skipAt=0;
   page=next;el.dataset.view=page;el.dataset.game=mode;overlay.replaceChildren();
   topText.textContent=next==='lobby'?'Rhythm games':practice?'Practice':titles[mode];
+  el.querySelector('.hs-clock')?.remove();
   if(page==='play'){
+   if(timed()&&!practice)el.insertAdjacentHTML('beforeend','<time class="hs-clock" aria-label="Song time remaining"></time>');
    el.focus({preventScroll:true});
-   controls.innerHTML='<div data-tip></div><button data-strike>'+gdText(mode==='punch'?'Punch':'Strike')+' <kbd>Space</kbd></button>';
+   controls.innerHTML='<div data-tip></div><button data-strike>'+gdText(boxing()?'Punch':'Strike')+' <kbd>Space</kbd></button>';
    if(practice){
     controls.insertAdjacentHTML('beforeend','<button class="hs-skip" data-act="begin">'+gdText('Skip')+'</button>');
+    controls.insertAdjacentHTML('beforeend','<span class="hs-space-skip">Hold Space to skip</span>');
     $('[data-tip]').textContent='Practice';
    }
-   hudNodes={score:$('[data-score]'),tip:$('[data-tip]')};
+   hudNodes={time:$('.hs-clock'),skip:$('.hs-space-skip'),strike:$('[data-strike]'),score:$('[data-score]'),tip:$('[data-tip]')};
   }else controls.replaceChildren();
  }
  function action(key,label,cls=''){return `<button class="${cls}" data-act="${key}">${gdText(label)}</button>`}
@@ -107,25 +127,43 @@ export function openStudio(booth,parent,cube=starterCube){
   $('[data-act=practice]').disabled=!ready;
   if(ready&&!failed)b.innerHTML=gdText('Play');
   else b.textContent=failed?'Retry download':'Loading audio…';
-  $('[data-msg]').textContent=failed?loadError:earned>=limit?'Daily limit reached. Rewards reset at midnight UTC.':'';
+  $('[data-msg]').textContent=failed?loadError:mode!=='tidal'&&earned>=limit?'Daily limit reached. Rewards reset at midnight UTC.':'';
  }
- function lobby(){
-  stopSong();held.clear();setTraining(false);view('lobby');hit=judge=null;ashes=[];
-  const punch=mode==='punch',endless=mode==='endless';
+ let dataRequest=0;
+ function lobby(refresh=true){
+  stopSong();held.clear();charging=null;setTraining(false);view('lobby');hit=judge=null;ashes=[];burst=[];lesson=null;
+  const punch=boxing(),endless=mode==='endless',wave=mode==='tidal',hell=mode==='hell';
   backdrop=null;
-  overlay.innerHTML=`<section class="hs-card">
+  const info=wave?'Tap as each orb reaches your glove. Hold on the gold spark and release when the big crystal arrives.':
+   hell?'Listen to the call. Hammer the same rhythm back, one tap for each nail. Reach 80% to clear.':
+   mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold for gold crystals and release on impact.':
+   endless?'Ashley Wave Trials · 164 BPM · 5 hearts. Tap as each nail reaches the hammer.':
+   'Tap at the hammer face. Finish all 95 nails and hit 80% accuracy to earn tokens.';
+  overlay.innerHTML=`<section class="hs-card hs-selection">
    <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown',punch?'':'on')}${action('punch','Cube Break',punch?'on':'')}</div>
-   <h2>${title(punch?'Cube Break':'Hammer Showdown')}</h2>
-   ${punch?'<div class="hs-record"><span>Endless</span><b>5 hearts</b></div>':`<div class="hs-levels">${action('fixed','Supermarket Boarding',endless?'':'on')}${action('endless','Endless',endless?'on':'')}</div>`}
-   <p>${punch?'Listen for each '+cueName()+'. Punch when the object drops to glove height.':endless?'Ashley Wave Trials · 164 BPM · 5 hearts. Tap as each nail reaches the hammer.':'Tap as each nail reaches the hammer. Play all 95 notes. Earn tokens at 80% accuracy or better.'}</p>
+   <div class="hs-levels hs-mode">${action(punch?'tidal':'fixed','Levels',timed()?'on':'')}${action(punch?'punch-loop':'endless','Endless',timed()?'':'on')}</div>
+   ${timed()?`${!punch?`<div class="hs-deck hs-songs" role="group" aria-label="Hammer levels">
+     <button data-act="fixed" aria-pressed="${!hell}">1 · Boarding</button>
+     <button data-act="hell" aria-pressed="${hell}">2 · Rhythm Hell</button></div>`:''}
+    <section class="hs-song" data-title="${mode}">
+     <small>Level ${hell?2:1} &nbsp; · &nbsp; ${wave?'150':'120'} BPM &nbsp; · &nbsp; ${durationText(Math.ceil(levelRules[mode].duration))}</small>
+     <h2>${title(titles[mode])}</h2>
+     ${wave?'<span>Shiawase VIP · Vorlex Remix</span>':''}
+    </section>`:`<h2>${title(punch?'Cube Break':'Hammer Showdown')}</h2>`}
+   ${wave?`<div class="hs-deck hs-difficulties" role="group" aria-label="Difficulty">${difficulties.map((d,i)=>`<button data-act="${d}" aria-pressed="${difficulty===d}">${gdText(['Easy','Normal','Hard'][i])}</button>`).join('')}</div>`:''}
+   <p>${info}</p>
    ${endless?'<div class="hs-wood">'+wood.map(([name,beat,c])=>`<span><b style="color:${c}">${name}</b> ${beat}</span>`).join('')+'</div>':''}
-   ${punch?'<div class="hs-deck" role="group" aria-label="Cube Break soundtrack">'+mixButton('lofi','Lo-fi')+mixButton('funk','Funk Pop')+'</div>':''}
-   ${mode!=='fixed'?'<div class="hs-costs"><img src="/card-art/heart.webp" alt="Heart loss"> Early or late −0.1 <span>Miss or extra −0.5</span></div>':''}
+   ${mode==='punch'?'<div class="hs-deck" role="group" aria-label="Cube Break soundtrack">'+mixButton('lofi','Lo-fi')+mixButton('funk','Funk Pop')+'</div>':''}
+   ${!timed()?'<div class="hs-costs"><img src="/card-art/heart.webp" alt="Heart loss"> 5 hearts · Early or late −0.1 <span>Miss or extra −0.5</span></div>':''}
    <div data-runs></div>
    <div class="hs-pocket" data-pocket></div>
    <div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div><small data-msg role="status"></small></section>`;
-  if(mode!=='fixed')cacheTrack(punch?playlists[style][0]:'ashley').catch(()=>{});
-  showScores();studio({op:'scores'},signal).then(updateBalance).catch(()=>{});
+  if(mode!=='fixed')cacheTrack(timed()?mode:punch?playlists[style][0]:'ashley').catch(()=>{});
+  showScores();
+  if(refresh){
+   const request=++dataRequest;
+   studio({op:'scores'},signal).then(d=>{if(request===dataRequest)updateBalance(d)}).catch(()=>{if(page==='lobby')post($('[data-msg]'),'Reopen the menu to refresh progress.')});
+  }
   status();
  }
  function settings(back){
@@ -165,8 +203,8 @@ export function openStudio(booth,parent,cube=starterCube){
    [songData,knockData,missData]=await Promise.all([load('boarding.mp3'),load('knock.mp3'),load('miss.mp3'),atlas('shelves.bin',stock),atlas('fx.bin',fx),
     ...['hammer','nail','boards','gear','ground','claw'].map(picture),image('arrow','/assets/ui/nav-arrow.webp'),image('heart','/card-art/heart.webp'),image('gdGold','/assets/ui/pusab-gold.webp'),
     image('cube',await cubeFaceUrl(cube).catch(()=>cube.icon)),image('coin','/assets/packs/coin.png'),
-    image('block','/army-art/gd-block.png'),image('note','/interface-art/music-note.png')]);
-   prepSprites();prepareArt();wordStamps();stockReady=true;backdrop=null;
+    image('mana','/interface-art/invest/mana.png'),image('spray','/plaza/rhythm/spray.png'),image('splash','/plaza/rhythm/splash.png'),image('block','/army-art/gd-block.png'),image('note','/interface-art/music-note.png')]);
+   prepSprites();prepareArt();Object.assign(pics,makeCargo());wordStamps();stockReady=true;backdrop=null;
    if(version===assetVersion)ready=true;
   }catch(err){failed=true;loadError='Check the connection and your sign-in.'}
   status();
@@ -182,7 +220,7 @@ export function openStudio(booth,parent,cube=starterCube){
  function paused(){
   view('pause');
   overlay.innerHTML=`<section class="hs-card hs-menu"><h2>${title('Paused')}</h2>
-   <p>${practice?'Practice · Step '+(lesson.index+1)+' of 4':titles[mode]}</p>
+   <p>${practice?'Practice · Step '+(lesson.index+1)+' of '+steps():titles[mode]}</p>
    <div class="hs-grades"><span>${fmt(tally.score)} points</span><span>${tally.good} hits</span><span>${accuracyOf(tally)}%</span></div>
    ${action('resume','Resume','hs-go')}
    <div class="hs-levels">${action('restart','Restart')}${action('options','Settings')}</div>
@@ -202,30 +240,32 @@ export function openStudio(booth,parent,cube=starterCube){
  }
  function pause(){
   if(page!=='play')return;
-  resumeTime=Math.max(0,clock());held.clear();stopSong();paused();
+  resumeTime=Math.max(0,clock());
+  if(charging){resumeTime=Math.max(0,charging.n.t-charging.n.hold-.48);charging=null}
+  held.clear();stopSong();paused();
  }
  function finish(){
   if(settled)return;settled=true;
-  stopSong();held.clear();resumeTime=clock();
+  stopSong();held.clear();charging=null;resumeTime=timed()?Math.min(chartEnd,clock()):clock();
   const accuracy=accuracyOf(tally);
-  const cleared=mode==='fixed'&&accuracy>=80&&tally.good+tally.miss===chart.length;
+  const cleared=timed()&&accuracy>=levelRules[mode].pass&&tally.good+tally.miss===notes.length;
   const rank=accuracy>=96?'S':accuracy>=86?'A':accuracy>=70?'B':accuracy>=50?'C':'D';
   view('done');
-  overlay.innerHTML=`<section class="hs-card"><h2>${title(mode!=='fixed'?'Run over':cleared?'Stage clear':'Try again')}</h2>
+  overlay.innerHTML=`<section class="hs-card"><h2>${title(!timed()?'Run over':cleared?'Stage clear':'Try again')}</h2>
   <div class="hs-totals"><strong>${rank}</strong><div>${tally.score.toLocaleString('en-US')} points<br><span>${accuracy}% accuracy</span></div></div>
   <div class="hs-wood"><span>Perfect <b>${tally.perfect}</b></span><span>Good <b>${tally.good-tally.perfect}</b></span><span>Missed <b>${tally.miss}</b></span><span>Best streak <b>${tally.best}</b></span></div>
-  <p>${tally.good} ${mode==='punch'?'objects smashed':'nails driven'}${tally.extra?' · '+tally.extra+(tally.extra===1?' extra tap':' extra taps'):''}</p>${action('restart','Play again','hs-go')}${action('lobby','Main menu')}</section>`;
-  if(mode==='fixed'&&!cleared)$('[data-act=restart]').insertAdjacentHTML('beforebegin','<p>Reach 80% accuracy to earn tokens.</p>');
+  <p>${tally.good} ${boxing()?'objects smashed':'nails driven'}${tally.extra?' · '+tally.extra+(tally.extra===1?' extra tap':' extra taps'):''}</p>${action('restart','Play again','hs-go')}${action('lobby','Main menu')}</section>`;
+  if(timed()&&!cleared)$('[data-act=restart]').insertAdjacentHTML('beforebegin','<p>Reach '+levelRules[mode].pass+'% accuracy to clear '+titles[mode]+'.</p>');
   const note=document.createElement('div');note.className='hs-payment';note.textContent='Saving run…';
   $('.hs-card').insertBefore(note,$('[data-act=restart]'));
   const result={op:'finish',playedMs:Math.max(0,Math.round(resumeTime*1000)),id:runKey,mode,score:tally.score,good:tally.good,miss:tally.miss,extra:tally.extra,perfect:tally.perfect,combo:tally.best};
   const sendResult=async()=>{
    try{
-    const d=await studio(result);updateBalance(d);
+    const d=await studio(result);dataRequest++;updateBalance(d);
     const quest=d.quest;
     const bonus=quest?.played&&!quest.claimed&&d.earned<d.limit?'<small class="hs-ready">Plaza soundcheck is ready to claim in Daily Quests.</small>':'';
-    const detail=d.eligible>d.award?'Daily limit reached':cleared&&!d.award?'Tier already paid':'';
-    note.innerHTML=`<div class="hs-pocket"><span>${rewardIcon} <b>+${fmt(d.award)}</b> · ${fmt(d.balance)} total</span>${detail?'<small>'+detail+'</small>':''}</div>${mode==='fixed'?tiers():''}${daily()}${bonus}`;
+    const detail=mode==='tidal'?(d.award?'First clear · Outside daily limit':cleared?'First clear already paid':''):d.eligible>d.award?'Daily limit reached':cleared&&!d.award?'Tier already paid':'';
+    note.innerHTML=`<div class="hs-pocket"><span>${rewardIcon} <b>+${fmt(d.award)}</b> · ${fmt(d.balance)} total</span>${detail?'<small>'+detail+'</small>':''}</div>${timed()&&mode!=='tidal'?tiers():''}${daily()}${bonus}${result.mode==='fixed'&&d.boarded?action('hell','Next · Rhythm Hell'):''}`;
    }catch{note.innerHTML='<button type="button">Retry saving run</button>';note.firstChild.onclick=sendResult}
   };
   sendResult();
@@ -251,7 +291,7 @@ export function openStudio(booth,parent,cube=starterCube){
   return trackData.get(name);
  }
  async function loadDeck(){
-  const names=practice?(mode==='punch'?['velvet','ringside']:['velvet']):mode==='endless'?['ashley']:[...playlists[style],'ringside'];
+  const names=practice?(boxing()?['velvet','ringside']:['velvet']):mode==='tidal'?['tidal','ringside']:mode==='hell'?['hell']:mode==='endless'?['ashley']:[...playlists[style],'ringside'];
   for(const key of audio.keys())if(!names.includes(key))audio.delete(key);
   await Promise.all(names.map(async key=>{
    if(audio.has(key))return;
@@ -260,7 +300,7 @@ export function openStudio(booth,parent,cube=starterCube){
    // Decode once at the sample rate of the bank, even on a high-rate device.
    const decoder=new OfflineAudioContext(2,1,32000);
    const buffer=await decoder.decodeAudioData(data.slice(0));
-   if(key!=='ringside'&&buffer.duration<(key==='ashley'?ashOut:bank.tracks[key].beats*60/bank.tracks[key].bpm))throw Error('Incomplete audio');
+   if(key!=='ringside'&&buffer.duration<(levelRules[key]?levelRules[key].duration-.1:key==='ashley'?ashOut:bank.tracks[key].beats*60/bank.tracks[key].bpm))throw Error('Incomplete audio');
    audio.set(key,buffer);
   }));
   if(names.includes('ringside'))prepareSounds(audio.get('ringside'));
@@ -293,6 +333,15 @@ export function openStudio(booth,parent,cube=starterCube){
   }
   for(let i=0;i<a.length;i++)a[i]*=.38/max;
   clips.set('air',air);
+  // Short, pitch-stable calls. A low rising chord is reserved for charge notes.
+  for(const [name,hz0,hz1,life,volume] of [['drop',960,740,.087,.16],['pair',1210,1020,.079,.14],['pull',290,640,.28,.16],['snap',1450,1180,.112,.16]]){
+   const out=ac.createBuffer(1,Math.round(hz*life),hz),pcm=out.getChannelData(0);
+   for(let i=0;i<pcm.length;i++){
+    const u=i/pcm.length,r=tau*life*(u*hz0+.5*u*u*(hz1-hz0));
+    pcm[i]=volume*Math.min(1,u*24)*(1-u)**1.65*(Math.sin(r)+.31*Math.sin(r*1.5));
+   }
+   clips.set(name,out);
+  }
  }
  function sample(key,when,rate=1){soundAt(clips.get(key),when,rate)}
  function resetDeck(){
@@ -329,11 +378,11 @@ export function openStudio(booth,parent,cube=starterCube){
    const t=at+b*beat,count=steps.length;
    const lead=beat*(laid?1.5:2);
    const gap=Math.min(.166,beat*.32);
-   const type=heavy?'fire':count===3?'prism':count===2?'ice':(pattern+Math.floor(b))%4===0?'wood':'star';
-   const cue={t:t-lead,at:t,count,gap,heavy,lead};cues.push(cue);
+   const type=heavy?'fire':count===3?'prism':count===2?(steps[1]===.5?'ice':'mana'):(pattern+Math.floor(b))%4===0?'wood':'star';
+   const cue={t:t-lead,at:t,count,gap:count>1?steps[1]*beat:gap,heavy,lead};cues.push(cue);
    for(let j=0;j<count;j++){
     const time=t+steps[j]*beat;
-    const object=level>=2&&count===1&&!heavy?(['gearwheel','electric'][pattern%5]||type):type;
+    const object=level>=2&&count===1&&!heavy?(['mana','electric'][pattern%5]||type):type;
     const n={t:time,cue,type:object,lead,dt:beat,finish:heavy&&j===count-1,order:punchCount++,index:j,count,stage:pattern+1};
     const last=notes.at(-1);
     if(last&&time-last.t<.31)last.dense=n.dense=true;
@@ -348,6 +397,14 @@ export function openStudio(booth,parent,cube=starterCube){
   // Triplets span two beats on faster songs, and one beat on Lo-fi.
   const pools=[[one,pair],[one,pair,pair],[one,pair,[0,1],pair],[one,pair,trio,[0,1]]];
   const pick=()=>{const a=pools[Math.min(3,Math.floor(level/1.45))];return a[Math.floor(Math.random()*a.length)]};
+  // Reserve a whole phrase for the first charge, then shorten the recovery.
+  if(level>=2&&pattern%(level>=6?4:6)===2){
+   group(1,one);
+   if(level>=4)group(2.5,pair);
+   chargeAt(at+6*beat,beat*(level>=6?1.5:2),beat,punchCount++,pattern+1);
+   if(level>=7)group(7,pair);
+   return;
+  }
   const syncopated=level>=1&&(laid?pattern%3===1:pattern%4===2);
   const start=(s.i&&base===0)?2:syncopated?1.5:1;
   const signature={velvet:[0,.5],chill:[0,1],freestyle:trio,dance:one,mountain:[0,1],pop:pair,drums:pair};
@@ -419,9 +476,29 @@ export function openStudio(booth,parent,cube=starterCube){
   while(cues.length&&cues[0].at<t-3)cues.shift();
   while(segments.length>1&&segments[0].end<t-3){scheduled.delete(segments.shift())}
  }
+ function chargeAt(t,hold,dt,order,stage){
+  const press=t-hold,lead=2*dt;
+  const n={t,hold,dt,lead:lead+hold,order,type:'core',stage,count:1,index:0,finish:true};
+  cues.push({t:press-lead,at:press,count:1,gap:0,clip:'pull'},
+    {t:press,at:press,count:1,gap:0,clip:'snap'},
+    {t,at:t,count:1,gap:0,clip:'snap',rate:1.28});
+  notes.push(n);return n;
+ }
+ function waveNotes(){
+  segments=[{t:waveZero,dt:waveStep,i:0,track:'tidal',beats:454,end:Infinity}];
+  for(const a of tidalChart(difficulty)){
+   const {t,order,hold}=a;
+   if(hold){chargeAt(t,hold,waveStep,order,1);continue}
+   const lead=2*waveStep;
+   notes.push({...a,dt:waveStep,lead,stage:1,count:1,index:0});
+   cues.push({t:t-lead,at:t,count:1,gap:0,clip:a.type==='ice'?'pair':'drop'});
+  }
+  cues.sort((a,b)=>a.t-b.t);
+  chartEnd=audio.get('tidal').duration;
+ }
  function scheduleDeck(pos){
   if(!deckGain||signal.aborted)return;
-  if(!practice)for(const s of segments){
+  if(!practice&&!timed())for(const s of segments){
    if(scheduled.has(s)||s.end<=pos||s.t>pos+6)continue;
    scheduled.add(s);
    const src=ac.createBufferSource(),envelope=ac.createGain(),begin=Math.max(pos,s.t);
@@ -442,7 +519,8 @@ export function openStudio(booth,parent,cube=starterCube){
    for(let j=0;j<cue.count;j++){
     const when=start+cue.t+j*cue.gap;
     if(when<ac.currentTime-.035)continue;
-    if(cue.click)clickTrack(when,cue.accent);
+    if(cue.clip)sample(cue.clip,when,cue.rate||1);
+    else if(cue.click)clickTrack(when,cue.accent);
     else if(cue.bell)tone(0,when);
     else if(style==='lofi')sample('air',when,(cue.heavy?.81:1)+j*.095);
     else sample('cue0',when,(cue.heavy?.84:1.06)+j*.11);
@@ -452,6 +530,10 @@ export function openStudio(booth,parent,cube=starterCube){
  function launchDeck(pos){
   deckGain=ac.createGain();deckGain.gain.value=1;deckGain.connect(musicBus);
   if(practice)practiceMusic(pos);
+  else if(mode==='tidal'){
+   const src=ac.createBufferSource();src.buffer=audio.get('tidal');
+   deckGain.gain.value=.63;src.connect(deckGain);music=src;src.start(start+pos,pos);
+  }
   if(mode==='endless'&&!practice){
    const src=ac.createBufferSource();src.buffer=audio.get('ashley');
    src.loop=true;src.loopStart=ashIn;src.loopEnd=ashOut;
@@ -591,20 +673,27 @@ export function openStudio(booth,parent,cube=starterCube){
    punch:'Count “one and two and”. Punch the stars between clicks, on “and”.'},
   {title:'Triplets',wood:3,groups:[[2.5,[0,2/3,4/3]],[5.5,[0,2/3,4/3]]],
    hammer:'Fit three even taps into two beats. Repeat for the next plank.',
-   punch:'Three cues mean three punches. Space them evenly over two beats.'}
+   punch:'Three cues mean three punches. Space them evenly over two beats.'},
+  {title:'Charge punch',groups:[[4,[0]],[7,[0]]],charge:true,
+   punch:'Hold as the gold spark lands. Release on the high chime when the big crystal reaches the glove.'}
  ];
  let lesson=null;
  function stageLesson(index,base,retry=false,tooMany=false){
-  const step=drills[index],box=mode==='punch',dt=trainingBeat,lead=dt*2;
+  const step=drills[index],box=boxing(),dt=trainingBeat,lead=dt*2;
   const targets=[];
   for(const [at,pattern] of step.groups){
    const anchor=base+at*dt,count=pattern.length;
-   const cue={t:anchor-lead,at:anchor,count,lead,gap:.145};
-   if(box)cues.push(cue);
+   if(step.charge){
+    targets.push(chargeAt(anchor,dt,dt,chartEnd++,index+1));continue;
+   }
+   const cue={t:anchor-lead,at:anchor,count,lead,gap:count>1?pattern[1]*dt:0};
+   if(box&&mode!=='tidal')cues.push(cue);
    for(const [i,offset] of pattern.entries()){
     const time=anchor+offset*dt;
     const n={t:time,lead,stage:index+1,dt,wood:step.wood,index:i,count,order:chartEnd++};
-    if(box){n.cue=cue;n.type=count===1?'star':count===2?'ice':'prism'}
+    if(box){
+     if(mode==='tidal')cues.push({t:time-lead,at:time,count:1,gap:0,clip:count===2?'pair':'drop'});
+     n.cue=cue;n.type=count===1?'star':count===2?'ice':'prism'}
     else{
      n.drop=time-lead;
      cues.push({t:n.drop,at:time,count:1,lead,gap:.14,bell:true});
@@ -625,11 +714,11 @@ export function openStudio(booth,parent,cube=starterCube){
  }
  function showLesson(){
   $('.hs-lesson')?.remove();
-  const step=drills[lesson.index],box=mode==='punch';
+  const step=drills[lesson.index],box=boxing();
   const tip=(lesson.tooMany?'Avoid extra taps. ':lesson.retry?`Land ${lesson.required} of ${lesson.targets.length}. `:``)+step[box?'punch':'hammer'];
   post(topText,'Practice · '+trainingBpm+' BPM');
   el.insertAdjacentHTML('beforeend',`<section class="hs-lesson" role="status">
-    <div><b>${lesson.retry?'Retry  ':''}${lesson.index+1} / 4</b><strong>${title(step.title)}</strong>
+    <div><b>${lesson.retry?'Retry  ':''}${lesson.index+1} / ${steps()}</b><strong>${title(step.title)}</strong>
     <span class="hs-pulse" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
     <p>${tip}</p></section>`);
   lesson.pips=[...el.querySelectorAll('.hs-pulse i')];
@@ -646,14 +735,14 @@ export function openStudio(booth,parent,cube=starterCube){
    const current=Math.floor(Math.max(beat,0))%4;
    if(lesson.lastPulse!==current){pips.forEach((n,i)=>n.classList.toggle('lit',i===current));lesson.lastPulse=current}
   }
-  return (index+clamp(beat/8))/drills.length;
+  return (index+clamp(beat/8))/steps();
  }
  function extendLesson(t){
   if(!lesson||drillReady)return;
   if(t>=roundStart-.34){
    const {targets,index,extras,required}=lesson;
    const won=targets.filter(k=>k.ok).length>=required&&tally.extra-extras<=2;
-   if(won&&index===drills.length-1){drillReady=roundStart;return}
+   if(won&&index===steps()-1){drillReady=roundStart;return}
    const tooMany=tally.extra-extras>2;
    stageLesson(index+(won?1:0),roundStart,!won,tooMany);
   }
@@ -675,11 +764,11 @@ export function openStudio(booth,parent,cube=starterCube){
  }
  function learned(){
   stopSong();held.clear();save(learnKey(),true);view('learned');
-  const aim=mode==='punch'?'The ring disappears. Punch as each object drops to glove height.':'The gold guide disappears. Tap as each nail reaches the hammer face.';
+  const aim=mode==='tidal'?'Ice comes in quick pairs. When the wave covers the objects, repeat the bar you just played.':boxing()?'The ring disappears. Punch as each object drops to glove height.':'The gold guide disappears. Tap as each nail reaches the hammer face.';
   overlay.innerHTML=`<section class="hs-card"><h2>${title('Ready to play!')}</h2>
-   <div class="hs-grades"><span>${tally.perfect} perfect</span><span>${tally.good} hits</span><span>4 / 4 steps</span></div>
+   <div class="hs-grades"><span>${tally.perfect} perfect</span><span>${tally.good} hits</span><span>${steps()} / ${steps()} steps</span></div>
    <p>${aim} Only consecutive perfect hits build a combo.</p>
-   <p>${mode==='fixed'?'Finish the song with 80% accuracy to earn tokens.':'Early and late hits cost 0.1 heart. A miss costs half a heart.'}</p>
+   <p>${timed()?'Finish the song with '+levelRules[mode].pass+'% accuracy to clear.':'Early and late hits cost 0.1 heart. A miss costs half a heart.'}</p>
    ${action('begin','Start game','hs-go')}<div class="hs-levels">${action('practice','Practice again')}${action('lobby','Main menu')}</div></section>`;
  }
 
@@ -719,15 +808,17 @@ export function openStudio(booth,parent,cube=starterCube){
   voice(b,Math.max(when,ac.currentTime),level);
  }
  function prepare(){
-  tally={score:0,good:0,perfect:0,combo:0,best:0,miss:0,extra:0,hp:mode==='fixed'||practice?null:5};
+  tally={score:0,good:0,perfect:0,combo:0,best:0,miss:0,extra:0,hp:timed()||practice?null:5};
   notes=[];boards=[];cues=[];cueIndex=0;settled=false;roundStart=0;chartEnd=0;resumeTime=0;hit=judge=null;swingTime=-10;ashes=[];pulse=null;
-  drillReady=0;burst=[];lesson=null;
+  drillReady=0;burst=[];lesson=null;charging=null;segments=[];
   if(practice){
    segments=[{i:0,t:0,end:Infinity,dt:trainingBeat,beats:32,track:'practice'}];
    stageLesson(0,0);
-  }else if(mode==='fixed'){
-   chart.forEach((t,i)=>{
-    const dense=t-chart[i-1]<.19||chart[i+1]-t<.19;
+  }else if(mode==='tidal')waveNotes();
+  else if(timed()){
+   const timeline=mode==='hell'?hellChart:chart;
+   timeline.forEach((t,i)=>{
+    const dense=t-timeline[i-1]<.19||timeline[i+1]-t<.19;
     notes.push({t,drop:t-2,wood:2,dense});
    });
    // All boards share the same wood in the song chart. Long runs get one strip.
@@ -739,7 +830,7 @@ export function openStudio(booth,parent,cube=starterCube){
     }
     boards.at(-1).to=n.t+.29;prev=n.t;
    }
-   chartEnd=song.duration;
+   chartEnd=mode==='hell'?audio.get('hell').duration:song.duration;
   }else resetDeck();
   scoreboard();
  }
@@ -763,17 +854,17 @@ export function openStudio(booth,parent,cube=starterCube){
    if(mode==='punch')for(let i=0;i<4;i++)scene(i);
    if(practice||mode!=='fixed')await loadDeck();
    if(id!==runId||signal.aborted)return;
-   if(!resume)runKey=practice?null:(await studio({op:'start',mode},signal)).id;
+   if(!resume)runKey=practice?null:(await studio({op:'start',mode,difficulty},signal)).id;
    if(signal.aborted||id!==runId)return;
    stopSong();held.clear();
    if(!resume)prepare();
    const pos=resume?resumeTime:0;
    const when=ac.currentTime+(resume?1.02:.12);
    start=when-pos;lastBuzz=-10;
-   if(mode==='fixed'&&!practice){
-    music=ac.createBufferSource();music.buffer=song;
+   if(!boxing()&&timed()&&!practice){
+    music=ac.createBufferSource();music.buffer=mode==='hell'?audio.get('hell'):song;
     music.connect(musicBus);
-    music.start(when,Math.min(pos,song.duration));
+    music.start(when,Math.min(pos,music.buffer.duration));
    }else launchDeck(pos);
    if(resume)for(const dt of [1,.5])noise(1.28,.22,when-dt);
    view('play');lastPaint=-1;
@@ -793,7 +884,7 @@ export function openStudio(booth,parent,cube=starterCube){
   else loseHealth(1);
   tally.score+=perfect?100+Math.min(30,tally.combo-1)*2:65;
   judge={t,label:perfect?'Perfect!':dt<0?'Early':'Late',color:perfect?'#fff684':'#9dfff5',combo:tally.combo};
-  if(mode!=='punch'){
+  if(!boxing()){
    const fast=n.dense||mode==='endless'&&n.wood!==0;
    hit={t,fast,n,lift:fast?.48:.76};swingTime=t;
    soundAt(knock,ac.currentTime,wood[n.wood][3]*(1+Math.sin(n.t*38)*.018));
@@ -816,12 +907,12 @@ export function openStudio(booth,parent,cube=starterCube){
   loseHealth(5);
   judge={t,label:extra?'Off beat':'Miss',color:'#ff9689'};scoreboard();
   if(tally.hp===0)finish();
-  if(t-lastBuzz>.21||settled){
+  if(mode!=='hell'&&(t-lastBuzz>.21||settled)){
    soundAt(wrong,ac.currentTime,1.12);
    lastBuzz=t;
   }
  }
- function windowFor(n){return practice?.19:mode==='punch'?.124:n.dense?.078:mode==='endless'&&n.wood>=1?.11:.148}
+ function windowFor(n){return practice?.19:mode==='tidal'?(difficulty==='easy'?.16:difficulty==='hard'?.107:.124):mode==='punch'?.124:n.dense?.078:mode==='endless'&&n.wood>=1?.11:.148}
  function strike(key,stamp){
   if(page!=='play'||clock()<resumeTime||held.has(key)||drillReady)return;
   held.add(key);
@@ -831,29 +922,59 @@ export function openStudio(booth,parent,cube=starterCube){
   update(eventTime);
   if(page!=='play')return;
   // Each independent down event consumes at most one note. Never score in the frame loop.
-  const n=notes.find(m=>!m.done&&Math.abs(m.t-target)<=windowFor(m));
+  let n=null,best=Infinity;
+  for(const item of notes){
+   if(item.done||charging?.n===item)continue;
+   const dt=Math.abs(item.t-(item.hold||0)-target);
+   if(dt<=windowFor(item)&&dt<best){n=item;best=dt}
+  }
   if(!n){
-   if(mode==='punch')hit={t,n:null};
+   if(boxing())hit={t,n:null};
    else{hit={t,fast:false,n:null,lift:.65};noise(.78,.24,ac.currentTime+.025)}
    if(t>(notes[0]?.t??0)-.38&&notes.some(k=>!k.done))miss(null,t,true);
    return;
   }
+  if(n.hold){
+   charging={n,key,error:target-(n.t-n.hold)};
+   sample('air',ac.currentTime,.68);return;
+  }
   judgeHit(n,t,target-n.t);
  }
- function releaseKey(key){held.delete(key)}
+ function releaseKey(key,stamp,cancelled=false){
+  held.delete(key);
+  if(key==='Space')skipAt=0;
+  if(page!=='play'||!charging||charging.key!==key)return;
+  const {n,error}=charging;charging=null;
+  const t=clock()-offset*.001,dt=t-n.t-(stamp?clamp((performance.now()-stamp)*.001,0,.08):0);
+  if(cancelled||Math.abs(dt)>windowFor(n))miss(n,t);
+  else judgeHit(n,t,Math.abs(error)>Math.abs(dt)?error:dt);
+ }
  function update(t){
   if(settled||page!=='play'||t<resumeTime)return;
   if(practice){
    if(drillReady){if(t>=drillReady)learned();return}
    extendLesson(t);
-  }else if(mode!=='fixed')extend(t);
+  }else if(!timed())extend(t);
   const corrected=t-offset*.001;
   for(const n of notes){
    if(n.done)continue;
-   if(n.t>Math.max(t+.015,corrected))break;
-   if(corrected>n.t+windowFor(n)){miss(n,corrected);if(settled)return}
+   const target=charging?.n===n?n.t:n.t-(n.hold||0);
+   if(target>Math.max(t+.015,corrected))break;
+   if(corrected>target+windowFor(n)){
+    if(charging?.n===n)charging=null;
+    miss(n,corrected);if(settled)return
+   }
   }
-  if(!practice&&mode==='fixed'&&t>=chartEnd+.02&&corrected>=chartEnd+.02)finish();
+  if(practice&&hudNodes.skip){
+   const u=skipAt?clamp((performance.now()-skipAt)/1550):0;
+   if(u>=1){save(learnKey(),true);play();return}
+   if(skipAt||hudNodes.skipping)hudNodes.skip.style.setProperty('--skip',Math.round(u*100)+'%');
+   hudNodes.skipping=!!skipAt;
+  }
+  if(!practice&&timed()){
+   post(hudNodes.time,durationText(Math.ceil(Math.max(0,chartEnd-t))));
+   if(t>=chartEnd+.02&&corrected>=chartEnd+.02)finish();
+  }
  }
  function back(){
   if(page==='calibrate'){stopCalibration();return calBack==='tutorial'?lobby():settings(calBack)}
@@ -882,21 +1003,27 @@ export function openStudio(booth,parent,cube=starterCube){
    runId++;return lobby();
   }
   if(key==='pause')return pause();
-  if(key==='lofi'||key==='funk'){style=key;save('mix',style);lobby();return}
+  if(key==='lofi'||key==='funk'){style=key;save('mix',style);lobby(false);return}
   if(key==='resume')return play(true);
   if(key==='practice')return calibrate('tutorial');
   if(key==='begin'){save(learnKey(),true);return play()}
   if(key==='play')return read(learnKey(),false)?play():calibrate('tutorial');
   if(key==='restart')return page==='pause'?requestExit(true):play(false,practice);
-  if(['fixed','endless','punch','hammer'].includes(key)){
-   mode=key==='hammer'?'fixed':key;lobby();
+  if(difficulties.includes(key)){
+   difficulty=key;
+   for(const b of el.querySelectorAll('.hs-difficulties button'))b.setAttribute('aria-pressed',String(b.dataset.act===key));
+   showScores();return;
+  }
+  if(key==='hell'&&!boarded)return;
+  if(['fixed','hell','tidal','endless','punch','hammer','punch-loop'].includes(key)){
+   mode=key==='hammer'?'fixed':key==='punch'?'tidal':key==='punch-loop'?'punch':key;lobby(false);
   }
  });
  on(el,'pointerdown',e=>{
   if(page!=='play'||e.button!==0||e.target.closest('.hs-top,[data-act]'))return;
   e.preventDefault();el.setPointerCapture(e.pointerId);strike('p'+e.pointerId,e.timeStamp);
  });
- for(const k of ['lostpointercapture','pointerup','pointercancel'])on(el,k,e=>releaseKey('p'+e.pointerId));
+ for(const k of ['lostpointercapture','pointerup','pointercancel'])on(el,k,e=>releaseKey('p'+e.pointerId,e.timeStamp,e.type!=='pointerup'));
  on(el,'keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   const k=e.code;
@@ -914,9 +1041,9 @@ export function openStudio(booth,parent,cube=starterCube){
   if(pad<0&&k!=='Space'&&k!=='Enter')return;
   if(e.target.closest('[data-act]')&&k==='Enter')return;
   e.preventDefault();e.stopPropagation();
-  if(!e.repeat)strike(k,e.timeStamp);
+  if(!e.repeat){if(practice&&k==='Space')skipAt=performance.now();strike(k,e.timeStamp)}
  });
- on(window,'keyup',e=>releaseKey(e.code));
+ on(window,'keyup',e=>releaseKey(e.code,e.timeStamp));
  on(window,'blur',pause);on(doc,'visibilitychange',()=>{if(doc.hidden)pause()});
 
 
@@ -1156,7 +1283,7 @@ export function openStudio(booth,parent,cube=starterCube){
  function belt(t,speed){
   if(!pics.rail)return;
   const left=screenX-66,width=W/scale+132;
-  const travel=practice||mode==='fixed'?t*speed:t*(small?393:475)+(t<170/1.3?t*t*.65:170*t-170*170/2.6);
+  const travel=practice||timed()?t*speed:t*(small?393:475)+(t<170/1.3?t*t*.65:170*t-170*170/2.6);
   const shift=travel%64;
   c.save();c.translate(0,506);c.scale(.5,.5);
   rect(left*2,0,width*2,160,roll[(Math.floor(travel*72/(tau*24))%24+24)%24]);
@@ -1281,7 +1408,7 @@ export function openStudio(booth,parent,cube=starterCube){
   const now=ac.currentTime,big=n.finish,glass=n.type==='ice'||n.type==='prism'||n.type==='electric';
   sample('punch'+(n.order%4),now,(big?.89:1)+Math.sin(n.order*3.82)*.037);
   if(glass)sample('ice'+(iceCount++%5),now+.006,n.type==='prism'?.89:1.08);
-  if(n.type==='wood'||n.type==='gearwheel')sample('wood0',now+.004,.97);
+  if(n.type==='wood')sample('wood0',now+.004,.97);
   if(big)sample('finish0',now+.004);
   burst.push({t,n});
   if(!quiet)for(let i=0;i<(big?20:glass?12:8);i++){
@@ -1445,7 +1572,8 @@ export function openStudio(booth,parent,cube=starterCube){
   const drive=ease((age+.006)/.017)*(1-ease((p-.2)/.8));
   const flinch=quiet?0:Math.sin(Math.PI*clamp(missed/.36));
   const sway=quiet?0:Math.sin(phase*Math.PI);
-  const travel=drive*(n?.finish?59:39),reel=flinch*33+anticipation*6;
+  const power=live&&charging?clamp(1-(charging.n.t-t)/charging.n.hold):0;
+  const travel=drive*(n?.finish?59:39),reel=flinch*33+anticipation*6+power*27;
   const px=x+travel-reel+7*sway,py=ground-149+bob*7+anticipation*8+flinch*13-drive*8;
   const ink='#060f30',rear=n&&n.order%2;
   c.fillStyle='#010f3c9e';c.beginPath();c.ellipse(x+10+travel*.45,ground+8,139+travel*.13,18-bob*2,0,0,tau);c.fill();
@@ -1458,7 +1586,7 @@ export function openStudio(booth,parent,cube=starterCube){
   }
   c.save();c.translate(px,py);c.rotate(drive*.115-flinch*.22+sway*.033);
   c.scale(1+.027*bob,1-.025*bob);c.drawImage(pics.cube,-92,-94,184,184);c.restore();
-  if(live&&!practice&&tally.hp<=2){
+  if(live&&!practice&&tally.hp!==null&&tally.hp<=2){
    c.save();c.translate(px-86,py-97);c.rotate(-.16+.08*bob);
    for(let i=0;i<4;i++){stroke(-17,-6,-6,-5,-6,-17,5,'#721322');stroke(-17,-6,-6,-5,-6,-17,3,'#ff5e3c');c.rotate(Math.PI/2)}c.restore();
   }else if(missed<.74){
@@ -1472,11 +1600,20 @@ export function openStudio(booth,parent,cube=starterCube){
    const restY=py+(side===1?12:44)+sway*7;
    const gx=restX+(target-48-restX)*extending,gy=restY+(cy-restY)*extending;
    const rot=(side===1?.48:.26)+sway*.05;
-   const angle=rot+(Math.PI/2-rot)*extending;
+   const angle=rot+(Math.PI/2-rot)*extending-power*.41;
    const armX=gx-38*Math.sin(angle),armY=gy+36*Math.cos(angle);
    stroke(px+side*56,py+49,armX-14,py+74-extending*60,armX,armY,23,ink);
    if(extending>.55&&age<.1)decal('p70',gx-78,gy,139,42,.54,.63);
-   paintGear(true,gx,gy,63+extending*10,angle,side===-1,extending);
+   const draw=side===1?power:0;
+   if(draw){
+    const diameter=140+draw*113;
+    decal('p159',gx,gy,diameter,diameter,phase,.88);
+    if(!quiet)for(let i=0;i<5;i++){
+     const r=phase*2+i*tau/5;
+     decal('flashStar',gx+Math.cos(r)*76,gy+Math.sin(r)*76,25+draw*23);
+    }
+   }
+   paintGear(true,gx,gy,63+extending*(n?.hold?40:10)+draw*35,angle,side===-1,extending);
   }
  }
  function burstArt(t,x,y){
@@ -1486,7 +1623,11 @@ export function openStudio(booth,parent,cube=starterCube){
    if(u<0||u>1)continue;
    const d=(big?360:199)*(.66+u*.6);
    if(!quiet){
-    decal('boom'+(1+Math.min(8,Math.floor(9*u))),x,y,d,d,n.order*.68,1-.65*u);
+    if((mode==='tidal'&&!practice)||n.hold){
+     decal('spray',x+22,y-14,d*1.38,d*1.38,-.4+u,.94*(1-u));
+     decal('splash',x,y,d,d,-u*.85,1-u);
+    }
+    decal('boom'+(1+Math.min(8,Math.floor(9*u))),x,y,d,d,n.order*.68,(1-.65*u)*(mode==='tidal'&&!big?.64:1));
     c.save();
     decal(n.type==='ice'?'p177':n.type==='prism'?'p175':big?'p187':'p87',x,y,d*1.18,d*1.18,.5*u,.96*(1-u));
     decal('p159',x,y,d*.84,d*.84,0,1-u);c.restore();
@@ -1499,22 +1640,41 @@ export function openStudio(booth,parent,cube=starterCube){
    decal(a.icon,x+age*a.vx,y+age*a.vy+622*age*age,a.size,a.size,a.r+age*10,1-v*v);
   }
  }
+ // Both the little star and the heavy crystal arrive at the same strike point.
+ function powerCue(n,t,x,y,xx,yy,range){
+  const before=n.t-n.hold-t,travel=n.lead-n.hold;
+  const pct=clamp(-before/n.hold),waiting=charging?.n!==n;
+  if(waiting&&before>=-.06){
+   const f=clamp(before/travel);
+   const sx=x+range*f,sy=y-4*88*f*(1-f);
+   c.save();c.lineCap='round';c.setLineDash([6,10]);
+   stroke(sx,sy,(sx+xx)*.5,(sy+yy)*.5,xx,yy,5,'#ffd84c');c.restore();
+   decal('flashStar',sx,sy,96,96,0,clamp((1-f)*6));
+  }
+  if(before>travel*.8)return;
+  const w=181,barY=y+83;
+  rect(x-w/2-7,barY-4,w+14,49,'#081333e8',13,'#fff09b',3);
+  if(!waiting&&pct>.02)rect(x-w/2,barY+28,w*pct,10,'#ffcd39',5);
+  print(waiting?'HOLD':pct>.76?'RELEASE':'CHARGING',x,barY+(waiting?20:13),22,waiting||pct>.76?'#ffed79':'white');
+ }
  function punchFrame(t,live){
   const left=screenX-130,right=screenX+W/scale+130,ground=485,cy=331;
   const x=live?(small?368:425):(small?442:307),target=x+(small?244:live?286:237);
-  const phase=live?phaseAt(t):t*(style==='lofi'?1.333:2);
+  const ocean=mode==='tidal'&&!practice;
+  const phase=live?phaseAt(t):ocean?334+(quiet?0:Math.sin(t*.12)*9):t*(style==='lofi'?1.333:2);
   const beat=quiet?0:Math.pow(.5+.5*Math.cos(phase*tau),4);
   const age=live&&hit?.n?t-hit.t:3,wallop=quiet?0:1-clamp(age/.195);
   const last=live?burst.findLast(q=>q.n.finish):null;
   const finale=last&&!quiet?1-clamp((t-last.t)/.61):0;
-  const fx=live?phraseFx(t):null;
+  const fx=live?(ocean?(!quiet?oceanCamera(phase,beat):null):phraseFx(t)):null;
   const zoom=quiet?1:1+.012*Math.sin(phase*Math.PI/4)+wallop*.019+finale*.044+(fx?.zoom||0);
   // Give the distant scenery a shorter travel than the fighter.
   if(fx){
    c.save();c.translate(target+fx.pan*.46,ground-fx.lift);
    c.rotate(fx.tilt);c.scale(1+fx.zoom,1+fx.zoom);c.translate(-target,-ground);
   }
-  stageSky(t,left,right,ground,phase,beat,live,wallop,finale);
+  if(ocean)oceanStage(c,left,right,screenY-112,screenY+H/scale+112,ground,phase,beat,quiet,decal);
+  else stageSky(t,left,right,ground,phase,beat,live,wallop,finale);
   if(fx)c.restore();
   if(!stockReady)return;
   // The camera follows the action. Keep the ground and its horizon on a stable pixel grid.
@@ -1525,8 +1685,10 @@ export function openStudio(booth,parent,cube=starterCube){
     if(n.ok)continue;
     const d=n.t-t,progress=1-d/n.lead;
     if(progress<0||d<-.38)continue;
-    const size=n.finish?117:n.type==='wood'?77:89;
-    const xx=target+(right-145-target)*d/n.lead;
+    if(n.hold&&n.missed)continue;
+    const size=n.hold?145:n.finish?117:n.type==='wood'?77:ocean?79:89;
+    const range=Math.max(right-145-target,small?362:408);
+    const xx=target+range*d/n.lead;
     const height=n.finish?165:n.type==='prism'?128:89;
     const yy=cy-4*height*progress*(1-progress);
     if(d<0&&n.missed&&!quiet){
@@ -1536,19 +1698,22 @@ export function openStudio(booth,parent,cube=starterCube){
     const rot=quiet?0:(progress-1)*tau*.75;
     const alpha=clamp(progress*8)*clamp(1+d/.34);
     const image=n.type==='wood'?'block':n.type;
+    if(n.hold)powerCue(n,t,target,cy,xx,yy,range);
     if(!quiet){
      c.save();
      decal('p159',xx,yy,size*1.85,size*1.85,rot,.34*alpha);c.restore();
     }
     decal(image,xx,yy,size,size,rot,alpha);
    }
-  }else decal('ice',target,cy-beat*8,94,94);
+  }else decal(ocean?'shell':'mana',target,cy-beat*8,94,94);
+  if(ocean&&live&&!quiet)breaker(c,phase,target,right,ground,decal);
   passObject(fx,target,cy);
   boxer(t,live,x,ground,target,cy,phase,beat);
   if(live){
    const next=notes.find(k=>!k.done);
-   const delta=next?next.t-t:4;
-   const aim=next?clamp(delta/next.lead):1;
+   const early=next?.hold&&charging?.n!==next?next.hold:0;
+   const delta=next?next.t-t-early:4;
+   const aim=next?clamp(delta/(next.lead-early)):1;
    const ringColor=next?.finish?'#ffae55':'#fff9ba';
    if(practice){
    c.save();c.lineCap='round';
@@ -1564,13 +1729,20 @@ export function openStudio(booth,parent,cube=starterCube){
   }
   c.restore();
   if(live){
-   if(!practice){
+   if(!practice&&!timed()){
     const hx=small?718:1034;
     rect(hx-9,109,209,49,'#091b49db',13,'#88f7ff96',2);
     hearts(hx,117,5);
    }
    showJudge(t,target-49,197);
-   if(!practice)post(hudNodes.tip,tally.good+(tally.good===1?' hit':' hits'));
+   if(ocean){
+    if(!small)post(topText,'Tidal Wave · '+(waveZones.findLast(([bar])=>phase>=bar*4)?.[1]||'The depths'));
+    post(hudNodes.tip,tally.good+tally.miss+tally.extra?accuracyOf(tally)+'% · '+tally.good+' hits':'Aim for 70%');
+   }else if(!practice)post(hudNodes.tip,tally.good+(tally.good===1?' hit':' hits'));
+   const state=charging?'Release':notes.find(n=>!n.done&&n.t-n.lead<=t)?.hold?'Hold':'Punch';
+   if(hudNodes.strike?.dataset.label!==state&&page==='play'){
+    hudNodes.strike.dataset.label=state;hudNodes.strike.innerHTML=gdText(state)+' <kbd>Space</kbd>';
+   }
   }
  }
 
@@ -1589,7 +1761,7 @@ export function openStudio(booth,parent,cube=starterCube){
   }
   belt(t,speed);
   const at=s=>x+(s-t)*speed;
-  const beat=quiet?0:Math.pow(.5+.5*Math.cos(tau*(practice||endless?phaseAt(t):(t-.048)*2)),3);
+  const beat=quiet?0:Math.pow(.5+.5*Math.cos(tau*(practice||endless?phaseAt(t):(t-(mode==='hell'?.258:.048))*2)),3);
   const since=hit?t-hit.t:10,fast=!!hit?.fast;
   const next=notes.find(n=>!n.done);
   const active=next?.t??t+10;
@@ -1671,9 +1843,13 @@ export function openStudio(booth,parent,cube=starterCube){
   c.restore();
   c.restore();
   const cx=small?565:640;
-  const wait=practice?0:endless?ashley.phase+4*ashDt:chart[0];
+  const wait=practice?0:endless?ashley.phase+4*ashDt:notes[0].t;
   const opening=!endless||segments[0].i===0;
-  if(opening&&t<wait-.23){
+  if(mode==='hell'&&!practice&&t<42.78){
+   const call=(t-2.758)%4;
+   print(t<2.758?'Get ready':call<2?'Listen':'Hammer!',small?686:911,172,26,call<2?'#8afaff':'#ffd658');
+   showJudge(t,x+58,205);
+  }else if(opening&&t<wait-.23){
    const count=Math.ceil((wait-t)/dt);
    const word=count>4?'Watch the bells':String(5-count);
    print(word,cx,187,count>4?36:46,'#ffe568');
@@ -1687,7 +1863,7 @@ export function openStudio(booth,parent,cube=starterCube){
    post(hudNodes.tip,'Plank '+(next?.stage??1)+'  ·  '+tally.good+' nails');
   }else{
    const progress=tally.good+tally.miss;
-   post(hudNodes.tip,(progress?accuracyOf(tally)+'%':'Aim for 80%')+'  ·  '+progress+' / '+chart.length);
+   post(hudNodes.tip,(progress?accuracyOf(tally)+'%':'Aim for 80%')+'  ·  '+progress+' / '+notes.length);
   }
  }
  let wasSmall;
@@ -1705,25 +1881,25 @@ export function openStudio(booth,parent,cube=starterCube){
    if(page!=='play')return;
    paintScore();
   }
-  if(mode!=='punch'&&!backdrop)shop();
+  if(!boxing()&&!backdrop)shop();
   c=ctx;c.setTransform(1,0,0,1,0,0);
   const fx=mode==='endless'&&playMode?phraseFx(t):null;
   if(fx){
    const zoom=1+.48*fx.zoom;
    c.translate(W/2+fx.pan*scale*.22,H/2-fx.lift*scale*.4);c.scale(zoom,zoom);
    c.drawImage(backdrop,-W/2,-H/2);
-  }else if(mode!=='punch')c.drawImage(backdrop,0,0);
+  }else if(!boxing())c.drawImage(backdrop,0,0);
   c.setTransform(scale,0,0,scale,ox,oy);
   if(playMode){
-   const ratio=practice?practiceHud(t):mode!=='fixed'?clamp(phaseAt(t)/locate(t).beats):clamp(t/Math.max(.1,chartEnd));
-   if(!practice&&mode!=='fixed'){
+   const ratio=practice?practiceHud(t):!timed()?clamp(phaseAt(t)/locate(t).beats):clamp(t/Math.max(.1,chartEnd));
+   if(!practice&&!timed()){
     const label=trackLabels[locate(t).track];
     post(topText,(mode==='punch'?'Cube Break':'Endless')+(small?'':' · '+label));
    }
    progress.style.transform='scaleX('+ratio+')';
-   if(mode==='punch')punchFrame(t,true);else hammerFrame(t,fx);
+   if(boxing())punchFrame(t,true);else hammerFrame(t,fx);
    if(page==='play'&&resumeTime>0&&clock()<resumeTime)print('Resume in '+Math.ceil((resumeTime-clock())*2),small?565:640,249,36,'#feff77');
-  }else if(mode==='punch')punchFrame(t,false);else{belt(t,270);boothPreview(t)}
+  }else if(boxing())punchFrame(t,false);else{belt(t,270);boothPreview(t)}
  }
  lobby();layout();preload();raf=requestAnimationFrame(frame);return done;
 

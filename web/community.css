@@ -516,16 +516,7 @@ body .community-dialog button[data-tab=safe]{display:flex;flex-direction:column;
  .community-dialog button[data-tab=safe] .safe-art{width:24px;height:23px}
 }
 
-@media(min-width:900px){
- .community-dialog .community-tools:has([data-tab=safe]){display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px}
- body .community-dialog .community-tools:has([data-tab=safe]) button{padding-inline:4px;font-size:clamp(12px,1.1vw,16px);gap:4px;min-height:54px}
- body .community-dialog .community-tools button[data-tab=safe]{font-size:12px;gap:1px}
-}
-
 @media(max-width:720px){
- .community-dialog .community-tools:has([data-tab=safe]){grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
- body .community-dialog .community-tools:has([data-tab=safe]) button{grid-column:span 2;padding:2px;font-size:12px;gap:3px}
- body .community-dialog .community-tools:has([data-tab=safe]) button:nth-last-child(-n+4){grid-column:span 3}
  .safe-form button[type=submit]{width:100%}
  .safe-key{font-size:12px;gap:4px}.safe-key img{width:17px}
  .safe-sheet{padding:1px}
@@ -535,8 +526,56 @@ body .community-dialog button[data-tab=safe]{display:flex;flex-direction:column;
 .clan-stores button>img:first-child{width:50px;height:50px;object-fit:contain}
 .clan-stores button span{flex:1}
 .clan-stores small{display:block;font:16px/1.4 'Russo One',sans-serif;color:#ffefae}
-@media(max-width:1100px){
- .community-dialog .community-tools:has([data-tab=shop]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
- body .community-dialog .community-tools:has([data-tab=shop]) button:nth-child(n){grid-column:auto;font-size:clamp(10px,1.4vw,14px);min-width:0;padding:3px}
+
+/* A fixed icon row leaves the full width of the tab for the name. */
+body dialog.community-dialog .community-tools:has([data-tab=shop]){
+ display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;padding:8px 6px;
 }
-@media(max-width:560px){body .community-dialog .community-tools:has([data-tab=shop]) button:nth-child(n){display:flex;flex-direction:column;gap:2px}}
+body dialog.community-dialog .community-tools:has([data-tab=shop]):has([data-tab=reports]){grid-template-columns:repeat(9,minmax(0,1fr))}
+body dialog.community-dialog .community-tools:has([data-tab=shop]) button[data-tab]{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:3px;padding:5px 1px;min-height:58px;min-width:0;line-height:1.06;
+ font-size:13px;container-type:inline-size;position:relative;white-space:nowrap;overflow:visible
+}
+body dialog.community-dialog .community-tools:has([data-tab=shop]) button[data-tab] :is(.gd-ui-icon,.safe-art){
+ width:25px;height:23px;object-fit:contain;flex:none
+}
+.community-tools:has([data-tab=shop]) .club-tab-title{font-size:min(13px,11.6cqw);max-width:100%;white-space:nowrap}
+.community-tools [data-tab=safe] .gd-text-art{font-size:min(13px,11.4cqw)}
+body .community-dialog button.daily-available{position:relative;overflow:visible}
+body .community-dialog .daily-available[data-tab],body .community-dialog .daily-available.benefit-link{scale:1.048;z-index:1}
+body .community-dialog .daily-available[data-act=collect]{font-size:clamp(15px,1.6vw,20px);min-height:49px;padding:8px 19px}
+body .community-dialog .daily-available .daily-bang{position:absolute;right:0;top:-8px;width:15px;height:29px;pointer-events:none;filter:drop-shadow(0 2px 0 #411)}
+.community-dialog .benefit-head h3{flex:1 1 200px;min-width:0}
+.community-dialog .benefit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,368px),1fr))}
+.community-dialog .benefit-grid article{min-width:0}
+.community-dialog .benefit-grid h3,.community-dialog .benefit-grid .club-stats{flex-wrap:wrap;row-gap:8px}
+.community-dialog .benefit-grid .club-stats{gap:8px 14px}
+.community-dialog .benefit-grid .club-stats span{max-width:100%;white-space:normal}
+@media(max-width:965px){
+ body dialog.community-dialog .community-tools:has([data-tab=shop]),
+ body dialog.community-dialog .community-tools:has([data-tab=shop]):has([data-tab=reports]){grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+ body dialog.community-dialog .community-tools:has([data-tab=shop]) button[data-tab]{min-height:45px;padding-block:3px}
+ body dialog.community-dialog .community-tools:has([data-tab=shop]) button[data-tab] :is(.gd-ui-icon,.safe-art){width:21px;height:19px}
+ body .community-dialog .daily-available .daily-bang{width:12px;height:24px;top:-6px}
+}
+@media(max-width:475px){
+ .community-dialog .benefit-head h3{flex-basis:55%;font-size:15px}
+ .community-dialog .benefit-head button[data-act=collect]{flex:1 1 100%}
+ .community-dialog .benefit-grid .tier-medal{width:49px;font-size:16px}
+ .community-tools:has([data-tab=shop]) .club-tab-title{font-size:min(11px,12cqw)}
+}
+@media(max-height:535px) and (orientation:landscape){
+ body dialog.community-dialog[open]:has([data-tab=shop]){gap:6px;padding:15px 18px;height:98dvh;max-height:98dvh}
+ body dialog.community-dialog .community-tools:has([data-tab=shop]){grid-template-columns:repeat(8,minmax(0,1fr));gap:9px}
+ body dialog.community-dialog .community-tools:has([data-tab=shop]):has([data-tab=reports]){grid-template-columns:repeat(9,minmax(0,1fr))}
+ body dialog.community-dialog .community-tools:has([data-tab=shop]) button[data-tab]{min-height:32px;padding:2px 0}
+ body dialog.community-dialog .community-tools:has([data-tab=shop]) button[data-tab] :is(.gd-ui-icon,.safe-art){display:none}
+ body .community-dialog:has([data-tab=shop]) :is(.benefit-head button[data-act=collect],footer button){min-height:32px;font-size:13px;padding:3px 14px}
+ body .community-dialog .benefit-head h3{font-size:15px}
+ body .community-dialog .benefit-head{gap:8px}
+ body .community-dialog .community-tools:has([data-tab=shop]) .club-tab-title{font-size:min(12px,12.3cqw)}
+ body .community-dialog:has([data-tab=shop])>header h2{font-size:19px}
+ body .community-dialog:has([data-tab=shop])>header button{width:30px;height:30px}
+ body .community-dialog .community-content{gap:9px}
+}

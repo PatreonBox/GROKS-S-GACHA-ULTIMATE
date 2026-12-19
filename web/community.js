@@ -16,7 +16,7 @@ const icon=name=>name==='safe'?safeArt:name==='mail'?'<img class="gd-ui-icon" sr
  name==='shield'||name==='clock'?`<img class="gd-ui-icon" src="/community-art/${name}.${name==='shield'?'webp':'png'}" alt="">`:ico(name);
 const label=(n,key)=>`<span class="club-value" title="${n.toLocaleString('en-US')}">${icon(key)} ${compactStat(n)}</span>`;
 const action=(key,text,art,primary=false,attr='')=>`<button type="button" class="${primary?'primary':'outline'}" data-act="${key}" ${attr}>${art?icon(art):''}${text}</button>`;
-const tab=(key,text,art,on)=>action('tab',key==='safe'?gdText(text):text,art,on,`data-tab="${key}" aria-pressed="${on}"`);
+const tab=(key,text,art,on)=>action('tab','<span class="club-tab-title">'+(key==='safe'?gdText(text):text)+'</span>',art,on,`data-tab="${key}" aria-pressed="${on}"`);
 const nametag=m=>`<button type="button" class="member-link" data-ranked-profile="${esc(m.id)}" data-profile-source="social">${esc(m.name)} ${ico('right')}</button>`;
 const reward=r=>`<span class="prize">${r.xp?label(r.xp,'playerXp'):''}${r.gems?label(r.gems,'gem'):''}${r.keys?label(r.keys,'demonKey'):''}</span>`;
 function showClaim(board,sound,{paid,bonus={}},quest,period){
@@ -315,6 +315,13 @@ export function openCommunity(panel,call,sound){
    content.innerHTML=`<div class="club-chat" role="log" aria-live="polite"></div>
     <form data-form="chat" class="club-find"><input name="message" required maxlength="240" placeholder="Message your clan" aria-label="Message"><button class="primary">Send</button></form>`;
    nextPoll=0;if(!busy)poll();
+  }
+  if(!quests&&c?.tier>0&&!c.claimed){
+   for(const button of box.querySelectorAll('[data-tab=benefits], [data-act=collect], [data-act=benefits]')){
+    if(button.disabled||button.dataset.act==='benefits'&&button.dataset.id!==String(c.id))continue;
+    button.classList.add('daily-available');
+    button.insertAdjacentHTML('beforeend','<img class="daily-bang" alt="Daily gift available" src="/assets/ui/new-alert.webp">');
+   }
   }
   for(const field of content.querySelectorAll('[name=motto],[name=description],[name=message]'))emojiInput(field);
   deadline=Number($('time')?.dataset.reset||0);
