@@ -5,7 +5,7 @@ RUN npm ci
 COPY . .
 RUN npm run build -- --refresh-aredl
 # Both startup modules run outside the main worker and need their shared wallet rules.
-RUN ./node_modules/.bin/esbuild server/referrals.mjs server/game-notifications.mjs --bundle --platform=node --target=node24 --format=esm --outdir=dist/server --out-extension:.js=.mjs
+RUN ./node_modules/.bin/esbuild server/referrals.mjs server/game-notifications.mjs --bundle --platform=node --external:./admin-tools.js --external:./owner/* --target=node24 --format=esm --outdir=dist/server --out-extension:.js=.mjs
 
 FROM node:24-bookworm-slim
 WORKDIR /app
