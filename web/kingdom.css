@@ -533,7 +533,8 @@ body #kingdomRoom .kingdom-room-panel .room-furniture{margin-top:14px;--gd-plate
 .room-actions :is([data-furnish=play],[data-furnish=resident-play],[data-furnish=place],[data-furnish=buy],[data-furnish=repair]){--gd-plate:var(--gd-green)}
 .room-actions [data-furnish=collect]{--gd-plate:var(--gd-orange)}
 .room-actions [data-furnish=relocate]{--gd-plate:var(--gd-violet)}
-.room-actions :is([data-furnish=keys-smash],[data-furnish=screen-smash]){order:1;--gd-plate:var(--gd-gray)}
+.room-actions [data-furnish=full-rage]{--gd-plate:var(--gd-orange);--gd-face-tint:#ff684c}
+.room-actions :is([data-furnish=keys-smash],[data-furnish=screen-smash]){flex-basis:45%;--gd-plate:var(--gd-gray)}
 body #kingdomRoom .kingdom-room-panel .room-actions [data-furnish=max-rage]{--gd-plate:var(--gd-orange);--gd-face-tint:#ff5746;font-size:18px}
 body #kingdomRoom .kingdom-room-panel .room-actions :is([data-furnish=upgrade],[data-furnish=buy],[data-furnish=repair],[data-furnish=collect]){
  flex-direction:column;gap:4px

@@ -301,9 +301,9 @@ export function settleKingdomHouseLife(wallet,now){
  return {computers,stored,trees:settleForest(wallet.kingdom,now)};
 }
 
-const skipSeconds=100,skipGems=2;
-export const skipRateLabel=skipGems+' gems per '+skipSeconds+'s';
-export const towerSkipCost=(site,now=Date.now())=>site?skipGems*Math.ceil(Math.max(0,site.endsAt-now)/(skipSeconds*1000)):0;
+const gemsPerMinute=5;
+export const skipRateLabel=gemsPerMinute+' gems per minute';
+export const towerSkipCost=(site,now=Date.now())=>site?gemsPerMinute*Math.ceil(Math.max(0,site.endsAt-now)/60_000):0;
 export function skipTower(wallet,maxGems,now){
  const site=wallet.kingdom?.towerConstruction,cost=towerSkipCost(site,now);
  if(!site||!cost)throw Error('There is no tower upgrade to finish.');

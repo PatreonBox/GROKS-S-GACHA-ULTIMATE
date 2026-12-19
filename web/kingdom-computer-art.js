@@ -567,6 +567,12 @@ function rigFor(station){
 export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion=false,state={}){
  const rig=rigFor(station),screen=rig.screen.userData;
  rig.keyboard.position.y=0;rig.keyboard.rotation.z=0;
+ if(state.damage?.createRig){
+  rig.take??=state.damage.createRig({THREE,station,rig,art:damageRig(station,rig),furnitureParts,sit});
+  rig.take.play(body,state.smashTime,state.damage,reducedMotion);
+  return 'broken';
+ }
+ if(rig.take?.active)rig.take.stop();
  if(state.damage){
   animateDamage(station,rig,body,state.smashTime??Infinity,state.damage,reducedMotion);
   return 'broken';

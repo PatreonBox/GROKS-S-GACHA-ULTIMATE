@@ -1,7 +1,7 @@
 import {replay,parseLine,gradeMove} from './move-grades.js';
 
-function stockfish(signal,deep){
- const worker=new Worker(deep?'/ghess/analysis/stockfish-18-single.js':'/ghess/analysis/stockfish-18-lite-single.js');
+export function stockfish(signal,deep,{source,variations=2}={}){
+ const worker=new Worker(source||(deep?'/ghess/analysis/stockfish-18-single.js':'/ghess/analysis/stockfish-18-lite-single.js'));
  let waiting=null,stopped=false;
  function close(){
   if(stopped)return;
@@ -36,16 +36,17 @@ function stockfish(signal,deep){
   async ready(){
    await command('uci',line=>line==='uciok'?true:undefined,deep?120000:45000);
    worker.postMessage('setoption name Hash value '+(deep?64:16));
-   worker.postMessage('setoption name MultiPV value 2');
+   worker.postMessage('setoption name MultiPV value '+variations);
    worker.postMessage('ucinewgame');
    await command('isready',line=>line==='readyok'?true:undefined);
   },
-  async search(prefix,allowed){
+  async search(prefix,allowed,position){
    const byDepth=new Map();
-   worker.postMessage('position startpos'+(prefix.length?' moves '+prefix.join(' '):''));
+   worker.postMessage(position?'position fen '+position.fen:'position startpos'+(prefix.length?' moves '+prefix.join(' '):''));
    const limit=allowed.length?(deep?'200000 movetime 1300':'24000 movetime 230')+' searchmoves '+allowed.join(' '):
     deep?'450000 movetime 2400':'46000 movetime 360';
-   return command('go depth '+(deep?18:12)+' nodes '+limit,line=>{
+   const go=position?'go depth 20 movetime '+position.ms:'go depth '+(deep?18:12)+' nodes '+limit;
+   return command(go,line=>{
     if(line.startsWith('bestmove ')){
      const best=line.split(' ')[1],rows=[...byDepth.values()].reverse();
      const matching=rows.filter(row=>row[0]?.pv[0]===best);

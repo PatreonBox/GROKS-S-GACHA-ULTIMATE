@@ -43,7 +43,6 @@ export const interiorControls='<section class="kingdom-room-panel" aria-label="H
  '<progress data-room-meter max="1" aria-label="Production progress"></progress><small class="room-production"><span data-room-time></span>'+roomValue('star','<span data-room-storage></span>','Stars stored')+'</small>'+
  '<div class="room-actions">'+button('play','Play GD')+button('collect','<span>Collect</span>'+roomValue('star','<span data-room-collect></span>','Stars'))+
  button('skip','Finish now '+roomValue('gem','<span data-room-skip></span>','Gems'))+button('replay','Watch the smash')+
- button('screen-smash','Preview screen smash')+button('keys-smash','Preview key smash')+
  button('repair','Repair computer')+button('position','Move desk')+button('upgrade','Upgrade')+button('relocate','Move to another house')+'</div></div></section>'+
  '<section data-pane="placement" hidden><h3 data-room-placement-title></h3><small data-room-placement-cost>'+roomCost(computerCost,computerBuildMs[0])+'</small>'+
  '<div class="room-cells" role="group" aria-label="Desk position"></div>'+
@@ -68,6 +67,23 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  const placementNotice=get('[data-room-placement-notice]'),placeLabel=get('[data-room-place-label]');
  let houseId=null,pane='house',draft=null,moveSource,working=false,disposed=false,pan=false,replay=null,lastDamage,lastDrawnRage,inspected,preferredPlayer;
  let placementPosition,rageBurst;
+ const takes=['full-rage','screen-smash','keys-smash'];
+ if(isGameOwner()){
+  action('repair').insertAdjacentHTML('beforebegin',button('full-rage','Full rage')+button('screen-smash','Screen smash')+button('keys-smash','Keyboard smash'));
+ }
+ function clearReplay(){replay?.cleanup?.();replay=null}
+ async function film(key){
+  const id=houseId;
+  if(!isGameOwner()||!id||replay?.cleanup)return;
+  try{
+   const {rageShot}=await import('./owner/rage.js');
+   const pc=activeHouse()?.computer;
+   if(disposed||!isGameOwner()||id!==houseId||draft||!pc?.playing||pc.broken||pc.construction||replay?.cleanup)return;
+   rageBurst=null;
+   startReplay({resident:computerResident(activeHouse()),actor:pc.actor,level:pc.level,...rageShot(key,frame,sound)});
+   preview();
+  }catch{clearReplay();message.textContent='Unable to load the replay. Reopen the house and try again.'}
+ }
  const state=()=>getState();
  const activeHouse=()=>state().plot.houses.find(h=>h.id===houseId);
  const label=house=>'GD House '+(state().plot.houses.findIndex(h=>h.id===house.id)+1);
@@ -97,6 +113,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  }
  function startReplay(event){
   if(!event)return;
+  clearReplay();
   replay={...event,skin:replayActor(event),startedAt:Date.now()};
  }
  function preview(){
@@ -146,7 +163,9 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const pc=house.computer,now=clock(),id=playerFor(house),resident=findResident(inspected);
   if(pc?.playing&&residentRage(state().wallet,computerResident(house),now)!==lastDrawnRage)preview();
   if(rageBurst&&Date.now()-rageBurst.startedAt>=2400){rageBurst=null;preview();}
-  if(replay&&Date.now()-replay.startedAt>=3800){replay=null;preview();}
+  if(replay&&(Date.now()-replay.startedAt>=(replay.duration??3.8)*1000||replay.cleanup&&(!isGameOwner()||!pc?.playing))){
+   clearReplay();preview();
+  }
   if(pane==='resident'&&resident){
    const rage=residentRage(state().wallet,resident.id,now);
    get('[data-mood-label]').textContent='Rage '+rage+'% · '+rageLabel(rage);get('[data-mood]').value=rage;get('[data-mood]').classList.toggle('furious',rage>=95);
@@ -250,8 +269,9 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
     (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):'Working · 1 in 1,000 smash chance per minute played';
    action('play').hidden=busy||Boolean(broken);action('play').textContent=pc.playing?'Stop playing':'Play GD';
    action('play').disabled=working||!player;action('skip').hidden=!busy;
-   for(const key of ['screen-smash','keys-smash']){
-    action(key).hidden=!isGameOwner()||!pc.playing||!!broken;
+   for(const key of takes){
+    const btn=action(key);
+    if(btn)btn.hidden=!isGameOwner()||!pc.playing||!!broken||busy;
    }
    action('replay').hidden=action('repair').hidden=!broken;
    action('repair').innerHTML='<span>Repair</span>'+roomCost(price);action('repair').disabled=working;
@@ -294,7 +314,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  }
  function open(id,placing=false,source,focus='house'){
   const house=state().plot.houses.find(h=>h.id===id);if(!house)return;
-  if(houseId!==id){pan=false;replay=null;rageBurst=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
+  if(houseId!==id){pan=false;clearReplay();rageBurst=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
   houseId=id;pane=focus;draft=placing?{source,cell:house.computer?.cell??1,rotation:house.computer?.rotation??0}:null;
   message.textContent='';panel.hidden=false;panel.scrollTop=0;frame.classList.add('inside-house');
   if(placing)positionPlacement(null);
@@ -302,7 +322,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   (placing?action('cancel'):action('exit')).focus({preventScroll:true});
  }
  function close(){
-  houseId=null;draft=null;replay=null;rageBurst=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
+  houseId=null;draft=null;clearReplay();rageBurst=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
   state().world?.setInterior(null);
  }
  function choose(source){
@@ -352,10 +372,11 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    const resident=inspected,id=houseId;
    command('admin.kingdom.rage',{houseId:id,resident},'Max Rage!',()=>{
     if(houseId!==id)return;
-    replay=null;
+    clearReplay();
     const burst={resident,startedAt:Date.now()};rageBurst=burst;
     const seated=house.computer?.playing&&computerResident(house)===resident;
-    setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&rageBurst===burst&&!draft),seated?940:400);
+    if(seated)void film('full-rage');
+    else setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&rageBurst===burst&&!draft),400);
    });
    return true;
   }
@@ -370,15 +391,8 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   }
   if(key==='play'||key==='resident-play')togglePlay(house,key==='resident-play'?inspected:playerFor(house));
   if(key==='upgrade')command('kingdom.computer.upgrade',{houseId},'Computer upgrade started.');
-  if(key==='repair')command('kingdom.computer.repair',{houseId,at:house.computer.broken.at},'Computer repaired.',()=>{replay=null;});
-  if(['screen-smash','keys-smash'].includes(key)&&isGameOwner()&&house.computer?.playing){
-   const resident=computerResident(house);
-   rageBurst=null;
-   startReplay({seed:Date.now()%100000,resident,actor:house.computer.actor,level:house.computer.level,damage:key==='screen-smash'?'screen':'keyboard'});
-   const take=replay;
-   setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&activeHouse()===house&&replay===take),700);
-   preview();message.textContent='Trailer preview · No damage saved.';return true;
-  }
+  if(key==='repair')command('kingdom.computer.repair',{houseId,at:house.computer.broken.at},'Computer repaired.',clearReplay);
+  if(takes.includes(key)){void film(key);return true;}
   if(key==='replay'){startReplay(house.computer.broken);preview();}
   if(key==='skip'){
    const site=house.computer.construction;
@@ -396,12 +410,13 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   draft.cell=cell;message.textContent='';refresh();
  }
  function back(){
+  if(replay?.cleanup){clearReplay();preview();return}
   if(working)return;
   if(draft)open(houseId,false,null,'computer');
   else close();
  }
  function pick(hit){
-  if(working)return;
+  if(working||replay?.cleanup)return;
   if(draft){if(hit?.kind==='cell')chooseCell(hit.cell);return;}
   if(hit?.kind==='resident'&&hit.id)inspected=hit.id;
   panel.scrollTop=0;pane=hit?.kind==='resident'?'resident':hit?.kind==='computer'?'computer':'house';message.textContent='';refresh();
@@ -409,5 +424,5 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  for(const input of residentInputs)input.onchange=()=>command('kingdom.house.assign',{houseId,slot:input.dataset.roomResident,resident:input.value||null},'House assignment saved.');
  inspector.onchange=()=>{inspected=inspector.value;refresh();};
  playerInput.onchange=()=>{preferredPlayer=playerInput.value;refresh();};
- return {open,close,back,choose,refresh,tick,handleClick,pick,positionPlacement,togglePlay,get active(){return Boolean(houseId);},dispose(){disposed=true;if(dialog.open)dialog.close();}};
+ return {open,close,back,choose,refresh,tick,handleClick,pick,positionPlacement,togglePlay,get active(){return Boolean(houseId);},dispose(){disposed=true;clearReplay();if(dialog.open)dialog.close();}};
 }

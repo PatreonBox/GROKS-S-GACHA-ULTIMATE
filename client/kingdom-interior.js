@@ -196,7 +196,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   if(hasComputer){
    station.position.set(deskCell.x,floor,deskCell.z);
    station.rotation.y=(Number(rotation)||0)*Math.PI/2;
-   if(replay&&focusedReplay!==replay.startedAt&&Date.now()-replay.startedAt<computerSmashSeconds*1000){
+   if(replay&&focusedReplay!==replay.startedAt&&Date.now()-replay.startedAt<(replay.duration??computerSmashSeconds)*1000){
     // Stage the recorded impact from the side so both the cube and its CRT are visible.
     focusedReplay=replay.startedAt;
     viewBeforeReplay??={target:controls.target.clone(),position:camera.position.clone(),zoom:camera.zoom};
@@ -264,20 +264,23 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  }
  function updateRoom(seconds,reducedMotion){
   const now=clock(),replayTime=replay?(Date.now()-replay.startedAt)/1000:Infinity;
-  const replaying=replayTime>=0&&replayTime<computerSmashSeconds;
+  const duration=replay?.duration??computerSmashSeconds;
+  const replaying=replayTime>=0&&replayTime<duration;
+  if(replaying&&station?.visible&&replay.follow)replay.follow(camera,station,replayTime,reducedMotion);
   const damage=replaying?replay:broken;
   const time=damage?(replaying?replayTime:Math.max(0,(now-damage.at)/1000)):Infinity;
-  const breaking=Boolean(damage&&time<computerSmashSeconds&&station?.visible);
+  const breaking=Boolean(damage&&time<(replaying?duration:computerSmashSeconds)&&station?.visible);
   const progress=construction?THREE.MathUtils.clamp((now-construction.startedAt)/Math.max(1,construction.endsAt-construction.startedAt),0,1):null;
   const building=progress!==null&&progress<1;
   const action=breaking?{id:damage.resident||player?.id,
    skin:damage.skin??occupants.find(entry=>entry.id===damage.resident)?.skin??player?.skin}:player;
   const usingDesk=Boolean(action?.skin?.id&&station?.visible&&!building&&((playing&&!damage)||breaking));
-  const seated=usingDesk&&(!breaking||time<computerDismountAt);
+  const exitAt=damage?.dismount??computerDismountAt;
+  const seated=usingDesk&&(!breaking||time<exitAt);
   const seat=usingDesk?station.getObjectByName('computer-seat'):null;
   const entries=usingDesk?[action,...occupants.filter(entry=>entry.id!==action.id)]:occupants;
   actors.forEach((actor,index)=>positionResident(actor,entries[index],standingSpots[index],
-   index===0?seat:null,seated?null:time,seconds,reducedMotion));
+   index===0?seat:null,seated?null:time-exitAt+computerDismountAt,seconds,reducedMotion));
   if(station?.visible){
    visual.damage=damage;visual.smashTime=time;visual.constructionProgress=building?progress:null;
    animateKingdomComputer(station,seated?actors[0].body:null,seconds,houseId+'/'+(action?.id||''),reducedMotion,visual);

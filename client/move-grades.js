@@ -146,7 +146,7 @@ export function replay(game){
 }
 // Only consider a real offer of material. Exclude outright trades, promotion,
 // pawn moves, recaptures for comparable value and an already decisive edge.
-function offeredMaterial(after,m){
+export function offeredMaterial(after,m){
  const value=pieceCost[m.piece]-(pieceCost[m.captured]||0);
  if(value<3||m.promotion)return false;
  const board=new Chess(after.fen);

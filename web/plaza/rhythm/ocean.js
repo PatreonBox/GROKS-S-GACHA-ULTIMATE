@@ -60,18 +60,6 @@ function beachBall(c){
  g.addColorStop(0,'#fff9');g.addColorStop(.54,'#fff0');g.addColorStop(.97,'#06185c92');disc(c,0,0,80,g);
  disc(c,0,0,77,null,'#fff7',4);sparkle(c,-41,-44,13);
 }
-function crystal(c){
- const gem=[0,-89,54,-45,69,10,0,90,-69,10,-54,-45];
- poly(c,gem,'#ffa215',ink,17);poly(c,gem,null,'#fffab7',6);
- poly(c,[0,-83,21,-38,4,76,-23,-39],'#ffed6e');
- poly(c,[-63,9,-52,-40,-21,-39,0,83],'#ff7627');
- poly(c,[64,10,53,-40,20,-39,0,83],'#da462b');
- poly(c,[-53,-44,0,-80,-21,-38],'#fff');
- poly(c,[-72,-17,0,6,72,-17,72,18,0,39,-72,18],'#7a3206',ink,8);
- poly(c,[-73,-17,0,6,73,-17,73,2,0,25,-73,2],'#fed436','#fffba7',4);
- disc(c,0,6,34,ink,'#fffbb4',5);disc(c,0,6,25,grad(c,-18,32,'#fff9ea','#ffae00','#f94916'));
- sparkle(c,0,6,20);sparkle(c,-31,-51,13);
-}
 function cutwork(c,gold){
  const rim=gold?'#fff596':'#84ffff',deep=gold?'#662353':'#052582';
  const body=grad(c,-95,90,deep,gold?'#ffbc29':'#007ef1',deep);
@@ -117,7 +105,7 @@ function palm(c){
 }
 // Baking the patterned edges avoids constructing hundreds of paths every frame.
 export function makeCargo(){
- return {lantern:sprite(142,beacon),shell:sprite(196,conch),ball:sprite(196,beachBall),core:sprite(256,crystal),
+ return {lantern:sprite(142,beacon),shell:sprite(196,conch),ball:sprite(196,beachBall),
   reef:sprite(360,c=>cutwork(c,false)),sunReef:sprite(360,c=>cutwork(c,true)),
   palm:sprite(368,palm),flashStar:sprite(132,c=>{shine(c,0,0,93,'#ffe13e');sparkle(c,0,0,59,ink);sparkle(c,0,0,48,'#ffbb01');sparkle(c,0,0,32)})};
 }

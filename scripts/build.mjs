@@ -119,6 +119,9 @@ const analysisPath='/ghess/analysis/';
 const analysis=await build({entryPoints:['client/game-analysis.js'],bundle:true,write:false,
  platform:'browser',format:'esm',target:'es2022',minify:true});
 pack(analysisPath+'moves.js','text/javascript','br',brotliCompressSync(analysis.outputFiles[0].contents));
+const tactics=await build({entryPoints:['client/owner-tactics.js'],bundle:true,write:false,
+ platform:'browser',format:'esm',target:'es2022',minify:true});
+pack('/owner/tactics.js','text/javascript','br',brotliCompressSync(tactics.outputFiles[0].contents));
 for(const variant of ['lite-single','single'])for(const ext of ['js','wasm']){
  const file='stockfish-18-'+variant+'.'+ext;
  pack(analysisPath+file,ext==='js'?'text/javascript':'application/wasm',null,fs.readFileSync('node_modules/stockfish/src/'+file));
@@ -248,7 +251,7 @@ export default {async fetch(request,env){
 }};
 `;
 const result=await build({stdin:{contents:entry,resolveDir:root,sourcefile:'worker.mjs'},bundle:true,
- format:'esm',platform:'browser',external:['node:fs','node:sqlite','node:worker_threads'],target:'es2023',minify:true,write:false});
+ format:'esm',platform:'browser',external:['node:fs','node:sqlite','node:worker_threads','./owner/*','./admin-tools.js'],target:'es2023',minify:true,write:false});
 const worker=result.outputFiles[0].text.replace('__GD_ASSETS__',()=>JSON.stringify(assets));
 fs.writeFileSync('dist/server/index.js',worker);
 await build({entryPoints:['server/ghess-ai.mjs'],bundle:true,platform:'node',format:'esm',target:'node24',outfile:'dist/server/ghess-ai.mjs'});

@@ -1,4 +1,4 @@
-import {curtains,tidalChart,hellChart,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
+import {curtains,tidalChart,waveRevision,waveStep,hellChart,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
 import {plazaRoster} from '../web/plaza/plaza-store.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {plazaRequest} from '../server/plaza.mjs';
@@ -889,6 +889,11 @@ test('Tidal Wave charges have room for a release and breakers always repeat the 
  const sizes=difficulties.map(d=>{
   const list=tidalChart(d);
   assert.equal(list.filter(n=>n.hold>0).length,13);
+  const inputs=list.flatMap(n=>n.hold?[n.beat-Math.round(n.hold/waveStep),n.beat]:[n.beat]);
+  assert.ok(inputs.every((b,i)=>i<2||b-inputs[i-2]>=1.5),'no three consecutive eighth notes');
+  const cues=list.flatMap(n=>{const press=n.beat-Math.round(n.hold/waveStep);return n.hold?[press-2,press,n.beat]:[press-2]});
+  assert.equal(new Set(cues).size,cues.length,'a charge chime gets its own beat');
+  assert.ok(list.length<={easy:160,normal:245,hard:330}[d]);
   assert.ok(list.at(-1).t<levelRules.tidal.duration);
   for(let i=1;i<list.length;i++){
    assert.ok(list[i].t-list[i].hold-list[i-1].t>=.199);
@@ -908,6 +913,19 @@ test('Tidal Wave charges have room for a release and breakers always repeat the 
  assert.ok(sizes[0]<sizes[1]&&sizes[1]<sizes[2]);
 });
 
+test('Tidal Wave uses the chart the player started, including sessions open during rollout',t=>{
+ const {add,s}=world(t),p=plazaPlayer(s,add('Surfer')),mode='tidal',difficulty='normal';
+ const result=(id,count)=>({id,mode,good:count,miss:0,perfect:count,extra:0,combo:count,score:count*160-930,playedMs:181660});
+ const count=tidalChart(difficulty).length;
+ assert.throws(()=>p('start',{mode,difficulty,waveRevision:99},start));
+ const old=p('start',{mode,difficulty},start).id;
+ assert.throws(()=>p('finish',result(old,count),start+182000));
+ assert.equal(p('finish',result(old,341),start+182000).award,300);
+ const next=p('start',{mode,difficulty,waveRevision},start+183000).id;
+ assert.throws(()=>p('finish',result(next,341),start+365000));
+ assert.equal(p('finish',result(next,count),start+365000).award,0);
+});
+
 test('Tidal Wave awards one 300-token clear across difficulties at the cap, never for an incomplete run',t=>{
  const {add,s}=world(t),a=add('Waverider'),p=plazaPlayer(s,a);
  s.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(a.id,
@@ -916,7 +934,7 @@ test('Tidal Wave awards one 300-token clear across difficulties at the cap, neve
  let time=start;
  function run(difficulty,pass){
   const mode='tidal',count=tidalChart(difficulty).length;
-  const {id}=p('start',{mode,difficulty},time);
+  const {id}=p('start',{mode,difficulty,waveRevision},time);
   const good=Math.ceil(count*70/72)-(pass?0:1);
   const data={id,mode,perfect:0,good,miss:count-good,extra:0,combo:0,score:good*65,playedMs:181660};
   assert.throws(()=>p('finish',{...data,playedMs:15000},time+16000));

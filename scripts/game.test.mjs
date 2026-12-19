@@ -4056,10 +4056,10 @@ function addTowerTwoBuildings(kingdom,now){
  kingdom.houses[0].computer={level:1,cell:0,rotation:0,stored:0,work:0,since:now,playing:false};
 }
 
-test('Construction skips cost two gems per started 100 seconds and stop charging on completion',()=>{
+test('Construction skips cost five gems per started minute and stop charging on completion',()=>{
  const now=100_000;
  assert.equal(towerSkipCost(null,now),0);
- for(const [left,price] of [[-1,0],[0,0],[1,2],[99_999,2],[100_000,2],[100_001,4],[200_000,4],[300_000,6],[900_000,18]]){
+ for(const [left,price] of [[-1,0],[0,0],[1,5],[59_999,5],[60_000,5],[60_001,10],[120_000,10],[120_001,15],[300_000,25],[900_000,75]]){
   assert.equal(towerSkipCost({endsAt:now+left},now),price);
  }
 });
@@ -4070,7 +4070,7 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  const f=fixture(),player=await f.open(),houses=[
   {id:'north',x:-8,z:-7,rotation:0},{id:'west',x:-8,z:7,rotation:1},{id:'east',x:8,z:7,rotation:0}
  ];
- f.store(player.id,w=>{w.playerXp=playerXpAt(14);w.coins=225_000;w.gems=28.5;w.kingdom={towerLevel:2,mana:2499,houses};});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(14);w.coins=225_000;w.gems=104.5;w.kingdom={towerLevel:2,mana:2499,houses};});
  const command=(action,args,id)=>f.command(player,'kingdom.'+action,args,id);
  assert.match((await (await command('tower',{level:2})).json()).error,/Level 15/);
  f.store(player.id,w=>{w.playerXp=playerXpAt(15);});
@@ -4083,24 +4083,24 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  assert.deepEqual(upgrade.result.tower.construction,{level:3,startedAt:start,endsAt:start+2_400_000,price:180_000});
  assert.equal(upgrade.wallet.coins,45_000);
  assert.equal(upgrade.wallet.kingdom.mana,100);
- assert.equal((await command('tower.skip',{maxGems:48})).status,400);
+ assert.equal((await command('tower.skip',{maxGems:200})).status,400);
  t.mock.timers.setTime(start+1_200_000);
  const requestId=crypto.randomUUID();
- for(const result of await Promise.all([command('tower.skip',{maxGems:24},requestId),command('tower.skip',{maxGems:24},requestId)])){
+ for(const result of await Promise.all([command('tower.skip',{maxGems:100},requestId),command('tower.skip',{maxGems:100},requestId)])){
   const {wallet,result:receipt}=await result.json();
-  assert.equal(receipt.tower.gems,24);
+  assert.equal(receipt.tower.gems,100);
   assert.equal(wallet.gems,4.5);
   assert.equal(wallet.kingdom.towerLevel,3);
   assert.equal(nonAchievementXp(wallet),playerXpAt(15)+600);
   assert.ok(wallet.achievements['tower-3']);
   assert.equal(wallet.kingdom.houses.length,3);
  }
- assert.equal((await command('tower.skip',{maxGems:24})).status,400);
+ assert.equal((await command('tower.skip',{maxGems:100})).status,400);
  assert.equal((await command('tower',{level:3})).status,400);
  const fourth=await command('house',{x:8,z:-7,rotation:.5,expectedPrice:60_000});
  assert.equal(fourth.status,400);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,3);
- f.store(player.id,w=>{w.coins=2_000_000;w.kingdom.mana=6000;w.gems=85;});
+ f.store(player.id,w=>{w.coins=2_000_000;w.kingdom.mana=6000;w.gems=351;});
  assert.match((await (await command('tower',{level:3})).json()).error,/Level 2 Mana Forge.*Level 2 Spike Shooter/);
  f.store(player.id,w=>{
   w.kingdom.houses[0].level=w.kingdom.houses[1].level=2;
@@ -4109,7 +4109,7 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  const last=await (await command('tower',{level:3})).json();
  assert.equal(last.result.tower.construction.price,1_680_000);
  assert.equal(last.result.tower.construction.endsAt,start+5_400_000);
- assert.equal((await command('tower.skip',{maxGems:84})).status,200);
+ assert.equal((await command('tower.skip',{maxGems:350})).status,200);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,4);
  const newLot=await command('house',{x:8,z:-7,rotation:.5,expectedPrice:60_000});
  assert.equal(newLot.status,200);
@@ -6078,17 +6078,17 @@ test('a computer counts only played time, breaks offline, preserves its replay a
  const start=Date.now();t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),p=await f.open(),houseId='desk';
  f.store(p.id,w=>{
-  w.coins=50_000;w.gems=4;w.playerXp=playerXpAt(10);
+  w.coins=50_000;w.gems=12;w.playerXp=playerXpAt(10);
   w.kingdom={mana:100,houses:[{id:houseId,level:1,x:7,z:7,rotation:0,resident:'cube'}]};
  });
  const act=(action,args={},key)=>f.command(p,'kingdom.'+action,{houseId,...args},key);
  const placed=await (await act('computer.place',{cell:0})).json();
  const site=placed.wallet.kingdom.houses[0].computer.construction;
  assert.equal(site.endsAt-site.startedAt,100_000);
- assert.equal((await act('building.skip',{kind:'computer',id:houseId,startedAt:site.startedAt+1,maxGems:2})).status,400);
- const quote={kind:'computer',id:houseId,startedAt:site.startedAt,maxGems:2},skipId=crypto.randomUUID();
- assert.equal((await act('building.skip',{...quote,maxGems:1})).status,400);
- assert.equal((await f.wallet(p)).gems,4);
+ assert.equal((await act('building.skip',{kind:'computer',id:houseId,startedAt:site.startedAt+1,maxGems:10})).status,400);
+ const quote={kind:'computer',id:houseId,startedAt:site.startedAt,maxGems:10},skipId=crypto.randomUUID();
+ assert.equal((await act('building.skip',{...quote,maxGems:9})).status,400);
+ assert.equal((await f.wallet(p)).gems,12);
  await Promise.all([act('building.skip',quote,skipId),act('building.skip',quote,skipId)]);
  assert.equal((await f.wallet(p)).gems,2);
  // Put the saved next successful draw at the first ten-minute mark; use only ordinary player commands after this.
@@ -6120,7 +6120,7 @@ test('extra legacy forges and campfires retain investment in storage and campfir
  const start=Date.now();t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),p=await f.open();
  f.store(p.id,w=>{
-  w.coins=100_000;w.playerXp=playerXpAt(15);w.gems=14;
+  w.coins=100_000;w.playerXp=playerXpAt(15);w.gems=65;
   w.kingdom={towerLevel:1,mana:900,forges:['f1','f2'].map((id,i)=>({id,kind:'forge',price:18_000,collectedAt:start-150_000,x:6,z:i?7:-7,rotation:0})),
    campfires:[{id:'c',kind:'campfire',price:2500,x:-7,z:7,rotation:0}]};
  });
@@ -6138,7 +6138,7 @@ test('extra legacy forges and campfires retain investment in storage and campfir
   }
   const res=await (await cmd('campfire.upgrade',{id:'c',level})).json();
   const site=res.result.campfire.construction;
-  assert.equal((await cmd('building.skip',{id:'c',kind:'campfire',startedAt:site.startedAt,maxGems:[2,4,8][level-1]})).status,200);
+  assert.equal((await cmd('building.skip',{id:'c',kind:'campfire',startedAt:site.startedAt,maxGems:[10,20,35][level-1]})).status,200);
  }
  saved=await f.wallet(p);assert.equal(saved.gems,0);assert.equal(saved.kingdom.campfires[0].level,4);
  assert.equal((await cmd('building.place',{id:'f2',mode:'restore',x:6,z:7,rotation:0})).status,200);
@@ -6210,13 +6210,13 @@ test('Tower 4 houses have a larger footprint and twelve server-validated desk po
  t.mock.timers.enable({apis:['Date'],now:start});
  const cmd=(name,args)=>f.command(p,'kingdom.'+name,args);
  const old={id,level:3,x:8,z:7,rotation:0};
- f.store(p.id,w=>{w.playerXp=playerXpAt(20);w.coins=600_000;w.gems=12;w.kingdom={mana:1000,towerLevel:3,houses:[old]};});
+ f.store(p.id,w=>{w.playerXp=playerXpAt(20);w.coins=600_000;w.gems=50;w.kingdom={mana:1000,towerLevel:3,houses:[old]};});
  assert.equal((await cmd('house.upgrade',{id,level:3})).status,400);
  f.store(p.id,w=>{w.kingdom.towerLevel=4;});
  assert.equal((await cmd('computer.place',{houseId:id,cell:11})).status,400);
  const started=await (await cmd('house.upgrade',{id,level:3})).json();
  assert.equal(started.result.house.construction.level,4);
- assert.equal((await cmd('building.skip',{id,kind:'house',startedAt:start,maxGems:12})).status,200);
+ assert.equal((await cmd('building.skip',{id,kind:'house',startedAt:start,maxGems:50})).status,200);
  const home=(await f.wallet(p)).kingdom.houses[0];
  assert.equal(home.level,4);assert.equal(houseRoomCells(home.level).length,12);
  assert.deepEqual([1,2,3,4].map(level=>houseRoomCells(level).length),[6,6,9,12]);
@@ -7755,4 +7755,40 @@ test('Army styles change movement on new lanes and owned finishes are allocated 
  assert.ok(deployed.reach>prior.reach||deployed.speed>prior.speed||deployed.cooldown<prior.cooldown);
  assert.equal(prior.combatStyle,undefined);
  f.sqlite.close();
+});
+
+
+test('The house film cracks the panel in stages, splits both keyboard halves and restores all desk models',async()=>{
+ const {makeKingdomComputer,animateKingdomComputer}=await import('../web/kingdom-computer-art.js');
+ const {smashSequence}=await import('../web/owner/rage.js');
+ for(const level of [1,2,3]){
+  const station=makeKingdomComputer(level),body=new Group();
+  const find=name=>station.getObjectByName(name),screen=find('computer-glass'),keys=find('computer-keyboard');
+  const original=screen.position.clone();
+  for(const key of ['full-rage','screen-smash','keys-smash']){
+   const event=smashSequence(key);
+   const frame=t=>animateKingdomComputer(station,body,t,'actor',false,{damage:event,smashTime:t});
+   frame(0);
+   assert.ok(screen.visible&&keys.visible);
+   for(const [i,at] of event.glass.entries()){
+    frame(at+.05);
+    if(i<3)assert.ok(find('spider-crack-'+i).visible&&screen.visible);
+    else assert.ok(!screen.visible&&find('fractured-circuit').parent.visible);
+   }
+   frame(event.hits.at(-1)+.68);
+   assert.equal(keys.visible,!event.keys.length);
+   assert.equal(screen.visible,!event.glass.length);
+   if(event.keys.length){
+    const left=find('keyboard-left'),right=find('keyboard-right');
+    assert.ok(left.visible&&right.visible&&right.position.x-left.position.x>.29);
+   }
+   station.traverse(child=>{
+    if(child.geometry)assert.ok(child.geometry.attributes.position.array.every(Number.isFinite),child.name);
+   });
+   animateKingdomComputer(station,body,0);
+   assert.ok(screen.visible&&keys.visible&&screen.position.equals(original));
+   assert.ok(!find('smash-props').visible&&!find('computer-debris').visible);
+   assert.equal(station.children.filter(c=>c.name==='smash-props').length,1);
+  }
+ }
 });

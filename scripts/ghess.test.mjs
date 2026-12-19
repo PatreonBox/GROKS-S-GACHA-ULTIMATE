@@ -106,7 +106,8 @@ test('Only the owner gets tools. Discord players need the Puzzle unlock for the 
  assert.doesNotMatch(publicHtml,/id="adminTools"|data-open-admin|admin-market|market-admin\.js|\/owner\//i);
  assert.match(publicHtml,/ghess\/games\.js/);
  assert.match(await content(await fetch(owner,'/')),/id="adminTools"/);
- for(const path of ['/admin-tools.js','/market-admin.js','/owner/index.html']){
+ for(const path of ['/admin-tools.js','/market-admin.js','/owner/index.html','/owner/engine.js','/owner/tactics.js','/owner/rage.js','/owner/stockfish-18-lite-single.js','/owner/stockfish-18-lite-single.wasm']){
+  assert.equal((await fetch(undefined,path)).status,404,path);
   assert.equal((await fetch(normal,path)).status,404,path);
   const res=await fetch(owner,path);
   assert.equal(res.status,200,path);
@@ -483,4 +484,21 @@ test('Accuracy compares each color independently, ignores unfinished results and
  assert.equal(accuracy(sample,1),100);
  assert.equal(accuracy([{label:'Book'}],1),null);
  assert.equal(accuracy([null],0),null);
+});
+
+
+test('Creator practice favors close sacrifices, protects mates and grades each trailer sacrifice normally',async()=>{
+ const {Chess}=await import('chess.js');
+ const {studies,chooseLine}=await import('../client/owner-tactics.js');
+ const best={cp:40,pv:['d1d7']},offer={cp:31,pv:['b3b8']};
+ const board=new Chess(studies[0]);
+ assert.equal((await chooseLine(board,[best,offer])).uci,'b3b8');
+ assert.equal((await chooseLine(board,[best,{...offer,cp:29}])).uci,'d1d7');
+ assert.equal((await chooseLine(board,[{...best,mate:2},offer])).uci,'d1d7');
+ assert.equal(board.fen(),studies[0]);
+ for(const [i,code] of ['b3b8','a5c3','c4g8'].entries()){
+  const step=await chooseLine(new Chess(studies[i]),[{cp:29998,mate:2,pv:[code]},{cp:55,pv:['a1a2']}],true);
+  assert.equal(step.move.uci,code);
+  assert.equal(step.label,'Brilliant');
+ }
 });

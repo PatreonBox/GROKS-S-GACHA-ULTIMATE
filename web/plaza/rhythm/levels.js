@@ -1,5 +1,6 @@
 // The charts are shared by the audio clock and the server's completion checks.
 export const difficulties=['easy','normal','hard'];
+export const waveRevision=2;
 export const waveStep=.4, waveZero=.06;
 export const waveTime=beat=>waveZero+beat*waveStep;
 export const curtains=[34,73,98];
@@ -10,20 +11,53 @@ export const waveZones=[
 // Each entry starts on the indicated bar. A downbeat shared with the release
 // of a charge is a single impact. The last chord has a natural tail.
 const charges=new Map([[6,2],[15,3],[23,4],[31,2],[39,3],[47,2],[55,2],[63,4],[79,4],[87,2],[95,3],[103,4],[110,3]]);
-const patterns={
- easy:[[0,2],[0],[0,2],[0,3]],
- normal:[[0,2],[0,1,3],[0,2,3],[0,1,2,3]],
- hard:[[0,1,2,3],[0,1,1.5,3],[0,1.5,2,3],[0,1,2,2.5,3]],
+// Four-bar phrases on the 150 BPM grid. The lead comes in on the & of two,
+// then answers on four. Leave the gaps in that phrase open for the bass.
+const grooves={
+ easy:{
+  verse:[[0],[0,2],[0],[2]],
+  build:[[0,2],[0],[0,2],[0]],
+  drop:[[0,2],[2],[0,2],[1,3]],
+  shore:[[0],[0],[0,2],[0]]
+ },
+ normal:{
+  verse:[[0,1.5],[1.5,3.5],[1.5,3],[1.5]],
+  build:[[0,2,3],[0,2],[0,2],[0]],
+  drop:[[0,1.5,3],[1,2.5],[0,1,1.5,3],[1,2.5]],
+  shore:[[0,1.5],[0,2.5],[0,1.5],[0]]
+ },
+ hard:{
+  verse:[[0,1.5,3],[1.5,3,3.5],[1,1.5,3],[1.5,2.5,3]],
+  build:[[0,1,2,3],[0,1.5,2,3],[0,1,2,3],[0,2]],
+  drop:[[0,1,1.5,3],[1,2,2.5],[0,1.5,3,3.5],[1,2.5,3]],
+  shore:[[0,1.5,3],[0,2.5,3],[0,1.5,3],[0,2.5]]
+ }
 };
-const dropPatterns={
- easy:[[0,2],[0,2,3],[0,1,2],[0,2]],
- normal:[[0,1,2,3],[0,1,1.5,3],[0,1,2,3],[0,1,2,2.5,3]],
- hard:[[0,.5,1,2,2.5,3],[0,1,1.5,2,3,3.5],[0,.5,1,1.5,2,3],[0,1,2,2.5,3,3.5]]
-};
+function waveBar(bar,difficulty){
+ const easy=difficulty==='easy',hard=difficulty==='hard',g=grooves[difficulty];
+ // Rehearse the exact rhythm once in the clear before a breaker passes.
+ if(curtains.some(k=>bar===k||bar===k-1))return easy?[0,2]:[0,1,2,3];
+ // Keep the next two-beat call off the release chime.
+ if(bar===7)return [];
+ if(bar===16||bar===56)return hard?[1,3]:[3];
+ if(easy&&charges.has(bar-1))return [3];
+ if(bar<8)return bar<4||easy?[0]:[0,2];
+ if(bar>=104||bar>=40&&bar<48)return g.shore[bar%4];
+ if(bar>=24&&bar<40||bar>=64){
+  // The release lands on the drop. Leave room for the vocal before the reply.
+  if([24,64,80].includes(bar))return hard?[1.5,3,3.5]:[1.5,3.5];
+  if([25,65,81].includes(bar))return hard?[1,2,2.5,3.5]:[2];
+  if(hard&&charges.get(bar+1)===4)return g.drop[0];
+  return g.drop[bar%4];
+ }
+ // The second build repeats the ship's rhythm. Finish with a short snare fill.
+ if(bar===22||bar===62)return easy?[0,2]:hard?[0,1,1.5,2.5,3]:[0,1,2];
+ if(bar===21||bar===61)return easy?[0]:hard?[0,1,2,3]:[0,2,3];
+ return (bar<16||bar>=48&&bar<56?g.verse:g.build)[bar%4];
+}
 export function tidalChart(difficulty='normal'){
  if(!difficulties.includes(difficulty))throw Error('Unknown chart');
  const list=[];
- const easy=difficulty==='easy',hard=difficulty==='hard';
  function add(beat,length=0){
   const last=list.at(-1);
   if(last&&beat-length-last.beat<(last.hold?.99:.49))return;
@@ -33,25 +67,12 @@ export function tidalChart(difficulty='normal'){
   list.push({beat,t:waveTime(beat),hold:length*waveStep,type,order:i});
  }
  for(let bar=1;bar<111;bar++){
-  const b=bar*4,drop=bar>=24&&bar<40||bar>=64&&bar<104;
-  if(charges.has(bar)){
-   const length=charges.get(bar);
-   if(length===2)add(b);
+  const b=bar*4,length=charges.get(bar);
+  if(length){
    add(b+4,length);
    continue;
   }
-  // Teach the pattern on the bar before each breaker. No syncopation or holds under water.
-  if(curtains.some(k=>bar===k||bar===k-1)){
-   for(const d of easy?[0,2]:[0,1,2,3])add(b+d);
-   continue;
-  }
-  let notes=(drop?dropPatterns:patterns)[difficulty][(bar+(bar>=64?1:0))%4];
-  if(bar<=2)notes=[0];
-  else if(bar<6||bar>=104||bar>=40&&bar<44)notes=easy?[0]:[0,2];
-  else if(bar===24||bar===64||bar===80)notes=easy?[0,2]:[0,1,2,3];
-  else if(bar===22||bar===62)notes=easy?[0,1,2,3]:hard?[0,.5,1,1.5,2,2.5,3,3.5]:[0,1,2,2.5,3,3.5];
-  else if([9,11,13,49,51,53].includes(bar)&&!easy)notes=hard?[0,.5,2,2.5,3.5]:[0,2,2.5];
-  for(const d of notes)add(b+d);
+  for(const d of waveBar(bar,difficulty))add(b+d);
  }
  // Ice always travels as a close pair. A lone tap never looks like half of a pair.
  for(let i=1;i<list.length;i++){

@@ -1,4 +1,4 @@
-import {levelRules,tidalChart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
+import {levelRules,tidalChart,waveRevision,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
 import {oceanStage,makeCargo,breaker,oceanCamera} from './ocean.js';
 import {gdText} from '../../gd-text.js';
 import {studio} from '.././plaza-store.js';
@@ -134,9 +134,9 @@ export function openStudio(booth,parent,cube=starterCube){
   stopSong();held.clear();charging=null;setTraining(false);view('lobby');hit=judge=null;ashes=[];burst=[];lesson=null;
   const punch=boxing(),endless=mode==='endless',wave=mode==='tidal',hell=mode==='hell';
   backdrop=null;
-  const info=wave?'Tap as each orb reaches your glove. Hold on the gold spark and release when the big crystal arrives.':
+  const info=wave?'Tap when an object reaches your glove. Hold on the spark and release when the gold shard lands.':
    hell?'Listen to the call. Hammer the same rhythm back, one tap for each nail. Reach 80% to clear.':
-   mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold for gold crystals and release on impact.':
+   mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold on the spark and release on the gold shard.':
    endless?'Ashley Wave Trials · 164 BPM · 5 hearts. Tap as each nail reaches the hammer.':
    'Tap at the hammer face. Finish all 95 nails and hit 80% accuracy to earn tokens.';
   overlay.innerHTML=`<section class="hs-card hs-selection">
@@ -203,6 +203,7 @@ export function openStudio(booth,parent,cube=starterCube){
    [songData,knockData,missData]=await Promise.all([load('boarding.mp3'),load('knock.mp3'),load('miss.mp3'),atlas('shelves.bin',stock),atlas('fx.bin',fx),
     ...['hammer','nail','boards','gear','ground','claw'].map(picture),image('arrow','/assets/ui/nav-arrow.webp'),image('heart','/card-art/heart.webp'),image('gdGold','/assets/ui/pusab-gold.webp'),
     image('cube',await cubeFaceUrl(cube).catch(()=>cube.icon)),image('coin','/assets/packs/coin.png'),
+    image('core','/arcade-art/collectibles/fireShardBig_001.png'),
     image('mana','/interface-art/invest/mana.png'),image('spray','/plaza/rhythm/spray.png'),image('splash','/plaza/rhythm/splash.png'),image('block','/army-art/gd-block.png'),image('note','/interface-art/music-note.png')]);
    prepSprites();prepareArt();Object.assign(pics,makeCargo());wordStamps();stockReady=true;backdrop=null;
    if(version===assetVersion)ready=true;
@@ -292,6 +293,7 @@ export function openStudio(booth,parent,cube=starterCube){
  }
  async function loadDeck(){
   const names=practice?(boxing()?['velvet','ringside']:['velvet']):mode==='tidal'?['tidal','ringside']:mode==='hell'?['hell']:mode==='endless'?['ashley']:[...playlists[style],'ringside'];
+  if(boxing()&&!clips.size)names.push('tidal-hits');
   for(const key of audio.keys())if(!names.includes(key))audio.delete(key);
   await Promise.all(names.map(async key=>{
    if(audio.has(key))return;
@@ -300,16 +302,28 @@ export function openStudio(booth,parent,cube=starterCube){
    // Decode once at the sample rate of the bank, even on a high-rate device.
    const decoder=new OfflineAudioContext(2,1,32000);
    const buffer=await decoder.decodeAudioData(data.slice(0));
-   if(key!=='ringside'&&buffer.duration<(levelRules[key]?levelRules[key].duration-.1:key==='ashley'?ashOut:bank.tracks[key].beats*60/bank.tracks[key].bpm))throw Error('Incomplete audio');
+   if(key!=='ringside'&&key!=='tidal-hits'&&buffer.duration<(levelRules[key]?levelRules[key].duration-.1:key==='ashley'?ashOut:bank.tracks[key].beats*60/bank.tracks[key].bpm))throw Error('Incomplete audio');
    audio.set(key,buffer);
   }));
-  if(names.includes('ringside'))prepareSounds(audio.get('ringside'));
+  if(boxing()&&!clips.size){
+   prepareSounds(audio.get('ringside'),audio.get('tidal-hits'));
+   audio.delete('tidal-hits');
+  }
  }
  // Allocate and mix the short samples while loading. A press only starts cached audio.
  const clips=new Map();
- function prepareSounds(bankAudio){
-  if(clips.size)return;
+ function prepareSounds(bankAudio,hits){
   const hz=bankAudio.sampleRate,src=bankAudio.getChannelData(0);
+  // Half-second slots with the leading silence trimmed. Only the charged
+  // shard gets the full glass tail so quick taps leave the next call clear.
+  const breaks={glass:[0,.30],ceramic:[.5,.29],pop:[1,.19],shatter:[1.5,.72]};
+  const samples=hits.getChannelData(0);
+  for(const [key,[at,duration]] of Object.entries(breaks)){
+   const length=Math.round(duration*hz),offset=Math.round(at*hz);
+   const b=ac.createBuffer(1,length,hz);
+   b.copyToChannel(samples.subarray(offset,offset+length),0);
+   clips.set(key,b);
+  }
   for(const [key,[from,length]] of Object.entries(bank.clips)){
    const whistle=key==='cue0',punch=key.startsWith('punch');
    const len=Math.floor(hz*(whistle?.102:length)),off=Math.round(from*hz);
@@ -321,6 +335,11 @@ export function openStudio(booth,parent,cube=starterCube){
     dst[i]=(low+level*(src[off+i]||0))*Math.min(1,(len-i)/(.015*hz));
    }
    clips.set(key,b);
+   if(punch){
+    const hit=ac.createBuffer(1,len,hz),body=hit.getChannelData(0);
+    for(let i=0;i<len;i++)body[i]=dst[i]*1.85;
+    clips.set('heavy'+key,hit);
+   }
   }
   // A soft broadband air sweep follows each incoming lo-fi object. No pitched whistle layer.
   const air=ac.createBuffer(1,Math.ceil(hz*.148),hz),a=air.getChannelData(0);
@@ -334,7 +353,7 @@ export function openStudio(booth,parent,cube=starterCube){
   for(let i=0;i<a.length;i++)a[i]*=.38/max;
   clips.set('air',air);
   // Short, pitch-stable calls. A low rising chord is reserved for charge notes.
-  for(const [name,hz0,hz1,life,volume] of [['drop',960,740,.087,.16],['pair',1210,1020,.079,.14],['pull',290,640,.28,.16],['snap',1450,1180,.112,.16]]){
+  for(const [name,hz0,hz1,life,volume] of [['drop',960,740,.11,.37],['pair',1210,1020,.09,.33],['pull',290,640,.28,.32],['snap',1450,1180,.12,.34]]){
    const out=ac.createBuffer(1,Math.round(hz*life),hz),pcm=out.getChannelData(0);
    for(let i=0;i<pcm.length;i++){
     const u=i/pcm.length,r=tau*life*(u*hz0+.5*u*u*(hz1-hz0));
@@ -532,7 +551,7 @@ export function openStudio(booth,parent,cube=starterCube){
   if(practice)practiceMusic(pos);
   else if(mode==='tidal'){
    const src=ac.createBufferSource();src.buffer=audio.get('tidal');
-   deckGain.gain.value=.63;src.connect(deckGain);music=src;src.start(start+pos,pos);
+   deckGain.gain.value=.46;src.connect(deckGain);music=src;src.start(start+pos,pos);
   }
   if(mode==='endless'&&!practice){
    const src=ac.createBufferSource();src.buffer=audio.get('ashley');
@@ -675,7 +694,7 @@ export function openStudio(booth,parent,cube=starterCube){
    hammer:'Fit three even taps into two beats. Repeat for the next plank.',
    punch:'Three cues mean three punches. Space them evenly over two beats.'},
   {title:'Charge punch',groups:[[4,[0]],[7,[0]]],charge:true,
-   punch:'Hold as the gold spark lands. Release on the high chime when the big crystal reaches the glove.'}
+   punch:'Hold when the spark lands. Release on the high chime as the gold shard reaches your glove.'}
  ];
  let lesson=null;
  function stageLesson(index,base,retry=false,tooMany=false){
@@ -854,7 +873,7 @@ export function openStudio(booth,parent,cube=starterCube){
    if(mode==='punch')for(let i=0;i<4;i++)scene(i);
    if(practice||mode!=='fixed')await loadDeck();
    if(id!==runId||signal.aborted)return;
-   if(!resume)runKey=practice?null:(await studio({op:'start',mode,difficulty},signal)).id;
+   if(!resume)runKey=practice?null:(await studio({op:'start',mode,difficulty,waveRevision:mode==='tidal'?waveRevision:undefined},signal)).id;
    if(signal.aborted||id!==runId)return;
    stopSong();held.clear();
    if(!resume)prepare();
@@ -1405,15 +1424,23 @@ export function openStudio(booth,parent,cube=starterCube){
  }
 
  function impact(n,t){
-  const now=ac.currentTime,big=n.finish,glass=n.type==='ice'||n.type==='prism'||n.type==='electric';
-  sample('punch'+(n.order%4),now,(big?.89:1)+Math.sin(n.order*3.82)*.037);
-  if(glass)sample('ice'+(iceCount++%5),now+.006,n.type==='prism'?.89:1.08);
-  if(n.type==='wood')sample('wood0',now+.004,.97);
-  if(big)sample('finish0',now+.004);
+  const now=ac.currentTime,big=n.finish,wave=mode==='tidal'||!!n.hold;
+  const material=n.hold?'shatter':n.type==='shell'?'ceramic':n.type==='ball'?'pop':'glass';
+  const glass=wave?material==='glass'||material==='shatter':['ice','prism','electric'].includes(n.type);
+  const pitch=Math.sin(n.order*3.82)*.037;
+  sample((wave?'heavypunch':'punch')+(n.order%4),now,(big?.89:1)+pitch);
+  if(wave){
+   const rate=n.hold?.88:n.type==='ice'?1.27:n.type==='mana'?1.1:n.type==='prism'?.93:1;
+   sample(material,now+.004,rate+pitch);
+  }else{
+   if(glass)sample('ice'+(iceCount++%5),now+.006,n.type==='prism'?.89:1.08);
+   if(n.type==='wood')sample('wood0',now+.004,.97);
+   if(big)sample('finish0',now+.004);
+  }
   burst.push({t,n});
   if(!quiet)for(let i=0;i<(big?20:glass?12:8);i++){
    const a=Math.random()*tau,s=(big?780:465)*(.35+Math.random());
-   const icon=glass?['p137','p51','p27',n.type,'p4']:big?['p19','star','fire','p70','p27']:['p4','p19','p27','p70','p46'];
+   const icon=n.hold?['core','p19','p27','flashStar','p51']:glass?['p137','p51','p27',n.type,'p4']:big?['p19','star','fire','p70','p27']:['p4','p19','p27','p70','p46'];
    ashes.push({t,icon:icon[i%icon.length],vx:Math.cos(a)*s+74,vy:Math.sin(a)*s-89,r:a,life:.26+Math.random()*(big?.6:.32),size:(8+Math.random()*21)*(big?1.55:1)});
   }
   if(ashes.length>38)ashes.splice(0,ashes.length-38);
@@ -1640,7 +1667,7 @@ export function openStudio(booth,parent,cube=starterCube){
    decal(a.icon,x+age*a.vx,y+age*a.vy+622*age*age,a.size,a.size,a.r+age*10,1-v*v);
   }
  }
- // Both the little star and the heavy crystal arrive at the same strike point.
+ // Both the little star and the gold shard arrive at the same strike point.
  function powerCue(n,t,x,y,xx,yy,range){
   const before=n.t-n.hold-t,travel=n.lead-n.hold;
   const pct=clamp(-before/n.hold),waiting=charging?.n!==n;
@@ -1656,6 +1683,18 @@ export function openStudio(booth,parent,cube=starterCube){
   rect(x-w/2-7,barY-4,w+14,49,'#081333e8',13,'#fff09b',3);
   if(!waiting&&pct>.02)rect(x-w/2,barY+28,w*pct,10,'#ffcd39',5);
   print(waiting?'HOLD':pct>.76?'RELEASE':'CHARGING',x,barY+(waiting?20:13),22,waiting||pct>.76?'#ffed79':'white');
+ }
+ // Continue from the incoming arc with the same velocity. An unbroken
+ // shard skips along the floor, clear of the next target and its prompts.
+ function passingShard(n,age,x,y,left,ground,range){
+  const vx=range/n.lead,vy=4*165/n.lead;
+  const px=x-vx*age-Math.max(0,x-left-vx)*age*age;
+  const floor=ground-61,g=1460;
+  const contact=Math.sqrt(vy*vy+2*g*(floor-y));
+  const since=age-(contact-vy)/g;
+  const py=since<0?y+vy*age+.5*g*age*age:floor-Math.max(0,(.59*contact-.5*g*since)*since);
+  const spin=quiet?0:tau*(.75*age/n.lead+.65*age*age);
+  decal('core',px,py,145,145,spin);
  }
  function punchFrame(t,live){
   const left=screenX-130,right=screenX+W/scale+130,ground=485,cy=331;
@@ -1680,14 +1719,18 @@ export function openStudio(booth,parent,cube=starterCube){
   // The camera follows the action. Keep the ground and its horizon on a stable pixel grid.
   c.save();c.translate(target+wallop*Math.sin(age*101)*3+(fx?.pan||0),ground+wallop*Math.cos(age*127)*2-(fx?.lift||0));
   c.rotate(quiet?0:.005*Math.sin(phase*.49)+finale*.019+(fx?.tilt||0));c.scale(zoom,zoom);c.translate(-target,-ground);
+  const range=Math.max(right-145-target,small?362:408);
+  let passing=null;
   if(live){
    for(const n of notes){
     if(n.ok)continue;
     const d=n.t-t,progress=1-d/n.lead;
+    if(n.hold&&d<0){
+     if(d>=-1)passing=n;
+     continue;
+    }
     if(progress<0||d<-.38)continue;
-    if(n.hold&&n.missed)continue;
     const size=n.hold?145:n.finish?117:n.type==='wood'?77:ocean?79:89;
-    const range=Math.max(right-145-target,small?362:408);
     const xx=target+range*d/n.lead;
     const height=n.finish?165:n.type==='prism'?128:89;
     const yy=cy-4*height*progress*(1-progress);
@@ -1698,7 +1741,7 @@ export function openStudio(booth,parent,cube=starterCube){
     const rot=quiet?0:(progress-1)*tau*.75;
     const alpha=clamp(progress*8)*clamp(1+d/.34);
     const image=n.type==='wood'?'block':n.type;
-    if(n.hold)powerCue(n,t,target,cy,xx,yy,range);
+    if(n.hold&&!n.done)powerCue(n,t,target,cy,xx,yy,range);
     if(!quiet){
      c.save();
      decal('p159',xx,yy,size*1.85,size*1.85,rot,.34*alpha);c.restore();
@@ -1709,6 +1752,7 @@ export function openStudio(booth,parent,cube=starterCube){
   if(ocean&&live&&!quiet)breaker(c,phase,target,right,ground,decal);
   passObject(fx,target,cy);
   boxer(t,live,x,ground,target,cy,phase,beat);
+  if(passing)passingShard(passing,t-passing.t,target,cy,left,ground,range);
   if(live){
    const next=notes.find(k=>!k.done);
    const early=next?.hold&&charging?.n!==next?next.hold:0;

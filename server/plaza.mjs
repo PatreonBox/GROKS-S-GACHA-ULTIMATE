@@ -6,7 +6,7 @@ import {equippedCube} from '../web/cube-catalog.js';
 import {playerProgress} from '../web/player-progression.js';
 import {catalog,weights,byId,dayMs} from '../web/plaza/catalog.js';
 
-import {levelRules,levelCount,difficulties,boardingDone,tierPayout} from '../web/plaza/rhythm/levels.js';
+import {levelRules,levelCount,waveRevision,difficulties,boardingDone,tierPayout} from '../web/plaza/rhythm/levels.js';
 const people=new Map();
 const invalidRequest=()=>reject('Invalid Plaza action.',400);
 const validSeat=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
@@ -72,6 +72,8 @@ function market(sql,user,data,account,save,now,wallet){
  return view('',item.id);
 }
 
+// Tabs opened before the new chart have no revision, including runs already in play.
+const originalWaveCounts={easy:201,normal:341,hard:460};
 const profileJoin=`LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id`;
 export function plazaRequest(sql,owner,data,now,adminOwner){
  if(!data||typeof data!=='object')return invalidRequest();
@@ -152,6 +154,10 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     const difficulty=mode==='tidal'?data.difficulty??'normal':null;
     if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();
     account.active={id,mode,at:now,clan:user.clubId,difficulty};
+    if(mode==='tidal'){
+     if(data.waveRevision!==undefined&&data.waveRevision!==waveRevision)return invalidRequest();
+     account.active.targets=data.waveRevision===undefined?originalWaveCounts[difficulty]:levelCount(mode,difficulty);
+    }
     save();
     return ({id});
    }
@@ -168,7 +174,8 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
    const accuracy=(perfect*100+(good-perfect)*72)/Math.max(1,good+miss+extra);
    const damage=good-perfect+5*(miss+extra);
    const rules=levelRules[mode];
-   const complete=rules?good+miss===levelCount(mode,run.difficulty)&&
+   const expected=mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):rules&&levelCount(mode,run.difficulty);
+   const complete=rules?good+miss===expected&&
     (mode==='fixed'?seconds>=43&&data.playedMs>=41000:
      seconds>=rules.duration-.15&&data.playedMs>=1000*(rules.duration-.15)&&data.playedMs<=1000*(rules.duration+4)):
     damage>=50&&damage<55;

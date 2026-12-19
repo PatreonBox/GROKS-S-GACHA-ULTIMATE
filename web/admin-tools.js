@@ -107,12 +107,20 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const playtestForm=document.getElementById('adminPlaytestInvite'),testerList=panel.querySelector('.admin-playtest-list');
  const playtestMode=panel.querySelector('[data-admin-playtest-mode]');
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
- const stockfish=panel.querySelector('#adminStockfish');
- if(stockfish)stockfish.onclick=async()=>{
-  if(!canOpen())return;
-  const {toggleEngine}=await import('./owner/engine.js');
-  const {gameSession}=await import('./game-client.js');
-  if(canOpen())toggleEngine(stockfish,panel.querySelector('#stockfishState'),await gameSession(),canOpen);
+ const stockfish=panel.querySelector('#adminStockfish'),reel=panel.querySelector('#adminChessReel');
+ const engineNote=panel.querySelector('#stockfishState');
+ for(const button of [stockfish,reel])button.onclick=async()=>{
+  if(!canOpen()||button.disabled)return;
+  stockfish.disabled=reel.disabled=true;
+  try{
+   const {toggleEngine,showReel}=await import('./owner/engine.js');
+   const {gameSession}=await import('./game-client.js');
+   const session=await gameSession();
+   if(!canOpen()||!session.admin)return;
+   if(button===stockfish)toggleEngine(stockfish,engineNote,session,canOpen);
+   else if(panel.open)await showReel(panel,sound,canOpen,engineNote);
+  }catch{engineNote.textContent='Unable to open the chess engine. Reopen the panel and try again.'}
+  finally{stockfish.disabled=reel.disabled=false}
  };
  const infinite=document.getElementById('adminInfiniteCharge');
  document.getElementById('adminArmyComplete').onclick=async()=>{
@@ -485,7 +493,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(tab.dataset.adminTab==='maintenance')updateAccess();
   else if(tab.dataset.adminTab==='playtest')updateTesters();
   else if(tab.dataset.adminTab==='arena')loadArena();
-  else if(!['players','market'].includes(tab.dataset.adminTab))loadBalances();
+  else if(!['players','market','ghess'].includes(tab.dataset.adminTab))loadBalances();
  });
  setInterval(()=>{if(panel.open&&!kingdomEdit.closest('section').hidden)paintKingdom();},1000);
  window.addEventListener('keydown',event=>{
