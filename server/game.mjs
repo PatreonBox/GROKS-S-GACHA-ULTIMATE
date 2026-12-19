@@ -708,7 +708,7 @@ export function gameRoutes(readJson,hasArt){
     if(!session.signedIn)reject('Sign in to report a player.',401);
     if(request.method!=='POST')reject('Method not supported.',405);
     const input=await readBody(request,4096);
-    return json(db.immediate(sql=>playerReports(sql,owner,admin,input)));
+    return json(db.immediate(sql=>playerReports(sql,owner,admin,input,Date.now(),adminOwner)));
    }
    if(url.pathname==='/api/game'&&view==='admin-market'){
     if(!admin)reject('Only the game owner can manage market events.',403);

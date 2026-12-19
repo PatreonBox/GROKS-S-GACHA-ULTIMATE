@@ -4,7 +4,7 @@ import {orbGoal,bonusSeconds,placeOrbs} from '../web/ghess/rules.js';
 
 // Analysis must never affect moves, scores or ratings.
 const prizeOn=(frame,from,to)=>frame.orbs.includes(to)?{points:1,seconds:bonusSeconds(frame.clock)}:null;
-export const labels=['Brilliant','Great','Best','Excellent','Good','Book','Forced','Inaccuracy','Mistake','Miss','Blunder','Checkmate'];
+export const labels=['Brilliant','Tricky','Great','Best','Excellent','Good','Book','Forced','Inaccuracy','Mistake','Miss','Blunder','Checkmate'];
 const pieceCost={p:1,n:3,b:3,r:5,q:9,k:0};
 // The named positions are chess.js 1.4.0 hashes of the CC0 Lichess ECO
 // collection. Identify transpositions by position, including castling rights.
@@ -93,6 +93,14 @@ function insight(board,move){
  const subjects=board.board().flat().filter(p=>p&&p.color!==color);
  const king=subjects.find(p=>p.type==='k');
  const attacks=p=>board.attackers(p.square,color).includes(to);
+ // A fork has to threaten two targets with the same piece. A defended
+ // target only counts if the exchange itself would win material.
+ const forks=subjects.filter(p=>attacks(p)&&(p.type==='k'||pieceCost[p.type]>pieceCost[type]||
+  (pieceCost[p.type]>=3&&!board.isAttacked(p.square,p.color))));
+ if(type!=='k'&&forks.length>=2){
+  const [a,b]=forks.sort((a,b)=>(pieceCost[b.type]||100)-(pieceCost[a.type]||100));
+  return {trap:true,text:'The '+names[type]+' on '+to+' forks the '+names[a.type]+' on '+a.square+' and the '+names[b.type]+' on '+b.square+'.',targets:[a.square,b.square]};
+ }
  if(board.inCheck()&&king&&attacks(king)){
   return {text:'The '+names[type]+' on '+to+' checks the king on '+king.square+'.',targets:[king.square]};
  }
@@ -110,7 +118,7 @@ function insight(board,move){
     if(board.get(sq))line.push({sq,...board.get(sq)});
    }
    if(line.length!==1||line[0].color===color||line[0].type==='k'||target.type==='q'&&line[0].type==='q')continue;
-   return {text:'The '+names[type]+' pins the '+names[line[0].type]+' on '+line[0].sq+' to the '+names[target.type]+'.',targets:[target.square]};
+   return {trap:pieceCost[line[0].type]>=3&&pieceCost[line[0].type]>pieceCost[type],text:'The '+names[type]+' pins the '+names[line[0].type]+' on '+line[0].sq+' to the '+names[target.type]+'.',targets:[target.square]};
   }
  }
  const threats=subjects.filter(p=>p.type!=='k'&&pieceCost[p.type]>pieceCost[type]&&attacks(p)).sort((a,b)=>pieceCost[b.type]-pieceCost[a.type]);
@@ -195,6 +203,7 @@ function classify({m,best,played,second,forced,mate,winning,missedRace,losesRace
  if(!exact&&gap>=.14)return ['Mistake','Your opponent gets a much stronger position.'];
  if(!exact&&gap>=.065)return ['Inaccuracy','A stronger continuation was available.'];
  if(exact&&played>=-50&&second&&second.cp<300&&offeredMaterial(after,m))return ['Brilliant','A sound material sacrifice. Taking the offered piece still leaves compensation.'];
+ if(!m.book&&m.insight?.trap&&played>=-50&&(exact||best.cp-played<=25))return ['Tricky',m.insight.text];
  if(exact&&onlyWin&&played>=-120)return ['Great','You found a critical move. The next choice is much weaker.'];
  if(m.book)return ['Book',m.book+' · This move reaches a known opening position.'];
  if(exact)return ['Best','This is the top move at the depth searched.'];

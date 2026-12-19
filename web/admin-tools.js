@@ -87,7 +87,12 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
     text.textContent=r.name+' · '+new Date(r.created).toLocaleString()+' — '+r.reason;
     view.textContent='View player';view.type='button';view.className='outline';view.onclick=()=>lookupPlayers(r.target,true);
     done.textContent='Mark reviewed';done.type='button';done.className='primary';done.onclick=()=>loadReports(r.id);
-    line.append(text,view,done);body.append(line);
+    line.append(text,view);
+    if(r.replay){
+     const link=document.createElement('a');link.className='outline';link.target='_blank';link.rel='noopener';
+     link.href='/review#report-'+r.id;link.textContent='Review game';line.append(link);
+    }
+    line.append(done);body.append(line);
    }
   }catch(e){body.textContent=e.message;}
  }

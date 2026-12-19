@@ -1,6 +1,6 @@
 import {replay,parseLine,gradeMove} from './move-grades.js';
 
-export function stockfish(signal,deep,{source,variations=2}={}){
+export function stockfish(signal,deep,{source,variations=2,elo}={}){
  const worker=new Worker(source||(deep?'/ghess/analysis/stockfish-18-single.js':'/ghess/analysis/stockfish-18-lite-single.js'));
  let waiting=null,stopped=false;
  function close(){
@@ -37,6 +37,10 @@ export function stockfish(signal,deep,{source,variations=2}={}){
    await command('uci',line=>line==='uciok'?true:undefined,deep?120000:45000);
    worker.postMessage('setoption name Hash value '+(deep?64:16));
    worker.postMessage('setoption name MultiPV value '+variations);
+   if(elo){
+    worker.postMessage('setoption name UCI_LimitStrength value true');
+    worker.postMessage('setoption name UCI_Elo value '+elo);
+   }
    worker.postMessage('ucinewgame');
    await command('isready',line=>line==='readyok'?true:undefined);
   },
@@ -49,6 +53,7 @@ export function stockfish(signal,deep,{source,variations=2}={}){
    return command(go,line=>{
     if(line.startsWith('bestmove ')){
      const best=line.split(' ')[1],rows=[...byDepth.values()].reverse();
+     if(elo&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best))return [{pv:[best]}];
      const matching=rows.filter(row=>row[0]?.pv[0]===best);
      const complete=matching.find(row=>row[1]&&row[0].pv[0]!==row[1].pv[0]);
      return (complete||matching[0]||rows.find(row=>row[0])||[]).filter(Boolean);

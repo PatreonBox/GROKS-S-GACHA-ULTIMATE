@@ -110,7 +110,7 @@ export async function playerNotifications(db,player,body){
  }
  const {results}=await db.prepare(`WITH unread AS (
   SELECT COUNT(*) AS count FROM game_notifications WHERE player_id=? AND read_at IS NULL
- ) SELECT unread.count AS unread,n.id,n.wiki_target,n.clan_name,n.clan_detail,CASE WHEN n.clan_event IS NOT NULL THEN n.clan_event WHEN n.wiki_event IS NOT NULL THEN n.wiki_event WHEN gift.notification_id IS NOT NULL THEN 'thanks-for-playing'
+ ) SELECT unread.count AS unread,n.id,n.wiki_target,n.clan_name,n.clan_detail,b.report,CASE WHEN b.report IS NOT NULL THEN 'ghess-report' WHEN n.clan_event IS NOT NULL THEN n.clan_event WHEN n.wiki_event IS NOT NULL THEN n.wiki_event WHEN gift.notification_id IS NOT NULL THEN 'thanks-for-playing'
   WHEN boost.notification_id IS NOT NULL THEN 'booster-gift'
   WHEN n.friend_event IS NOT NULL THEN n.friend_event WHEN n.referral_bonus IN (3,5) THEN 'invite-gift'
   WHEN n.referral_bonus>=15 AND n.referral_bonus%15=0 THEN 'invite-adjustment'
@@ -118,6 +118,7 @@ export async function playerNotifications(db,player,body){
   CASE WHEN n.referral_bonus>0 THEN CASE WHEN json_extract(p.wallet,'$.profileHidden')=1 THEN NULL ELSE d.username END
    ELSE COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias) END AS player_name
   FROM unread LEFT JOIN game_notifications n ON n.player_id=?
+  LEFT JOIN game_board_reports b ON b.notification_id=n.id
   LEFT JOIN game_thanks_gifts gift ON gift.notification_id=n.id
   LEFT JOIN game_booster_gifts boost ON boost.notification_id=n.id
   LEFT JOIN game_trades t ON t.trade_id=n.trade_id
@@ -128,6 +129,6 @@ export async function playerNotifications(db,player,body){
   LEFT JOIN game_scores s ON p.player_id=s.player_id
   ORDER BY n.id DESC LIMIT ?`).bind(player,player,pageSize).all();
  return {unread:results[0]?.unread||0,list:results.filter(row=>row.id!==null).map(row=>({
-  id:row.id,kind:row.kind,...(row.clan_detail?{clanDetail:row.clan_detail}:{}),...(row.wiki_target?{wikiTarget:row.wiki_target}:{}),...(row.referral_bonus?{amount:row.referral_bonus}:{}),tradeId:row.trade_id,createdAt:row.created_at,read:row.read_at!==null,playerName:row.clan_name??row.player_name
+  id:row.id,kind:row.kind,...(row.report?{report:row.report}:{}),...(row.clan_detail?{clanDetail:row.clan_detail}:{}),...(row.wiki_target?{wikiTarget:row.wiki_target}:{}),...(row.referral_bonus?{amount:row.referral_bonus}:{}),tradeId:row.trade_id,createdAt:row.created_at,read:row.read_at!==null,playerName:row.clan_name??row.player_name
  }))};
 }

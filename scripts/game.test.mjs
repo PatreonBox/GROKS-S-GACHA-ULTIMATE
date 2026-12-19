@@ -7792,3 +7792,19 @@ test('The house film cracks the panel in stages, splits both keyboard halves and
   }
  }
 });
+
+test('Prism RGB is embedded at the front of the desk and animates with the tower even when idle',async()=>{
+ const {makeKingdomComputer,animateKingdomComputer}=await import('../web/kingdom-computer-art.js');
+ const station=makeKingdomComputer(3),strip=station.getObjectByName('computer-rgb'),fans=station.getObjectByName('computer-fans');
+ assert.equal(fans.parent.name,'computer-unit');
+ strip.geometry.computeBoundingBox();
+ const {min,max}=strip.geometry.boundingBox;
+ assert.ok(min.z<.152&&max.z>=.152&&max.z<.156&&min.y>.39&&max.y<.46);
+ const colors=m=>Array.from(m.geometry.attributes.color.array);
+ const a=colors(strip),b=colors(fans);
+ animateKingdomComputer(station,null,2);
+ assert.notDeepEqual(colors(strip),a);assert.notDeepEqual(colors(fans),b);
+ animateKingdomComputer(station,null,7,0,true);
+ assert.deepEqual(colors(strip),a);assert.deepEqual(colors(fans),b);
+ assert.equal(makeKingdomComputer(2).getObjectByName('computer-rgb'),undefined);
+});

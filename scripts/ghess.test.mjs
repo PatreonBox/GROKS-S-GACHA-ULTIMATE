@@ -94,7 +94,7 @@ async function accounts(t){
  const id=who=>sqlite.prepare('SELECT player_id FROM game_profiles WHERE owner=?').get('discord:'+who).player_id;
  const level=(who,target)=>sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.playerXp',?) WHERE player_id=?").run(playerXpAtLevel(target),id(who));
  level(owner,5);
- return {fetch,DB,id,level};
+ return {fetch,DB,id,level,sqlite};
 }
 async function content(res){
  const bytes=Buffer.from(await res.arrayBuffer());
@@ -117,7 +117,7 @@ test('Only the owner gets tools. Discord players need the Puzzle unlock for the 
  assert.equal((await fetch(normal,'/api/game?view=ghess',{op:'read'})).status,403);
  assert.equal((await fetch(normal,'/ghess/board.js')).status,404);
  level(normal,5);
- for(const path of ['board.js','pieces.js','board.css','banter.js','art/bq.webp','art/gain.webp','invite.js','capture.mp3','move.mp3','mate.mp3','review-sprites.webp',...labels.map(label=>'grades/'+label.toLowerCase()+'.png')]){
+ for(const path of ['board.js','pieces.js','board.css','banter.js','art/bq.webp','art/gain.webp','invite.js','capture.mp3','move.mp3','mate.mp3','review-sprites.webp','controls.js','coach.js','grades/groks.webp',...labels.map(label=>'grades/'+label.toLowerCase()+(label==='Tricky'?'.webp':'.png'))]){
   assert.equal((await fetch(undefined,'/ghess/'+path)).status,404);
   const res=await fetch(normal,'/ghess/'+path);
   assert.equal(res.status,200,path);
@@ -270,7 +270,7 @@ test('Ladder starts at 400 once for legacy game saves and rolls a strength in ea
 
 test('Review only replays finished legal games and validates opening, mate, miss, forced move and blunder grades',async()=>{
  const uci=(cp,...pv)=>({cp,pv,depth:12});
- assert.equal(new Set(labels).size,12);
+ assert.equal(new Set(labels).size,13);
  assert.equal(parseLine('info depth 10 multipv 2 score cp -26 nodes 8839 pv d7d5 c4d5').cp,-26);
  assert.equal(parseLine('info depth 12 multipv 1 score mate -3 pv f3e5 e8e7').cp,-29997);
  assert.equal(parseLine('info depth 12 score cp 15 upperbound pv c7c6'),null);
@@ -414,7 +414,7 @@ test('Direct puzzle links resolve only when the account has that game',()=>{
 });
 test('Replay uses the supplied grade art on every move, with orientation-aware vectors and special square markers',()=>{
  for(const label of labels){
-  assert.ok(mark(label).includes('/grades/'+label.toLowerCase()+'.png'));
+  assert.ok(mark(label).includes(label==='Excellent'?'/play/excellent.png':'/grades/'+label.toLowerCase()+(label==='Tricky'?'.webp':'.png')));
   assert.notEqual(gradeTint(label),gradeTint('pending'));
  }
  assert.equal(evaluation(-52),'-0.52');
@@ -501,4 +501,74 @@ test('Creator practice favors close sacrifices, protects mates and grades each t
   assert.equal(step.move.uci,code);
   assert.equal(step.label,'Brilliant');
  }
+});
+
+import {planMove,preview,nextPlan} from '../web/ghess/plans.js';
+import {creators,portrait} from '../web/ghess/roster.js';
+import {playerNotifications} from '../server/game-notifications.mjs';
+
+test('Tricky recognizes a sound knight fork and never rescues a losing fork',async()=>{
+ const g=play(fresh(),'b1c3 e7e5 c3b5 d8h4 b5c7');
+ const record=replay({...g,end:{reason:'Resignation',winner:'w'}});
+ const lines=[{cp:290,pv:['b5c7'],depth:14}];
+ const grade=await gradeMove(record,4,lines,[{cp:-290,pv:['e8d8']}]);
+ assert.equal(grade.label,'Tricky');
+ assert.deepEqual(record.moves[4].insight.targets.sort(),['a8','e8']);
+ assert.equal((await gradeMove(record,4,[{cp:200,pv:['b5c3']}],[{cp:460,pv:['e8d8']}])).label,'Blunder');
+ assert.equal(creators.groks.rating,2500);
+ assert.equal(portrait('groks'),'/ghess/grades/groks.webp');
+});
+
+test('Projected castling moves the rook and supports chaining and canceling dependent moves',()=>{
+ for(const side of ['w','b']){
+  const r=side==='w'?'1':'8',king='e'+r,rook='h'+r,to='g'+r,start={[king]:side+'k',[rook]:side+'r'};
+  const queue=[planMove(start,side,king,to)];
+  const projected=preview(start,queue);
+  assert.equal(projected['f'+r],side+'r');
+  assert.equal(projected[rook],undefined);
+  queue.push(planMove(projected,side,'f'+r,king));
+  assert.equal(preview(start,queue)[king],side+'r');
+  assert.equal(start[rook],side+'r');
+  assert.equal(planMove(start,side,king,to,'-'),undefined);
+  assert.equal(planMove({...start,['f'+r]:side+'b'},side,king,to),undefined);
+  const invalid=[...queue];assert.equal(nextPlan(invalid,start,[]),undefined);assert.equal(invalid.length,0);
+  assert.equal(nextPlan(queue,start,[king+to]).to,to);
+  assert.equal(nextPlan(queue,projected,['f'+r+king]).to,king);
+ }
+ const start={a7:'wp',e5:'wp',d5:'bp'};
+ const projected=preview(start,[planMove(start,'w','a7','a8'),planMove(start,'w','e5','d6')]);
+ assert.deepEqual(projected,{a8:'wq',d6:'wp'});
+});
+
+test('Ghess reports use the real opponent, notify only the owner in-game, preserve the final line and keep it private',async t=>{
+ const {fetch,level,id,DB,sqlite}=await accounts(t);
+ const foe='10000000000000008',endpoint='/api/game?view=fair-play';
+ await fetch(foe,'/api/game');level(foe,5);level(normal,5);
+ const cmd=async(who,body)=>(await fetch(who,'/api/game?view=ghess',body)).json();
+ const {invite}=await cmd(foe,{...opts,op:'invite',previous:null});
+ const {game}=await cmd(normal,{op:'join',code:invite.code});
+ const report={op:'chess',id:game.id,category:'Cheating',details:'Please review these moves.',target:id(owner)};
+ assert.equal((await fetch(owner,endpoint,report)).status,404);
+ assert.equal((await fetch(normal,endpoint,{...report,id:crypto.randomUUID()})).status,404);
+ assert.equal((await fetch(normal,endpoint,report)).status,200);
+ assert.equal((await fetch(normal,endpoint,report)).status,429);
+ const {reports:[row]}=await (await fetch(owner,endpoint,{op:'list'})).json();
+ assert.equal(row.target,id(foe));assert.equal(row.replay,row.id);
+ const view={op:'game',id:row.id};
+ assert.equal((await fetch(normal,endpoint,view)).status,403);
+ assert.equal((await fetch(foe,endpoint,view)).status,403);
+ const notice=(await playerNotifications(DB,id(owner))).list.find(n=>n.report===row.id);
+ assert.equal(notice.kind,'ghess-report');
+ await cmd(foe,{op:'move',id:game.id,ply:0,from:'e2',to:'e4'});
+ await cmd(normal,{op:'resign',id:game.id,ply:1});
+ await cmd(normal,{...opts,op:'start',previous:game.id});
+ const {match}=await (await fetch(owner,endpoint,view)).json();
+ assert.equal(match.moves[0].san,'e4');assert.equal(match.end.reason,'Resignation');
+ assert.equal(match.side,'b');assert.equal(match.opponent,undefined);
+ assert.equal(match.players.b.role,'Reporter');
+ assert.equal(match.players.w.role,'Reported');
+ assert.equal((await playerNotifications(DB,id(foe))).list.some(n=>n.report),false);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM game_bug_reports').get().n,0);
+ assert.equal((await fetch(owner,endpoint,{op:'review',id:row.id})).status,200);
+ assert.equal((await (await fetch(owner,endpoint,view)).json()).match.fen,match.fen);
 });

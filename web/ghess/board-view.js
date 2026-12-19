@@ -26,11 +26,11 @@ export function squares({theme,cube,match,glyph},bottom,preview=false,frame=null
    if(frame){
     const key=initial[sq],piece=key?glyph(key,'',match.cubes?.[key[0]]||'1'):'';
     const lean=key?.[1]==='b'?bishopLean({moves:match.moves.slice(0,ply+1)},sq,bottom):0;
-    const role=squareTrace(sq,last);
+    const role=last&&squareTrace(sq,last);
     const highlight=role?' data-trace="'+role+'"':'';
     return '<div data-square="'+sq+'" style="--lean:'+lean+'deg"'+highlight+cell+'>'+content+piece+'</div>';
    }
    if(preview)return '<div'+cell+'>'+content+(initial[sq]?glyph(initial[sq],'',initial[sq][0]===bottom?cube:'1'):'')+'</div>';
    return '<button type="button" data-sq="'+sq+'"'+cell+'>'+content+'</button>';
-  }).join('')}${frame?trace(last,bottom,last.insight):''}</div></div>`;
+  }).join('')}${frame&&last?trace(last,bottom,last.insight):''}</div></div>`;
  }

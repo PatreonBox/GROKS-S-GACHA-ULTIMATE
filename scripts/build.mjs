@@ -107,7 +107,7 @@ const shared=await build({entryPoints:['client/shared-review.js'],bundle:true,wr
 const spectatorPaths=text=>text.replaceAll('/ghess/art/','/review-assets/art/')
  .replaceAll('/ghess/grades/','/review-assets/grades/').replaceAll('/ghess/review-sprites.webp','/review-assets/review-sprites.webp');
 for(const [route,asset] of Object.entries(assets)){
- if((route.startsWith('/ghess/grades/')&&route.endsWith('.png'))||/^\/ghess\/art\/[wb][prqnb]\.webp$/.test(route)||
+ if((route.startsWith('/ghess/grades/')&&/\.(png|webp)$/.test(route))||/^\/ghess\/art\/[wb][prqnb]\.webp$/.test(route)||
   route==='/ghess/review-sprites.webp')assets[spectatorPaths(route)]=asset;
 }
 pack('/review-assets/board.css','text/css','br',brotliCompressSync(Buffer.from(spectatorPaths(fs.readFileSync('web/ghess/board.css','utf8')))));
@@ -115,6 +115,11 @@ pack('/review.js','text/javascript','br',brotliCompressSync(Buffer.from(spectato
 assets['/review']=assets['/review.html'];
 
 // Analysis runs locally after the match. Never send the game to an engine API.
+for(const entry of ['controls','coach']){
+ const chunk=await build({entryPoints:['client/ghess-'+entry+'.js'],bundle:true,write:false,
+  platform:'browser',format:'esm',target:'es2022',external:['/cube-catalog.js'],minify:true});
+ pack('/ghess/'+entry+'.js','text/javascript','br',brotliCompressSync(chunk.outputFiles[0].contents));
+}
 const analysisPath='/ghess/analysis/';
 const analysis=await build({entryPoints:['client/game-analysis.js'],bundle:true,write:false,
  platform:'browser',format:'esm',target:'es2022',minify:true});

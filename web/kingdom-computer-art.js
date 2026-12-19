@@ -41,9 +41,10 @@ function furnitureParts(){
 const plastic='#d6cfaa',lightPlastic='#e8e0c2',aged='#b7ae8d',graphite='#454a48';
 const oak='#9c6245',oakEdge='#c68a57',metal='#566262',rubber='#363e40';
 
+const deskFront=.152,deskDepth=.598;
 function makeDesk(parts,upgraded){
  const {box}=parts,seatX=upgraded?-.105:0;
- box(oak,0,.425,-.147,1.04,.072,.598,.012);
+ box(oak,0,.425,deskFront-deskDepth/2,1.04,.072,deskDepth,.012);
  box(oakEdge,0,.450,.143,1.034,.02,.014,.003);
  for(const side of [-1,1]){
   const x=side*.454;
@@ -154,15 +155,16 @@ function makeMonitor(parts,upgraded,pro){
   box('#16213b',x,.477,-.202,.31,.034,.21,.012);
   box('#344364',x,.555,-.18,.079,.17,.052,.006);
   box('#243154',.286,.69,-.207,.185,.439,.346,.012);
+  for(const z of [-.34,-.076])box('#101932',.286,.466,z,.156,.014,.048,.003);
   box('#101932',.286,.69,-.031,.17,.42,.014,.005);
-  for(const [y,color] of [[.61,'#42ebff'],[.775,'#b178ff']]){
-   cylinder(color,.286,y,-.017,.074,.074,.011,Math.PI/2,20);
+  for(const y of [.61,.775]){
+   cylinder('#282e4e',.286,y,-.018,.074,.074,.016,Math.PI/2,32);
    cylinder('#111832',.286,y,-.010,.062,.062,.009,Math.PI/2,20);
    for(let i=0;i<6;i++){
     const a=i*Math.PI/3;
     add(new THREE.BoxGeometry(.018,.041,.006),'#5c76aa',.286+Math.sin(a)*.034,y+Math.cos(a)*.034,-.004,0,0,-a+.4);
    }
-   cylinder(color,.286,y,-.001,.018,.018,.005,Math.PI/2);
+   cylinder('#17203d',.286,y,-.001,.018,.018,.007,Math.PI/2);
   }
   box('#42ebff',.286,.886,-.02,.10,.01,.01);
   box(casing,x,centreY,front-.025,w+.019,h+.009,.06,.012);
@@ -306,6 +308,43 @@ function makeRageSparks(){
  return sparks;
 }
 
+// The diffuser is inset into the oak lip. Keep the case lights on the
+// computer and the strip on the desk so each follows its own animation.
+function prismLights(station){
+ const unit=station.getObjectByName('computer-unit');
+ function light(parent,name,geometry,phase){
+  const pos=geometry.attributes.position,colors=new THREE.BufferAttribute(new Float32Array(pos.count*3),3);
+  geometry.setAttribute('color',colors);
+  const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true}));
+  mesh.name=name;parent.add(mesh);
+  const offsets=Array.from({length:pos.count},(_,i)=>phase(pos.getX(i),pos.getY(i)));
+  const tint=new THREE.Color();
+  return time=>{
+   for(let i=0;i<pos.count;i++){
+    tint.setHSL((time+offsets[i]+2)%1,.98,.64,THREE.SRGBColorSpace);
+    colors.setXYZ(i,tint.r,tint.g,tint.b);
+   }
+   colors.needsUpdate=true;
+  };
+ }
+ const strip=light(station,'computer-rgb',new THREE.BoxGeometry(.934,.011,.005,36).translate(0,.439,deskFront),x=>x+.5);
+ const rims=[];
+ for(const y of [.61,.775]){
+  rims.push(new THREE.RingGeometry(.062,.072,32).translate(.286,y,-.0095),
+   new THREE.CircleGeometry(.012,20).translate(.286,y,.0028));
+ }
+ const fans=light(unit,'computer-fans',mergeGeometries(rims),(x,y)=>Math.atan2(y-(y>.69?.775:.61),x-.286)/turn+(y>.69?.5:0));
+ for(const geo of rims)geo.dispose();
+ let last;
+ function update(seconds){
+  const tick=Math.floor(seconds*30);
+  if(tick===last)return;
+  last=tick;strip(tick/165);fans(tick/165);
+ }
+ update(0);
+ return update;
+}
+
 export function makeKingdomComputer(level=1){
  const upgraded=level>=2,station=new THREE.Group(),parts=furnitureParts();
  const seatX=makeDesk(parts,upgraded);
@@ -313,9 +352,7 @@ export function makeKingdomComputer(level=1){
  makeChair(chair,seatX,upgraded);
  makeKeyboard(keys,seatX,upgraded);
  const screen=makeMonitor(monitor,upgraded,level===3);
- if(level===3){
-  for(let i=0;i<5;i++)parts.box(['#4bfaff','#3283ff','#974aff','#eb64dc','#ff9278'][i],(i-2)*.18,.449,.231,.18,.013,.012);
- }
+ if(level===3)parts.box('#192139',0,.439,deskFront-.003,.965,.022,.009,.003);
  const seat=new THREE.Group();seat.name='computer-seat';
  seat.position.set(seatX,upgraded?.315:.288,.36);
  seat.rotation.y=Math.PI;seat.scale.setScalar(.26);
@@ -327,6 +364,7 @@ export function makeKingdomComputer(level=1){
   const emotion=makeEmotion(type);
   emotion.position.set(seatX+.19,.73,.352);station.add(emotion);
  }
+ if(level===3)rigFor(station).rgb=prismLights(station);
  return station;
 }
 
@@ -566,6 +604,7 @@ function rigFor(station){
 // are elapsed gameplay time. Seeds consistently vary reactions between residents.
 export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion=false,state={}){
  const rig=rigFor(station),screen=rig.screen.userData;
+ rig.rgb?.(reducedMotion||!Number.isFinite(seconds)?0:Math.max(0,seconds));
  rig.keyboard.position.y=0;rig.keyboard.rotation.z=0;
  if(state.damage?.createRig){
   rig.take??=state.damage.createRig({THREE,station,rig,art:damageRig(station,rig),furnitureParts,sit});

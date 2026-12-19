@@ -7,7 +7,10 @@ import {createVoice} from './banter.js';
 import {gdText} from '../gd-text.js';
 import {ico} from '../icons.js';
 import {gameSession} from '../game-client.js';
+import * as release from './creators.js';
+import {client,historyReader,explore} from './controls.js';
 import {audioPercent,onAudioLevels,toggleAudioChannel} from '../audio-levels.js';
+import {lowDetail,ultraPerformance} from '../render-quality.js';
 import {equippedLook,lookClasses} from '../profile-cosmetics.js';
 
 const format=ms=>{
@@ -73,20 +76,30 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  const profile=session.playerProfile||{},style=lookClasses(equippedLook(session.wallet||{}));
  const cube=equippedCube(session.wallet||{}).kit;
  const fx=makeSounds(dialog,sound),listeners=new AbortController(),voice=createVoice();
+ const trial=release,bots=trial?.all||rivals,narrate=trial?.narrator();
+ const pref=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('ghess-'+key))??fallback}catch{return fallback}};
+ const prefs={review:!!pref('review',false),targets:!!pref('targets',true),premoves:!!pref('premoves',true)};
+ const plans=[];
+ let settling=false,replyInFlight=null;
+ if(!Object.hasOwn(bots,difficulty))difficulty='normal';
+ dialog.classList.toggle('gh-trial',!!trial);
  const opts={mode:'classic',opponent:'bot',side:'w',clock:'3+2',difficulty};
  const q=sel=>dialog.querySelector(sel);
+ if(trial)dialog.ghPortrait=trial.face;
+ const transfer=client(session,prefs,guest,listeners.signal);
+ dialog.explore=explore;
  const grades=annotations(dialog);
  let returnView='setup';
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const reduced=ultraPerformance()||matchMedia('(prefers-reduced-motion: reduce)').matches;
  let state,match,pos={},cells=new Map(),selected,busy=false,queued=false,flipped=false,view='setup',pending,expired=false;
  let clockMark=0,serverNow=0,lastTick=11,drag=null,dialogSheet=null;
  let theme=preferredBoard(),invite,banter=true,line='',polling=false,nextPoll=0;
  const glyph=(key,extra='',kit)=>'<span class="gh-man '+extra+'" data-piece="'+key+'">'+pieceArt(key[1],key[0],kit??(view==='board'?match?.cubes?.[key[0]]:cube))+'</span>';
- const botName=()=>rivals[match.difficulty].level;
+ const botName=()=>bots[match.difficulty]?.level||'Bot';
  const foe=()=>match.opponent?.name||botName();
  const theirRating=()=>match.opponent?.rating??state.bots[match.difficulty];
  const controlsFull=document.fullscreenEnabled&&!document.fullscreenElement?'<button data-full class="gh-icon" aria-label="Toggle full screen">'+expandIcon+'</button>':'';
- dialog.innerHTML=`<div class="gh-wrap"><header class="gh-head"><button data-back class="gh-icon" aria-label="Back to Games">${ico('exit')}</button><h2>${gdText('Ghess!','gold')}</h2><span data-clock-kind></span>
+ dialog.innerHTML=`<div class="gh-wrap"><header class="gh-head"><button data-back class="gh-icon" aria-label="Back to Games">${ico('exit')}</button><h2>${gdText('Ghess!','gold')}</h2><span data-clock-kind></span><span data-position-label></span>
   <div class="gh-quick">${controlsFull}<button data-sound class="gh-icon" aria-label="Toggle chess sounds">${ico('volume')}</button></div></header>
   <div class="gh-content"></div><div class="gh-problem" role="alert" hidden></div></div>`;
  const speaker=q('[data-sound]');
@@ -102,8 +115,40 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  dialog.addEventListener('close',unsubscribe,{once:true});
  document.addEventListener('gdlb-game-sound',syncSpeaker,{signal:listeners.signal});
  const root=q('.gh-content'),problem=q('.gh-problem'),label=q('[data-clock-kind]');
+ const arrows=trial?.arrowTool(root,listeners.signal);
+ const chat=trial?.chatBox({root,dialog,getGame:()=>match,foe,sheet,send,narrate});
+ const summary=()=>live.failed?'Tap to retry':match.moves.slice(-2).map((m,i,arr)=>m.san+' '+(live.grades[match.moves.length-arr.length+i]?.label||'…')).join(' · ');
+ const heard=new Set();let resumeAt=0;
+ const live=trial?.liveReview(()=>{
+  if(view!=='board'||!match||match.end||match.opponent||!prefs.review)return;
+  movesLog();positionMeter();
+  const rows=dialogSheet?.querySelector('.gh-moves');
+  if(rows){moveRows(rows,match.moves,live.grades,live.failed);markRows(rows)}
+  const last=q('[data-grade-summary]');
+  if(last)last.textContent=summary();
+ },(game,i,grade)=>{
+  if(!dialog.open||view!=='board'||game.id!==match?.id||!studying()||!trial.creator(game.difficulty))return;
+  if(i<resumeAt||heard.has(i)||i<match.moves.length-2||match.moves[i]?.san!==game.moves[i]?.san)return;
+  heard.add(i);
+  speak(narrate(match,'grade',{...match.moves[i],label:grade.label}));
+ });
+ const reaction=(g,rating,event,move)=>trial?.creator(g.difficulty)?narrate(g,event,move):voice(g,rating,event,move);
+ const studying=()=>!!(trial&&prefs.review&&match&&!match.opponent&&!match.end);
+ function preferences(){
+  const locked=view!=='setup';
+  const practice=locked?!match?.opponent:opts.opponent==='bot';
+  return trial.setting('targets','Legal dots',prefs.targets,locked)+trial.setting('premoves','Premoves',prefs.premoves,locked)+
+   (practice?trial.setting('review','Move review each turn',prefs.review,locked):'');
+ }
+ dialog.onchange=e=>{
+  const key=e.target.dataset.pref;if(!trial||!Object.hasOwn(prefs,key))return;
+  if(view!=='setup'||busy){e.target.checked=prefs[key];return}
+  prefs[key]=e.target.checked;
+  try{localStorage.setItem('ghess-'+key,JSON.stringify(prefs[key]))}catch{}
+
+ };
  const announce=message=>{const el=q('[data-status]');if(el)el.textContent=message};
- const delay=()=>reduced?0:205;
+ const delay=()=>reduced?0:lowDetail()?105:145;
  function report(error){
   problem.hidden=false;problem.textContent=error.message+' ';
   const retry=document.createElement('button');retry.className='outline';retry.textContent='Sync board';retry.onclick=()=>request('read');problem.append(retry);
@@ -117,73 +162,163 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   return type+' · '+seconds/60+' min'+(inc?' + '+inc+'s':'');
  }
  function setup(){
-  view='setup';invite=null;pending=null;label.textContent='Geometry Chess';
+  view='setup';plans.length=0;
+  for(const k of Object.keys(prefs))prefs[k]=!!pref(k,k!=='review');
+  q('[data-position-label]').textContent='';invite=null;pending=null;arrows?.reset();live?.stop();label.textContent='Geometry Chess';
   const {rating,wins,losses,draws}=state;
   const bottom=opts.side==='b'?'b':'w';
   root.innerHTML=`<div class="gh-setup gh-layout">
    <div class="gh-preview">${squares(bottom,true)}</div>
    <div class="gh-panel">
     <div class="gh-record"><strong>${geloIcon()}${gdText(rating+' Gelo','gold')}</strong>${match?.end&&match.moves.length?'<button class="gh-last-review" data-review>Last review</button>':'<span>'+wins+' wins · '+draws+' draws · '+losses+' losses</span>'}</div>
-    <div class="gh-switch gh-rival" role="group" aria-label="Opponent">${option('opponent','bot','Play a bot',opts.opponent)}${option('opponent','friend',ico('roomFriends')+' Invite a friend',opts.opponent)}</div>
-    ${opts.opponent==='friend'?'<p class="gh-info">Create a link for a friend who has unlocked Puzzle Games. Both players play for Gelo. The clock starts when they join.</p>':`<div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>`}
+    <div class="gh-switch gh-rival" role="group" aria-label="Opponent">${option('opponent','bot',trial?'Bots':'Play a bot',opts.opponent)}${option('opponent','friend',ico('roomFriends')+(trial?' Friend':' Invite a friend'),opts.opponent)}${trial?option('opponent','quick','Quick match',opts.opponent):''}</div>
+    ${opts.opponent==='quick'?'<p class="gh-info">Find a player on the same clock. After 12 seconds you’ll practice against a creator near your Gelo.</p>':opts.opponent==='friend'?'<p class="gh-info">Create a link for a friend who has unlocked Puzzle Games. Both players play for Gelo. The clock starts when they join.</p>':trial?trial.choices(opts.difficulty)+(trial.creator(opts.difficulty)?'<p class="gh-practice-note">Creator practice · Your Gelo stays the same.</p>':''):`<div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>`}
     <div class="gh-field"><h3>Board style</h3>${themeRow()}</div>
-    <div class="gh-field"><h3>Play as</h3><div class="gh-switch gh-sides">${['w','random','b'].map(c=>option('side',c,c==='random'?'Random':glyph(c+'p')+sideName(c),opts.side)).join('')}</div></div>
+    ${opts.opponent==='quick'?'':`<div class="gh-field"><h3>Play as</h3><div class="gh-switch gh-sides">${['w','random','b'].map(c=>option('side',c,c==='random'?'Random':glyph(c+'p')+sideName(c),opts.side)).join('')}</div></div>`}
+    ${trial?'<div class="gh-prefs">'+preferences()+'</div>':''}
     <button type="button" class="gh-clock-select" data-clocks>${ico('roomTime')}<span>${clockText(opts.clock)}</span><small>Change</small></button>
-    <div class="gh-start"><button class="gh-icon" data-guide aria-label="How to play">${ico('info')}</button><button type="button" data-begin>${ico('gamePlay')}${gdText(opts.opponent==='friend'?'Create link':'Play')}</button></div>
+    <div class="gh-start"><button class="gh-icon" data-guide aria-label="How to play">${ico('info')}</button><button type="button" data-begin>${ico('gamePlay')}${gdText(opts.opponent==='friend'?'Create link':opts.opponent==='quick'?'Find match':'Play')}</button></div>
    </div></div>`;
  }
  function waiting(){
-  view='waiting';label.textContent=clockText(invite.clock);
-  const link=new URL('/?enter=1#challenge/'+invite.code,location.origin);
+  view='waiting';q('[data-position-label]').textContent='';label.textContent=clockText(invite.clock);
+  if(invite.quick){root.innerHTML=trial.searchPanel(label.textContent);tick();return}
+  const link=new URL('/ghess/play/challenge/'+invite.code,location.origin);
+  const local=false;
+  if(local)link.port=link.port==='4173'?'4174':'4173';
   root.innerHTML=`<div class="gh-wait gh-panel">${ico('roomFriends')}<h2>${gdText('Invite a friend','gold')}</h2>
-    <p>Give this link to one friend. The first person to accept plays ${invite.side==='random'?'a random side':sideName(other(invite.side))}.</p>
+    ${local?'<p>Open this link on this computer to play both sides.</p><button class="primary" data-other>Open second seat</button>':`<p>Give this link to one friend. The first person to accept plays ${invite.side==='random'?'a random side':sideName(other(invite.side))}.</p>`}
     <input readonly aria-label="Private invite link"><button data-copy>Copy link</button>
     <p role="status">Waiting for your friend · <span data-expiry></span></p>
     <button class="outline" data-cancel>Cancel invite</button></div>`;
+  if(local)q('[data-other]').onclick=()=>window.open(link.href,'_blank','noopener');
   q('input').value=link.href;tick();
  }
  function bar(side){
-  const human=side===match.side,bot=rivals[match.difficulty];
+  const human=side===match.side,bot=bots[match.difficulty];
   return `<div class="gh-player ${human?style:match.opponent?lookClasses(match.opponent.look):'gh-bot'}" data-side="${side}">
-   <div class="gh-face">${glyph(side+'p')}${!human&&!match.opponent?'<img src="/assets/faces/'+bot.art+'.webp" alt="">':''}</div>
+   <div class="gh-face">${glyph(side+'p')}${!human&&!match.opponent?trial?trial.icon(match.difficulty):'<img src="/assets/faces/'+bot.art+'.webp" alt="">':''}</div>
    <div class="gh-person"><strong></strong><small>${geloIcon()}<span></span></small></div>
    <div class="gh-score"></div><time></time></div>`;
  }
  function setNames(){
   for(const row of root.querySelectorAll('[data-side]')){
    const human=row.dataset.side===match.side;
-   row.querySelector('strong').textContent=human?profile.name||profile.username||'You':foe();
+   row.querySelector('strong').textContent=human?profile.name||profile.username||'You':foe()+(trial&&!match.opponent?' · Bot':'');
    const avatar=human?profile.avatarUrl:match.opponent?.avatarUrl;
    if(avatar){
     const img=new Image();img.alt='';img.src=avatar;img.onerror=()=>img.remove();row.querySelector('.gh-face').append(img);
    }
   }
  }
+ const readFrame=historyReader();
+ let browse=null;
+ const showing=()=>browse?.frame||match;
+ const atPly=()=>browse?.count??match.moves.length;
+ function timeline(){
+  return '<nav class="gh-timeline" aria-label="Move history">'+
+   [['first','Starting position','M5 4v16 M18 5l-8 7 8 7'],['prev','Previous move','M16 5l-8 7 8 7'],['next','Next move','M8 5l8 7-8 7']].map(([id,name,path],i)=>
+    (i===2?'<output data-steps></output>':'')+'<button type="button" data-seek="'+id+'" aria-label="'+name+'" title="'+name+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg></button>').join('')+
+    '<button type="button" data-seek="live" aria-label="Return to live position">Live</button></nav>';
+ }
+ function markRows(log){
+  if(!log||match.end)return;
+  const count=atPly();
+  const children=log.querySelectorAll(':scope > span, :scope > button');
+  children.forEach((item,i)=>{
+   if(item.tagName==='SPAN'){
+    item.tabIndex=0;item.setAttribute('role','button');
+    item.setAttribute('aria-label','Show '+(i%2?'Black':'White')+' move '+(1+(i>>1))+', '+match.moves[i].san);
+   }
+   item.dataset.showMove=String(i+1);
+   if(i+1===count)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
+  });
+  if(log.matches('.gh-log section')){
+   if(!browse)log.scrollTop=log.scrollHeight;
+   else if(!count)log.scrollTop=0;
+   else if(children[count-1]){
+    const a=log.getBoundingClientRect(),b=children[count-1].getBoundingClientRect();
+    if(b.top<a.top||b.bottom>a.bottom)log.scrollTop+=b.top-a.top-(a.height-b.height)/2;
+   }
+  }
+ }
+ function syncHistory(){
+  const nav=q('.gh-timeline');if(!nav)return;
+  const now=atPly(),end=match.moves.length;
+  q('.gh-match').classList.toggle('gh-past',!!browse);
+  nav.querySelector('[data-steps]').textContent=now+' / '+end;
+  for(const b of nav.querySelectorAll('button')){
+   const goLive=b.dataset.seek==='live';
+   b.disabled=goLive?!browse:b.dataset.seek==='next'?now>=end:!now;
+   if(goLive)b.textContent=browse?'Live +'+(end-now):'Live';
+  }
+ }
+ function seek(action){
+  if(view!=='board'||!match||match.end||pending||settling||!dialog.open)return;
+  const count=atPly(),length=match.moves.length;
+  const next=action==='first'?0:action==='prev'?Math.max(0,count-1):action==='next'?Math.min(count+1,length):action==='live'?length:Number(action);
+  if(!Number.isInteger(next)||next<0||next>length)return;
+  if(dialogSheet?.open&&dialogSheet.querySelector('.gh-moves'))dialogSheet.close();
+  if(next===count)return;
+  const last=showing().moves.at(-1);
+  cancelDrag();arrows?.clear();
+  try{browse=next===length?null:{count:next,frame:readFrame(match,next)}}catch{browse=null;announce('Move unavailable');return}
+  const focus=document.activeElement?.dataset?.showMove;
+  for(const cell of cells.values())for(const el of cell.querySelectorAll('.gh-man'))el.getAnimations().forEach(a=>a.cancel());
+  draw();refresh();
+  if(focus)q('.gh-log [data-show-move="'+focus+'"]')?.focus({preventScroll:true});
+  const step=next===count-1?last:next===count+1?showing().moves.at(-1):null;
+  if(step&&!reduced){
+   const f=next<count?step.to:step.from,t=next<count?step.from:step.to,dir=(flipped?other(match.side):match.side)==='w'?1:-1;
+   const dest=cells.get(t),size=dest.getBoundingClientRect();
+   const x=dir*(f.charCodeAt(0)-t.charCodeAt(0))*size.width,y=dir*(t[1]-f[1])*size.height;
+   dest.querySelector('.gh-man')?.animate([{transform:'translate3d('+x+'px,'+y+'px,0)'},{transform:'none'}],{duration:110,easing:'ease-out'});
+  }
+ }
+ dialog.addEventListener('click',e=>{
+  const el=e.target.closest('[data-seek],[data-show-move]');
+  if(!el||el.disabled||!match||match.end||view!=='board')return;
+  e.stopImmediatePropagation();seek(el.dataset.seek??el.dataset.showMove);
+ },{capture:true,signal:listeners.signal});
+ dialog.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||!dialog.open||view!=='board'||!match||match.end||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,select,textarea,[contenteditable="true"]'))return;
+  const chip=e.target.closest('[data-show-move]');
+  if(chip&&['Enter',' '].includes(e.key)){e.preventDefault();seek(chip.dataset.showMove);return}
+  if(dialogSheet?.open)return;
+  const dir={ArrowLeft:'prev',ArrowRight:'next',Home:'first',End:'live'}[e.key];
+  if(dir){e.preventDefault();e.stopPropagation();seek(dir)}
+ },{signal:listeners.signal});
+
  function controls(){
   return '<div class="gh-tools"><button data-guide>'+ico('info')+' Pieces</button><button data-history>'+ico('roomTime')+(match.end&&match.moves.length?' Review':' Moves')+'</button>'+
    (match.end?(guest?'<button data-back>Close</button>':'<button data-new>New game</button>'):'<button data-resign>'+ico('roomFlag')+' Resign</button>')+'</div>';
  }
  function board(){
-  view='board';selected=null;invite=null;
+  cancelDrag();view='board';selected=null;invite=null;
   const bottom=flipped?other(match.side):match.side;
   label.textContent=clockText(match.clock);
   root.innerHTML=`<div class="gh-match gh-layout">
    ${squares(bottom)}
    <div class="gh-panel">
     ${bar(other(bottom))}
-    ${match.opponent?'<div class="gh-online"><span>Private match</span><button data-report>Report cheating</button></div>':
+    ${chat?.enabled(match)?`<div class="gh-talk gh-messenger"><span data-message aria-live="polite"></span><button data-convo>Chat</button>${match.opponent?'<button data-report>Report</button>':''}</div>`:match.opponent?'<div class="gh-online"><span>Private match</span><button data-report>Report cheating</button></div>':
      '<div class="gh-talk"><span data-chat aria-live="polite"></span><button data-voice aria-label="Toggle bot chat"></button></div>'}
     <div class="gh-log"><div><b>Moves</b><span>White</span><span>Black</span></div><section></section></div>
+    ${match.end?'':timeline()}
     <div class="gh-strip"><div><strong data-status role="status"></strong><small data-detail></small></div>
+     ${trial?`<div class="gh-annotate"><button type="button" data-draw aria-label="Draw arrows" title="Draw arrows" aria-pressed="${arrows.drawing}"><svg viewBox="0 0 30 30"><path d="M5 25V10H23M16 3L24 10L16 17"/></svg></button><button type="button" data-coach aria-label="Board settings">${ico('settings')||'⚙'}</button></div>`:''}
      <button class="gh-icon" data-flip aria-label="Flip board">${ico('roomRepeat')}</button></div>
     ${bar(bottom)}
     ${controls()}
    </div></div>`;
+  if(trial)q('.gh-match .gh-board').insertAdjacentHTML('beforeend','<div class="gh-evalbar" role="meter" aria-label="White position" aria-valuemin="0" aria-valuemax="100"><i></i></div>');
   setNames();cells=new Map(Array.from(root.querySelectorAll('[data-sq]'),el=>[el.dataset.sq,el]));
-  draw();refresh();speak();
+  chat?.sync();draw();refresh();if(!trial)speak();
+  live?.update(match,studying());
  }
  function speak(text){
   if(match.opponent)return;
+  if(chat){if(text)chat.post('bot',text);return}
   if(text!==undefined)line=text;
   const el=q('[data-chat]');if(!el)return;
   const toggle=q('[data-voice]');toggle.textContent=banter?'Mute':'Chat on';
@@ -194,14 +329,15 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   const log=q('.gh-log section');if(!log)return;
   if(!match.moves.length)log.innerHTML='<p>Tap a piece, then a highlighted square. You can also drag.</p>';
   else if(match.end)grades.list(match,log);
+  else if(studying())moveRows(log,match.moves,live.grades,live.failed);
   else moveRows(log,match.moves);
-  log.scrollTop=log.scrollHeight;
+  if(match.end)log.scrollTop=log.scrollHeight;else {markRows(log);syncHistory()}
  }
  function gameReview(index){
   if(!match?.end||!match.moves.length)return;
   dialogSheet?.close();
   if(view==='review'){grades.choose(index);return}
-  returnView=view;view='review';label.textContent='Game review';
+  returnView=view;view='review';q('[data-position-label]').textContent='';label.textContent='Game review';
   const bottom=flipped?other(match.side):match.side;
   grades.review(match,root,index,(frame,move,ply)=>squares(bottom,true,frame,move,ply));
  }
@@ -209,28 +345,49 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   grades.leave();
   if(returnView==='setup')setup();else board();
  }
+ // A piece node is authoritative for one tile only. Never wait for an
+ // animation callback to remove a captured piece from the live board.
+ function reconcile(cell,man){
+  const men=cell.getElementsByClassName('gh-man');
+  let keep;
+  for(let i=men.length-1;i>=0;i--){
+   const el=men[i];
+   if(!keep&&man&&el.dataset.piece===man)keep=el;
+   else el.remove();
+  }
+  if(man&&!keep)cell.insertAdjacentHTML('beforeend',glyph(man));
+  return keep||men[0];
+ }
  function draw(){
-  const last=match.moves.at(-1);
+  const frame=showing(),last=frame.moves.at(-1),display=browse?pieces(frame.fen):planned();
   for(const [sq,cell] of cells){
-   const man=pos[sq],old=cell.querySelector('.gh-man');
-   if(old?.dataset.piece!==man){old?.remove();if(man)cell.insertAdjacentHTML('beforeend',glyph(man))}
-   if(man?.[1]==='b')cell.style.setProperty('--lean',bishopLean(match,sq,flipped?other(match.side):match.side)+'deg');
+   const man=display[sq];
+   if(browse)cell.setAttribute('aria-disabled','true');else cell.removeAttribute('aria-disabled');
+   reconcile(cell,man);
+   if(man?.[1]==='b')cell.style.setProperty('--lean',bishopLean(frame,sq,flipped?other(match.side):match.side)+'deg');
    cell.classList.toggle('gh-was',last?.from===sq||last?.to===sq);
-   cell.classList.toggle('gh-check',state.check&&man===match.turn+'k');
-   cell.classList.toggle('gh-orb',match.orbs.includes(sq)&&!man);
-   cell.setAttribute('aria-label',sq+(man?' '+sideName(man[0])+' '+names[man[1]]+' ('+roles[man[1]]+')':'')+(match.orbs.includes(sq)?' jump orb':''));
+   cell.classList.toggle('gh-check',(browse?frame.check:state.check)&&man===frame.turn+'k');
+   cell.classList.toggle('gh-orb',frame.orbs.includes(sq)&&!man);
+   const description=sq+(man?' '+sideName(man[0])+' '+names[man[1]]+' ('+roles[man[1]]+')':'')+(frame.orbs.includes(sq)?' jump orb':'');
+   if(cell.getAttribute('aria-label')!==description)cell.setAttribute('aria-label',description);
   }
   select(null);
+  if(trial)trial.paintPlans(cells,browse?[]:plans);
  }
  function select(sq){
   selected=sq;
+  const targets=sq&&!canPlan()&&(!trial||prefs.targets)?new Set(state.legal.filter(m=>m.startsWith(sq)).map(m=>m.slice(2,4))):null;
   for(const [key,cell] of cells){
-   const valid=sq&&state.legal.some(m=>m.startsWith(sq+key));
+   const valid=targets?.has(key);
    cell.classList.toggle('gh-selected',key===sq);
    cell.classList.toggle('gh-target',!!valid&&!pos[key]);cell.classList.toggle('gh-capture',!!valid&&!!pos[key]);
-   cell.setAttribute('aria-pressed',String(key===sq));
+   const pressed=String(key===sq);if(cell.getAttribute('aria-pressed')!==pressed)cell.setAttribute('aria-pressed',pressed);
   }
-  if(sq){
+  arrows?.show(flipped?other(match.side):match.side);
+  if(sq&&canPlan()){
+   const man=planned()[sq];announce('Premove · '+(roles[man?.[1]]||'Choose a piece'));
+   q('[data-detail]').textContent='Choose a destination';
+  }else if(sq&&pos[sq]){
    announce(names[pos[sq][1]]+' · '+roles[pos[sq][1]]);
    q('[data-detail]').textContent=state.legal.some(m=>m.startsWith(sq))?motion[pos[sq][1]]:'No legal moves. Try another piece.';
   }
@@ -238,29 +395,68 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  }
  function status(){
   const g=match,last=g.moves.at(-1),isMine=g.turn===g.side;
+  if(browse){
+   const m=browse.frame.moves.at(-1);
+   announce(m?(1+((browse.count-1)>>1))+(m.color==='b'?'... ':'. ')+m.san+' · Replay':'Starting position');
+   const grade=studying()?live.grades[browse.count-1]?.label:null;
+   q('[data-detail]').textContent=(grade?grade+' · ':'')+(isMine?'Your clock is running':'Opponent’s clock is running')+(plans.length?' · '+plans.length+' queued':'');
+   return;
+  }
   const text=g.end?title(g.end):pending||!isMine?g.opponent?'Their move':botName()+' is thinking…':state.check?'Check! Protect your king':'Your move';
-  announce(text);
+  announce(trial&&!g.end?sideName(pending?other(g.side):g.turn)+' · '+text:text);
   const strip=q('[data-detail]');
-  if(strip)strip.textContent=g.end?g.end.reason+' · '+signed(g.end.delta)+' Gelo':
+  if(strip)strip.textContent=g.end?g.end.reason+(g.practice?' · Practice':' · '+signed(g.end.delta)+' Gelo'):
    (g.mode==='orbs'?'First to five orbs · +'+bonusSeconds(g.clock)+'s each':sideName(g.side)+' pieces')+(last?' · '+roles[last.piece]+' to '+last.to:' · White moves first');
+  if(plans.length&&!g.end&&strip){
+   const clear=document.createElement('button');clear.type='button';clear.dataset.clearPlans='';
+   clear.textContent='Clear all ('+plans.length+')';
+   clear.title=plans.map(m=>m.from+' → '+m.to).join('  ·  ');
+   const undo=document.createElement('button');undo.type='button';undo.dataset.undoPlan='';
+   undo.textContent='Undo '+plans.at(-1).from+' → '+plans.at(-1).to;
+   strip.replaceChildren(undo,clear);return;
+  }
+  if(studying()&&match.moves.length){
+   const detail=q('[data-detail]');
+   if(detail){
+    const btn=document.createElement('button');btn.dataset.gradeSummary='';btn.type='button';
+    btn.textContent=summary();
+    detail.replaceChildren(btn);
+   }
+  }
+ }
+ function positionMeter(){
+  const bar=q('.gh-evalbar');
+  if(!bar||!match)return;
+  const cp=studying()?live.grades[atPly()-1]?.whiteAfter:null;
+  const material=Object.values(browse?pieces(browse.frame.fen):pos).reduce((n,k)=>n+(k[0]==='w'?1:-1)*({p:1,n:3,b:3,r:5,q:9,k:0}[k[1]]||0),0);
+  const value=Number.isFinite(cp)?cp/100:material;
+  const pct=match.end?(!match.end.winner?50:match.end.winner==='w'?100:0):Math.round(50+48*Math.tanh(value/5));
+  const name=value>0?'White':value<0?'Black':'Even';
+  const magnitude=Math.abs(value)>250?'mate':Math.abs(value).toFixed(Number.isFinite(cp)?1:0);
+  const caption=match.end?match.end.winner?sideName(match.end.winner)+' wins':'Draw':
+   (Number.isFinite(cp)?'Eval':'Material')+' · '+name+(value?' +'+magnitude:'');
+  bar.title=caption;bar.dataset.bottom=flipped?other(match.side):match.side;
+  bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-valuetext',caption);
+  bar.firstChild.style.height=pct+'%';
+  const el=q('[data-position-label]');if(el)el.textContent=caption;
  }
  function refresh(){
   if(!match||view!=='board')return;
   for(const row of root.querySelectorAll('[data-side]')){
    const side=row.dataset.side;
    row.dataset.moving=String(!match.end&&side===(pending?other(match.side):match.turn));
-   row.querySelector('small span:last-child').textContent=(side===match.side?state.rating:theirRating())+' Gelo';
-   const taken=match.moves.filter(m=>m.color===side&&m.captured);
-   row.querySelector('.gh-score').innerHTML=match.mode==='orbs'?'<i></i>'+match.score[side]+' / '+orbGoal:
+   row.querySelector('small span:last-child').textContent=(side===match.side?state.rating:theirRating())+(trial&&side!==match.side&&!match.opponent&&trial.creator(match.difficulty)?' Elo':' Gelo')+(trial?' · '+sideName(side):'');
+   const taken=showing().moves.filter(m=>m.color===side&&m.captured);
+   row.querySelector('.gh-score').innerHTML=match.mode==='orbs'?'<i></i>'+showing().score[side]+' / '+orbGoal:
     taken.slice(-4).map(m=>glyph(other(side)+m.captured)).join('');
   }
-  movesLog();status();tick();
+  movesLog();positionMeter();status();tick();
  }
  function tick(){
   if(view==='waiting'){
-   const remaining=invite.expires-(serverNow+performance.now()-clockMark);
+   const remaining=invite.expires-(invite.quick?33000:0)-(serverNow+performance.now()-clockMark);
    const el=q('[data-expiry]');if(el)el.textContent=format(remaining);
-   if(remaining<=0&&!busy&&!document.hidden)request('read');
+   if(remaining<=0&&!busy&&!document.hidden&&problem.hidden)invite.quick?request('fallback',{code:invite.code}):request('read');
    return;
   }
   if(view!=='board'||!match||!dialog.open||document.hidden)return;
@@ -280,51 +476,48 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  function moveGraphic(move,dragged=false){
   const {from,to}=move,man=pos[from],target=cells.get(to);
   if(!man||!target)return;
-  function slide(a,b,skip){
-   const cell=cells.get(a),node=cell.querySelector('.gh-man'),dest=cells.get(b);
-   if(!node)return;
-   const victim=dest.querySelector('.gh-man');
-   if(man[1]==='b'){
-    const sign=flipped?match.side==='w'?-1:1:match.side==='w'?1:-1;
-    dest.style.setProperty('--lean',sign*(b[0]>a[0]?25:-25)+'deg');
+  const ep=man[1]==='p'&&from[0]!==to[0]&&!pos[to],capture=Boolean(pos[to]||ep);
+  const duration=plans.length?Math.min(72,delay()):delay();
+  const animate=duration>0&&!document.hidden;
+  const castle=man[1]==='k'&&Math.abs(from.charCodeAt(0)-to.charCodeAt(0))===2;
+  // Read layout once, before modifying the board, even for castling.
+  const size=animate?target.getBoundingClientRect():null;
+  const dir=(flipped?other(match.side):match.side)==='w'?1:-1;
+  function slide(a,b,skip,promotion){
+   const source=cells.get(a),dest=cells.get(b),piece=pos[a];
+   if(!piece||!source||!dest)return;
+   const node=reconcile(source,piece);
+   // An immediate recapture or premove can arrive mid-slide.
+   node.getAnimations().forEach(anim=>anim.cancel());
+   reconcile(dest,null);
+   if(piece[1]==='b')dest.style.setProperty('--lean',dir*(b[0]>a[0]?25:-25)+'deg');
+   delete pos[a];pos[b]=promotion?piece[0]+promotion:piece;
+   if(promotion){node.remove();reconcile(dest,pos[b])}
+   else dest.append(node);
+   if(!skip&&animate){
+    const dx=dir*(a.charCodeAt(0)-b.charCodeAt(0))*size.width;
+    const dy=dir*(b[1]-a[1])*size.height;
+    const visual=promotion?dest.querySelector('.gh-man'):node;
+    visual.animate([{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],
+     {duration,easing:'cubic-bezier(.2,.65,.28,1)'});
    }
-   if(victim&&!reduced){
-    victim.classList.add('gh-victim');
-    victim.animate([{opacity:1},{opacity:0,scale:.4,rotate:'18deg'}],{duration:140,fill:'forwards'}).finished.then(()=>victim.remove()).catch(()=>{});
-   }else victim?.remove();
-   const origin=cell.getBoundingClientRect(),end=dest.getBoundingClientRect();
-   dest.append(node);pos[b]=pos[a];delete pos[a];
-   if(!skip&&!reduced){
-    const dx=origin.x-end.x,dy=origin.y-end.y;
-    node.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate('+dx*.38+'px,'+(dy*.38-(man[1]==='n'?16:4))+'px) scale(1.06)'},{transform:'none'}],{duration:195,easing:'ease-out'});
-   }
   }
-  const capture=pos[to]||man[1]==='p'&&from[0]!==to[0];
-  if(capture&&!pos[to]){
-   const ep=to[0]+from[1];delete pos[ep];cells.get(ep).querySelector('.gh-man')?.remove();
+  if(ep){
+   const sq=to[0]+from[1];delete pos[sq];reconcile(cells.get(sq),null);
   }
-  slide(from,to,dragged);
-  if(man[1]==='k'&&Math.abs(from.charCodeAt(0)-to.charCodeAt(0))===2)slide((to[0]==='g'?'h':'a')+from[1],(to[0]==='g'?'f':'d')+from[1]);
-  if(move.promotion){
-   pos[to]=man[0]+move.promotion;
-   target.querySelectorAll('.gh-man').forEach(el=>el.remove());
-   target.insertAdjacentHTML('beforeend',glyph(pos[to]));
-  }
+  slide(from,to,dragged,move.promotion);
+  if(castle)slide((to[0]==='g'?'h':'a')+from[1],(to[0]==='g'?'f':'d')+from[1],false);
   fx.play('move');
   if(capture)fx.play('capture');
-  if(!reduced){
-   const count=capture||move.promotion?16:6,unit=target.offsetWidth;
-   const colors=move.promotion?['#fff5b1','#ffbb1d']:capture?['white','#ffde40','#ff6633']:['#51f9ff','#fff'];
-   const burst=document.createElement('div');burst.className='gh-burst';target.append(burst);
-   for(let i=0;i<count;i++){
-    const dot=document.createElement('i'),angle=(i+Math.random()*.7)*Math.PI*2/count;
-    const distance=(.23+Math.random()*.29)*(capture?1.75:1)*unit;
-    dot.style.background=colors[i%colors.length];
-    burst.append(dot);
-    dot.animate([{opacity:1,transform:'scale(.5)'},{opacity:1,offset:.3},{opacity:0,transform:'translate('+Math.cos(angle)*distance+'px,'+Math.sin(angle)*distance+'px) rotate(170deg) scale(.2)'}],
-     {duration:capture?430:340,delay:dragged?0:90,fill:'both',easing:'ease-out'});
-   }
-   setTimeout(()=>burst.remove(),580);
+  // Use a single lightweight flash instead of a second piece or many particles.
+  if(animate&&!lowDetail()&&(capture||move.promotion)){
+   target.querySelector('.gh-burst')?.remove();
+   const ring=document.createElement('div');ring.className='gh-burst';ring.setAttribute('aria-hidden','true');
+   ring.style.cssText='inset:7%;width:86%;height:86%;box-sizing:border-box;border:3px solid #ffe77b;border-radius:50%';
+   target.append(ring);
+   const flash=ring.animate([{opacity:.85,transform:'scale(.65)'},{opacity:0,transform:'scale(1.12)'}],
+    {duration:180,easing:'ease-out'});
+   flash.oncancel=flash.onfinish=()=>ring.remove();
   }
   if(move.orb||match.orbs.includes(to)){
    fx.play('portalBloop2',1.15);target.classList.remove('gh-orb');
@@ -351,19 +544,24 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    <b>${state.rating} Gelo <em class="${e.delta<0?'gh-minus':''}">${signed(e.delta)}</em></b><p></p>
    ${match.moves.length?'<button class="primary" data-review>Game review</button><small data-analysis-status>Analyzing moves…</small>':''}
    ${guest?'':match.opponent?'<button class="primary" data-new>New challenge</button>':'<button class="outline" data-again>Rematch</button><button class="outline" data-new>Change settings</button>'}
+   ${match.opponent?'<button class="outline" data-report>Report player</button>':''}
    <button class="outline" data-dismiss>View board</button></div>`);
   sub.querySelector('p').textContent=foe()+' · '+theirRating()+' Gelo';
   sub.querySelector('.gh-end [data-dismiss]').onclick=()=>sub.close();
  }
  function reportMatch(){
-  const target=match.opponent.id,id=match.id;
-  const sub=sheet('Report cheating','<form class="gh-report"><label>What happened?<textarea required minlength="8" maxlength="430" rows="4" placeholder="Tell us what you saw"></textarea></label><p role="status">This sends the match ID and your description for review.</p><button class="primary">Send report</button></form>');
+  if(!match?.opponent)return;
+  const id=match.id;
+  const sub=sheet('Report player',`<form class="gh-report"><label>Reason<select name="category"><option>Cheating</option><option>Abusive chat</option><option>Stalling</option><option>Other</option></select></label>
+   <label>What happened?<textarea required minlength="8" maxlength="430" rows="4" placeholder="Include a move number or an example."></textarea></label>
+   <p role="status">Your description and the game replay go to the game owner. Chat isn’t included.</p>
+   <button class="primary">Send report</button></form>`);
   const form=sub.querySelector('form'),send=form.querySelector('button');
   form.onsubmit=async e=>{
    e.preventDefault();if(send.disabled)return;send.disabled=true;
    try{
-    const details='Ghess '+id+' · '+form.querySelector('textarea').value;
-    const res=await fetch('/api/game?view=fair-play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'report',target,details})});
+    const details=form.querySelector('textarea').value,category=form.elements.category.value;
+    const res=await fetch('/api/game?view=fair-play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'chess',id,category,details})});
     const result=await res.json();
     if(!result.received)throw Error(result.error||'Unable to save your report.');
     form.textContent='Report received. Thank you.';
@@ -372,10 +570,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  }
  async function send(op,extra={}){
   const id=match?.id,ply=match?.moves.length||0;
-  const res=await fetch('/api/game?view=ghess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,previous:id||null,id,ply,...extra}),signal:AbortSignal.timeout(12000)});
-  const data=await res.json();
-  if(!res.ok)throw Object.assign(Error(data.error||'Board unavailable.'),{status:res.status});
-  return data;
+  return transfer({op,previous:id||null,id,ply,...extra});
  }
  async function poll(){
   if(polling||busy||document.hidden||performance.now()<nextPoll||!dialog.open||
@@ -383,10 +578,12 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   polling=true;
   const previous=match,room=invite;
   try{
-   const data=await send('poll',{code:room?.code});
+   const data=await send('poll',{code:room?.code,chatSeq:match?.chatSeq});
    if(!dialog.open||previous!==match||room!==invite||busy)return;
    if(data.unchanged||data.invite?.code&&data.invite.code===invite?.code){
     clockMark=performance.now();serverNow=data.now;problem.hidden=true;
+   }else if(match&&data.game?.id===match.id&&!data.game.end&&match.moves.length===data.game.moves.length){
+    if((data.game.chatSeq||0)>(match.chatSeq||0)){match.messages=data.game.messages;match.chatSeq=data.game.chatSeq;chat?.refresh()}
    }else await request('sync',{},data);
   }catch(error){
    if(dialog.open&&!busy&&previous===match&&room===invite)report(error);
@@ -407,38 +604,75 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
     invite=data.invite;clockMark=received;serverNow=data.now;waiting();return;
    }
    const g=data.game,reset=!!g&&(!prev||prev!==g.id);
-   if(reset)grades.stop();
+   if(g&&trial){
+    const theirs=g.opponent,bot=bots[g.difficulty];
+    g.players={
+     [g.side]:{name:profile.name||profile.username||'Player',avatar:profile.avatarUrl||'',rating:data.rating-(g.end?.delta||0)},
+     [other(g.side)]:{name:theirs?.name||bot?.level||'Bot',avatar:theirs?.avatarUrl||'',bot:theirs?null:g.difficulty,rating:(theirs?.rating??data.bots[g.difficulty])+(trial.creator(g.difficulty)&&!theirs?0:g.end?.delta||0)}
+    };
+   }
+   if(g?.testPrefs||g?.lockedPrefs)Object.assign(prefs,g.testPrefs||g.lockedPrefs);
+   if(!reset&&g?.opponent&&match?.messages?.length&&(match.chatSeq||0)>(g.chatSeq||0)){g.messages=match.messages;g.chatSeq=match.chatSeq}
+   if(reset||g?.end||!g||data.invite)plans.length=0;
+   if(reset||!g||g.end||browse&&browse.count>=g.moves.length)browse=null;
+   if(reset){heard.clear();resumeAt=g.moves.length;grades.stop();arrows?.reset();live?.stop()}
+   if(g?.end)live?.stop();
+   if(g&&g.moves.length!==ply)arrows?.clear();
    if(!g||!guest&&g.end&&(view==='setup'||op==='cancel'||view==='waiting'&&op==='read')){
     state=data;match=g;setup();return;
    }
-   if(op==='move'&&received-started<delay())await sleep(delay()-(received-started));
+   if(op==='move'&&!g.testPrefs&&received-started<delay())await sleep(delay()-(received-started));
    if(!dialog.open)return;
    const showEnd=g.end&&(!match?.end||prev!==g.id);
-   if(reset&&!g.opponent)line=voice(g,data.bots[g.difficulty],'hello');
-   if(op==='start'&&g.moves.length===1&&g.side==='b'){
+   if(reset&&!g.opponent)line=reaction(g,data.bots[g.difficulty],'hello');
+   if((op==='start'||op==='fallback')&&g.moves.length===1&&g.side==='b'){
     state=data;match=g;pos=pieces(startFen);flipped=false;clockMark=received;serverNow=data.now;
     board();moveGraphic(g.moves[0]);await sleep(delay());
     if(!dialog.open)return;
    }
-   const animate=!reset&&view==='board'&&g.moves.length===ply+(op==='move'?2:1);
-   if(animate){
+   const animate=!browse&&!reset&&view==='board'&&g.moves.length===ply+(op==='move'?2:1);
+   if(animate&&!plans.length){
+    settling=true;
     moveGraphic(g.moves.at(-1));await sleep(delay());
     if(!dialog.open)return;
    }
+   if(animate&&plans.length)fx.play(g.moves.at(-1).captured?'capture':'move');
    if(drag)cancelDrag();
-   pending=null;clockMark=received;serverNow=data.now;nextPoll=0;
+   pending=null;settling=false;clockMark=received;serverNow=data.now;nextPoll=0;
    expired=false;lastTick=11;state=data;match=g;pos=pieces(g.fen);
    if(reset)flipped=false;
    Object.assign(opts,{opponent:g.opponent?'friend':'bot',difficulty:g.difficulty,side:g.side,mode:'classic',clock:g.clock});
    if(reset||view!=='board'||g.end){board()}else{draw();refresh()}
+   if(chat){
+    chat.sync();
+    if(reset&&!g.opponent)speak(line);
+    if(!reset&&!g.opponent&&g.moves.length>ply){
+     for(let i=ply;i<g.moves.length;i++){
+      const m=g.moves[i],human=m.color===g.side;
+      if(!human&&!trial.creator(g.difficulty))continue;
+      if(g.end&&!m.promotion)continue;
+      if(m.gift&&i>0&&trial.creator(g.difficulty)&&m.captured!=='r'){
+       speak(narrate(g,'grade',{...g.moves[i-1],label:'Blunder'}));continue;
+      }
+      const fork=human&&m.piece==='n'&&Object.entries(pos).filter(([sq,man])=>
+       man[0]!==g.side&&'qrkb'.includes(man[1])&&Math.abs((sq.charCodeAt(0)-m.to.charCodeAt(0))*(sq[1]-m.to[1]))===2).length>=2;
+      const text=reaction(g,theirRating(),human?'move':'botMove',{...m,time:g.ms[m.color],fork,premove:human&&extra.premove,check:/[+#]/.test(m.san)});
+      if(text){
+       speak(text);
+       if(m.promotion||m.flags?.includes('e')||fork||m.captured==='q'||m.captured==='r')heard.add(i);
+      }
+     }
+    }
+    live.update(g,studying());
+   }
    if(showEnd){
-    if(!g.opponent)speak(voice(g,theirRating(),'end'));
+    if(!g.opponent)speak(reaction(g,theirRating(),'end'));
     if(g.end.reason==='Checkmate')fx.play('mate');
     else fx.play(g.end.winner===g.side?'gdUnlocked':'portalBloop1');
     finished();
    }else if(data.check&&!g.end)fx.play('portalBloop1',.76);
   }catch(error){
-   pending=null;
+   pending=null;settling=false;plans.length=0;
    if(!dialog.open)return;
    if(match&&view==='board'){pos=pieces(match.fen);draw();refresh()}
    if(error.status===409&&op!=='read')queued=true;
@@ -446,28 +680,80 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   }finally{
    busy=false;dialog.removeAttribute('aria-busy');
    if(queued&&dialog.open){queued=false;void request('read')}
+   else if(!dataError())continueGame();
   }
  }
- function attempt(from,to,dragged=false){
+ function dataError(){return !dialog.open||!problem.hidden||view!=='board'||!match||match.end}
+ function continueGame(){
+  if(busy||dataError())return;
+  if(match.turn===match.side&&plans.length){
+   const m=trial.nextPlan(plans,pos,state.legal);
+   trial.paintPlans(cells,browse?[]:plans);
+   if(!m){draw();announce('Premove canceled · Your move');return}
+   attempt(m.from,m.to,false,m);
+  }else if(match.turn!==match.side&&!match.opponent&&match.testPrefs&&!replyInFlight){
+   // Return the confirmed human move immediately, even if the engine is
+   // still calculating. Ignore a stale reply after a resign or rematch.
+   const id=match.id,ply=match.moves.length;
+   const current=()=>dialog.open&&match?.id===id&&!match.end&&match.moves.length===ply;
+   const job=replyInFlight=send('reply');
+   job.then(data=>{
+    if(!current())return;
+    if(busy)queued=true;
+    else if(data.game?.end||data.game?.moves.length>ply)void request('reply',{},data);
+   }).catch(e=>{if(current()){plans.length=0;report(e)}}).finally(()=>{
+    if(replyInFlight===job)replyInFlight=null;
+    if(!dataError()&&match.id!==id)continueGame();
+   });
+  }
+ }
+ function canPlan(){
+  return !!(!browse&&trial&&prefs.premoves&&!settling&&match&&view==='board'&&!match.end&&problem.hidden&&(pending||match.turn!==match.side));
+ }
+ const planned=()=>plans.length?trial.preview(pos,plans):pos;
+ function clearPlans(){
+  if(!plans.length)return;
+  plans.length=0;cancelDrag();draw();
+ }
+ root.addEventListener('gh-cancel-plans',clearPlans,{signal:listeners.signal});
+ function plan(from,to){
+  if(plans.length>=5){select(null);announce('Five premoves queued');return}
+  const m=trial.planMove(planned(),match.side,from,to,match.fen.split(' ')[2],plans);
+  if(!m){select(null);announce('Try another premove');return}
+  plans.push(m);draw();
+ }
+ function attempt(from,to,dragged=false,automatic=null){
+  if(browse&&!automatic)return;
   const valid=state.legal.filter(x=>x.startsWith(from+to));
   if(!valid.length)return;
   const commit=promotion=>{
    select(null);
    const ms=Math.max(0,match.ms[match.side]-(serverNow+performance.now()-clockMark-match.since));
    pending={...match.ms,[match.side]:ms,at:performance.now()};refresh();
-   const m={from,to,promotion};
-   if(!match.opponent&&banter){
+   const m={from,to,promotion,...(automatic?{premove:true}:{})};
+   if(!trial&&!match.opponent&&banter){
     const reply=voice(match,theirRating(),'move',{...m,piece:pos[from][1],captured:pos[to]?.[1],orb:match.orbs.includes(to),time:ms,...threats(pos,from,to,match.side,promotion)});
     if(reply)speak(reply);
    }
-   moveGraphic(m,dragged);request('move',m);
+   if(!browse){
+    moveGraphic(m,dragged||!!automatic);
+    if(automatic)draw();
+   }
+   request('move',m);
   };
+  if(automatic)return commit(automatic.promotion);
   if(valid.length===1)return commit();
   const sub=sheet('Promote',`<div class="gh-promotion">${valid.map(m=>'<button class="outline" data-promote="'+m[4]+'">'+glyph(match.side+m[4])+roles[m[4]]+'</button>').join('')}</div>`);
   sub.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>{sub.close();if(!busy&&!match.end)commit(b.dataset.promote)});
  }
- const ready=()=>!busy&&problem.hidden&&view==='board'&&!match.end&&match.side===match.turn;
+ const ready=()=>!browse&&!busy&&problem.hidden&&view==='board'&&!match.end&&match.side===match.turn;
  function tap(sq){
+  if(browse)return;
+  if(canPlan()){
+   const own=planned()[sq]?.[0]===match.side;
+   if(selected&&selected!==sq&&!own)return plan(selected,sq);
+   select(own&&sq!==selected?sq:null);return;
+  }
   if(!ready())return;
   if(selected&&state.legal.some(x=>x.startsWith(selected+sq)))return attempt(selected,sq);
   select(selected!==sq&&pos[sq]?.[0]===match.side?sq:null);
@@ -477,53 +763,82 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  }
  root.onpointerdown=e=>{
   const btn=e.target.closest('[data-sq]');
-  if(!btn||!ready()||e.button!==0||!e.isPrimary)return;
+  if(!btn||(!ready()&&!canPlan())||e.button!==0||!e.isPrimary)return;
   const sq=btn.dataset.sq;
-  drag={sq,x:e.clientX,y:e.clientY,id:e.pointerId,node:btn.querySelector('.gh-man'),canLift:pos[sq]?.[0]===match.side};
+  const planning=canPlan(),man=(planning?planned():pos)[sq];
+  let node=btn.querySelector('.gh-man');
+  if(planning&&man?.[0]===match.side&&node?.dataset.piece!==man){
+   const temp=document.createElement('div');temp.innerHTML=glyph(man);node=temp.firstElementChild;
+  }
+  drag={sq,x:e.clientX,y:e.clientY,id:e.pointerId,planning,node,canLift:!!node&&man?.[0]===match.side};
   btn.setPointerCapture(e.pointerId);
  };
  root.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.id||!drag.canLift)return;
   if(!drag.ghost&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){
    select(drag.sq);
-   const ghost=drag.node.cloneNode(true);ghost.classList.add('gh-drag');ghost.style.width=drag.node.offsetWidth+'px';dialog.append(ghost);
+   const ghost=drag.node.cloneNode(true);ghost.classList.add('gh-drag');ghost.setAttribute('aria-hidden','true');
+   ghost.style.cssText='top:0;left:0;pointer-events:none;will-change:transform';ghost.style.width=(drag.node.offsetWidth||cells.get(drag.sq).offsetWidth*.78)+'px';dialog.append(ghost);
    drag.ghost=ghost;drag.node.classList.add('gh-lift');
   }
-  if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px'}
+  if(drag.ghost)drag.ghost.style.transform='translate3d('+e.clientX+'px,'+e.clientY+'px,0) translate(-50%,-60%) scale(1.12)';
  };
  root.onpointerup=e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  const {sq,ghost}=drag;
+  const {sq,ghost,planning}=drag;
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-sq]')?.dataset.sq;
   cancelDrag();
-  if(!ready()||!target)return;
-  if(ghost)attempt(sq,target,true);else if(target===sq)tap(sq);
+  if(!target||planning!==canPlan())return;
+  if(planning){
+   if(ghost&&target!==sq)plan(sq,target);else if(target===sq)tap(sq);
+  }else if(ready()){
+   if(ghost)attempt(sq,target,true);else if(target===sq)tap(sq);
+  }
  };
- root.onpointercancel=cancelDrag;
+ const interruptDrag=e=>{if(drag&&(!('pointerId'in e)||drag.id===e.pointerId)){cancelDrag();if(view==='board')select(null)}};
+ root.onpointercancel=interruptDrag;
+ root.addEventListener('lostpointercapture',interruptDrag,{signal:listeners.signal});
+ window.addEventListener('blur',interruptDrag,{signal:listeners.signal});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptDrag({})},{signal:listeners.signal});
  dialog.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset;
   if('sq'in d){if(e.detail===0)tap(d.sq);return;}
+  if('undoPlan'in d){plans.pop();cancelDrag();draw();return}
+  if('clearPlans'in d){clearPlans();return}
   if('back'in d){leave();return}
   if('sound'in d){
    if(!sound.enabled){sound.toggle();if(!audioPercent('sfx'))toggleAudioChannel('sfx')}
    else toggleAudioChannel('sfx');
    return;
   }
+  if(trial&&'convo'in d){chat.open();return}
+  if(trial&&'draw'in d){select(null);announce(arrows.toggle()?'Drag to draw · tap to clear':'Arrows off');return}
+  if(trial&&'coach'in d){
+   sheet('Board settings','<div class="gh-config">'+preferences()+'</div><p>Settings are locked until the game ends.</p><p>Queue up to five moves on their turn. Red squares show your queue. Select a piece on its new square to queue another move. Undo the last move, or right-click or press Esc to clear all. Creator practice charges 0.1s per premove. Rated games use the server clock. Pawns promote to queens.</p><p>Right-drag or use the arrow tool to draw.</p>'+(match.opponent?'<p>Engine review unlocks after multiplayer games.</p>':'<p>Move review grades both colors with Stockfish Lite. It runs on this device.</p>'));return
+  }
+  if(trial&&('gradeSummary'in d||('ply'in d&&!match?.end))){
+   if(live.failed){live.stop();live.update(match,studying());return}
+   if('ply'in d){
+    const m=match.moves[d.ply],grade=live.grades[d.ply];
+    const box=sheet(m.san,'<p></p>');box.querySelector('p').textContent=grade?grade.label+' · '+grade.reason:'Analyzing…';return;
+   }
+  }
   if('guide'in d){
    sheet('Pieces',cards.map(id=>'<div class="gh-guide">'+glyph('w'+id)+'<div><strong>'+names[id]+' · '+roles[id]+'</strong><p>'+motion[id]+'</p></div></div>').join('')+
-   '<p>Tap a piece and a square, or drag to move. Checkmate the crowned cube to win.</p><p>Gelo changes after each game based on the strength of your opponent. Clocks keep running while you read.</p>');return
+   '<p>Tap a piece and a square, or drag to move. Checkmate the crowned cube to win.</p><p>Games with friends, other players, Easy, Normal or Hard count toward Gelo. Creator bots are unrated. Clocks keep running while you read.</p>');return
   }
   if('closeReview'in d){closeReview();return}
   if('retryAnalysis'in d){grades.retry();return}
   if('ply'in d){gameReview(Number(d.ply));return}
   if('review'in d||'history'in d&&match?.end&&match.moves.length){gameReview();return}
-  if('history'in d){
+  if('history'in d||'gradeSummary'in d){
    const sub=sheet('Moves','<div class="gh-moves"></div>');
    const rows=sub.querySelector('.gh-moves');
-   if(match.moves.length)moveRows(rows,match.moves);
+   if(match.moves.length)moveRows(rows,match.moves,studying()?live.grades:null,live?.failed);
    else rows.textContent='No moves yet.';
-   sub.scrollTop=sub.scrollHeight;return;
+   if(match.moves.length&&!match.end)rows.insertAdjacentHTML('beforebegin','<p>Choose a move to see that position. The clock keeps running.</p>');
+   markRows(rows);sub.scrollTop=sub.scrollHeight;return;
   }
   if('voice'in d){banter=!banter;speak();return}
   if('full'in d){
@@ -544,8 +859,9 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    navigator.clipboard?.writeText(input.value).then(()=>{b.textContent='Link copied!'}).catch(()=>{b.textContent='Select and copy link'});
    return;
   }
+  if('fallback'in d){request('fallback',{code:invite.code});return}
   if('cancel'in d){request('cancel',{code:invite.code});return}
-  if(d.setting){
+  if(d.setting&&view==='setup'){
    if(d.setting==='theme'){
     theme=d.choice;
     try{localStorage.setItem('gdk-board-theme',theme)}catch{}
@@ -556,26 +872,46 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    q(d.setting==='clock'?'[data-clocks]':'[data-setting="'+d.setting+'"][data-choice="'+d.choice+'"]')?.focus({preventScroll:true});
    return;
   }
-  if('begin'in d||'again'in d){dialogSheet?.close();request('begin'in d&&opts.opponent==='friend'?'invite':'start',opts);return}
+  if('begin'in d||'again'in d){
+   dialogSheet?.close();
+   const op='again'in d?'start':({friend:'invite',quick:'queue'})[opts.opponent]||'start';
+   const args=op==='start'?{...opts}:{...opts,difficulty:'normal'};
+   if(trial)args.testPrefs={...prefs};
+   request(op,args);return
+  }
   if('flip'in d){flipped=!flipped;board();return}
   if('new'in d){dialogSheet?.close();setup();return}
   if('resign'in d){
-   const sub=sheet('Resign?','<p>This counts as a loss and changes your Gelo.</p><button class="primary" data-confirm>Resign game</button> <button class="outline" data-stay>Keep playing</button>');
+   const sub=sheet('Resign?',(match.practice?'<p>End this practice game? Your Gelo stays the same.</p>':'<p>This counts as a loss and changes your Gelo.</p>')+'<button class="primary" data-confirm>Resign game</button> <button class="outline" data-stay>Keep playing</button>');
    sub.querySelector('[data-confirm]').onclick=()=>{sub.close();request('resign')};
    sub.querySelector('[data-stay]').onclick=()=>sub.close();
   }
  };
  function leave(){
   if(view==='review'){closeReview();return}
-  if(view==='waiting'){dialog.close();return}
+  if(view==='waiting'){if(invite?.quick)void send('cancel',{code:invite.code}).catch(()=>{});dialog.close();return}
   if(!match||match.end||view!=='board'){dialog.close();return}
   const sub=sheet('Leave board?','<p>The clock keeps running. '+(guest?'Use the same invitation link':'Open Ghess again')+' to resume.</p><button class="outline" data-leave>Leave</button> <button class="primary" data-stay>Stay</button>');
   sub.querySelector('[data-leave]').onclick=()=>{sub.close();dialog.close()};
   sub.querySelector('[data-stay]').onclick=()=>sub.close();
  }
- dialog.oncancel=e=>{if(e.target===dialog){e.preventDefault();leave()}};
+ dialog.oncancel=e=>{if(e.target===dialog){e.preventDefault();if(browse)seek('live');else if(plans.length)clearPlans();else leave()}};
+ let loadingMessages=false;
+ async function messages(){
+  const g=match;
+  if(!dialog.open||view!=='board'||!g?.opponent||g.end||document.hidden||loadingMessages)return;
+  loadingMessages=true;
+  try{
+   const result=await send('messages');
+   if(g===match&&result.game?.id===g.id&&result.game.chatSeq>(g.chatSeq||0)){
+    g.messages=result.game.messages;g.chatSeq=result.game.chatSeq;chat.refresh();
+   }
+  }catch{}finally{loadingMessages=false}
+ }
+ const chatTimer=setInterval(messages,2450);
+ dialog.addEventListener('close',()=>clearInterval(chatTimer),{once:true});
  const ticker=setInterval(tick,100),sync=setInterval(poll,150);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='board'&&!match.end)request('read')},{signal:listeners.signal});
- dialog.addEventListener('close',()=>{listeners.abort();clearInterval(ticker);clearInterval(sync);if(controlsFull&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});dialogSheet?.close();cancelDrag()},{once:true});
+ dialog.addEventListener('close',()=>{listeners.abort();live?.stop();clearInterval(ticker);clearInterval(sync);if(controlsFull&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});dialogSheet?.close();cancelDrag()},{once:true});
  await request('read');
 }

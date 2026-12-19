@@ -1,5 +1,6 @@
 // One 100-unit cell per square. The SVG scales with the actual grid.
 const colors={
+ Tricky:'#d390ff',
  Brilliant:'#20ecdd',Great:'#428cff',Best:'#94e928',Excellent:'#22e884',
  Good:'#b1eb43',Book:'#e99a52',Forced:'#c6d0de',Inaccuracy:'#ffdb18',
  Mistake:'#ff861e',Miss:'#ff5359',Blunder:'#ff244b',Checkmate:'#d361ff'
@@ -7,6 +8,8 @@ const colors={
 export const gradeTint=label=>colors[label]||'#69e8ff';
 export function mark(label){
  if(!Object.hasOwn(colors,label))return '';
+ if(label==='Tricky')return '<img aria-hidden="true" alt="" class="gh-mark" src="/ghess/grades/tricky.webp" data-grade="Tricky">';
+ if(label==='Excellent')return '<img aria-hidden="true" alt="" class="gh-mark" src="/ghess/play/excellent.png" data-grade="Excellent">';
  return '<img aria-hidden="true" alt="" class="gh-mark" src="/ghess/grades/'+label.toLowerCase()+'.png" data-grade="'+label+'">';
 }
 export function center(sq,bottom){

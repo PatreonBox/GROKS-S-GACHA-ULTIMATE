@@ -292,7 +292,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
     if(building)worksite.animate(seconds,progress,reducedMotion);
    }
   }
-  return Boolean(breaking||building||!reducedMotion&&actors.some(actor=>actor.resident.visible));
+  return Boolean(breaking||building||!reducedMotion&&((stationLevel===3&&station?.visible)||actors.some(actor=>actor.resident.visible)));
  }
  function render(width,height,seconds,reducedMotion=false){
   if(!active||!width||!height)return;

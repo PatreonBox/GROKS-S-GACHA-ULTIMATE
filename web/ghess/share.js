@@ -22,11 +22,12 @@ async function linkFor(task){
  const record=task.record;
  if(record?.link)return record.link;
  if(!record||!record.grades.every(Boolean))throw Error('Wait for the review to finish.');
- const r=await fetch('/api/game?view=ghess-review',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({id:record.game.id,deep:record.deep,lines:evidence(record)}),signal:AbortSignal.timeout(15000)});
+ const {id,practice,players,clock,fen,cubes,moves,end}=record.game;
+ const r=await fetch('/ghess/play/save-review',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({match:{id,practice:!!practice,players,clock,fen,cubes,moves,end},deep:record.deep,lines:evidence(record)}),signal:AbortSignal.timeout(15000)});
  const body=await r.json();
  if(!r.ok||!body.code)throw Error(body.error||'Could not share the review.');
- return record.link=new URL('/review#'+body.code,location.origin).href;
+ return record.link=new URL('/ghess/play/review/'+body.code,location.origin).href;
 }
 export async function copyReview(button,task){
  if(button.disabled)return;

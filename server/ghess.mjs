@@ -1,3 +1,4 @@
+import {finishReports} from './player-reports.mjs';
 import {canPlayChess,chessLevel} from './ghess-access.mjs';
 import {Worker} from 'node:worker_threads';
 import {Chess} from 'chess.js';
@@ -111,6 +112,7 @@ function load(row){
 function save(sql,id,state){
  sql.prepare('INSERT INTO game_board_matches(player_id,state) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET state=excluded.state')
   .run(id,JSON.stringify(state));
+ finishReports(sql,id,state.game);
 }
 function player(sql,id,profile,rating){
  const {wallet}=sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(id);

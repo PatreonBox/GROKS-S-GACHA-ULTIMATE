@@ -4,6 +4,7 @@ import {boosterKeys,demonKeyDiscordBonus} from './demon-keys.js';
 
 const openWiki=target=>document.dispatchEvent(new CustomEvent('gdk-open-wiki',{detail:target}));
 const kindContent={
+ 'ghess-report':['Ghess report','book',()=> 'Open the private game review.'],
  'clan-team':['Clan roster','kingdom',(name,_,detail)=>name+' · '+detail],
  'clan-rank':['Clan roles','crown',(name,_,detail)=>name+' · '+detail],
  'clan-bonus':['Clan benefits','star',(name,_,detail)=>name+' · '+detail],
@@ -55,13 +56,14 @@ function tabFlag(name,value){
 function noticeItem(notice){
  const [heading,icon,description]=kindContent[notice.kind];
  const item=document.createElement('li');
- const link=notice.tradeId?document.createElement('a'):document.createElement('button');
+ const link=notice.tradeId||notice.report?document.createElement('a'):document.createElement('button');
  link.className='notification-item';
  link.dataset.noticeId=notice.id;
  link.dataset.unread=String(!notice.read);
  if(notice.kind.startsWith('clan-'))link.dataset.community='clans';
  if(notice.wikiTarget)link.dataset.wiki=notice.wikiTarget;
- if(notice.tradeId)link.href='#trading/trade/'+notice.tradeId;
+ if(notice.report){link.href='/review#report-'+notice.report;link.target='_blank';link.rel='noopener'}
+ else if(notice.tradeId)link.href='#trading/trade/'+notice.tradeId;
  else link.type='button';
  const social=notice.kind.startsWith('friend-');
  if(social)link.dataset.friends=notice.kind==='friend-request'?'requests':'friends';

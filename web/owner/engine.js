@@ -6,7 +6,7 @@ import {gdText} from '../gd-text.js';
 import {audioPercent} from '../audio-levels.js';
 import {setGameMusicActive} from '../game-music-focus.js';
 
-const names={doggie:'Doggie',trick:'TrickGMD',conix:'Conix',zoink:'Zoink',colon:'GD Colon',creatorgoal:'xCreatorGoal'};
+const names={groks:'Groks',doggie:'Doggie',trick:'TrickGMD',conix:'Conix',zoink:'Zoink',colon:'GD Colon',creatorgoal:'xCreatorGoal'};
 let stop;
 
 export function toggleEngine(button,note,session,canOpen){
