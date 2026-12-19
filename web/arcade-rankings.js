@@ -8,6 +8,7 @@ const duration=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2
 
 export function createArcadeRankings(enc){
  const cache=new Map();
+ let mineTab='minesweeper';
  let drill=difficultyMergeCourse;
  function panel(mode,course,name){
   const training=mode==='training',mines=mode==='puzzle';
@@ -22,7 +23,10 @@ export function createArcadeRankings(enc){
      return '<button class="outline" type="button" data-rank-drill="'+id+'" aria-pressed="'+(id===drill)+'">'+
       '<img class="gd-ui-icon" src="'+item.icon+'" alt="">'+gdText(item.name)+'</button>';
     }).join('')+'</div>':'')+
-   (mines?'<p class="minefield-rank" data-mine-rank></p>':'')+
+   (mines?'<div class="mine-rank-tabs" role="group" aria-label="Rank by">'+
+    '<button type="button" class="outline" data-rank-mines="minesweeper">Boards cleared</button>'+
+    '<button type="button" class="outline" data-rank-mines="minesweeper-time">Best time</button>'+
+    '</div><p class="minefield-rank" data-mine-rank></p>':'')+
    '<div class="arcade-rankings-results" aria-live="polite"></div></section>';
  }
  function mount(root){
@@ -43,7 +47,7 @@ export function createArcadeRankings(enc){
     '<span class="arcade-rank-avatar" aria-hidden="true">'+enc(Array.from(row.name)[0]||'?')+
     (row.avatar?'<img src="'+enc(row.avatar)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</span>'+
     '<strong '+(row.id?'tabindex="0" role="button" data-profile-source="social" data-ranked-profile="'+enc(row.id)+'"':'')+' title="'+enc(row.name)+'">'+enc(row.name)+(row.mine?' <small>You</small>':'')+'</strong><b class="arcade-rank-score">'+
-    gdText(mines?String(row.score):merge?row.score+' pts':mode==='training'?row.score+' cleared':duration(row.score))+'</b></li>').join('')+'</ol>';
+    gdText(course==='minesweeper-time'?duration(Math.floor(row.score/1000))+'.'+String(row.score%1000).padStart(3,'0'):mines?String(row.score):merge?row.score+' pts':mode==='training'?row.score+' cleared':duration(row.score))+'</b></li>').join('')+'</ol>';
   }
   async function show(){
    const course=board.dataset.scoreCourse,key=mode+'/'+course;
@@ -64,7 +68,16 @@ export function createArcadeRankings(enc){
    }
   }
   results.addEventListener('error',event=>{if(event.target.tagName==='IMG')event.target.remove();},true);
+  function selectMines(course){
+   mineTab=board.dataset.scoreCourse=course;
+   for(const button of board.querySelectorAll('[data-rank-mines]'))
+    button.setAttribute('aria-pressed',String(button.dataset.rankMines===course));
+   board.querySelector('header p').textContent=course==='minesweeper'?'All-time wins · All difficulties':'Board load to clear · All difficulties';
+  }
+  if(mines)selectMines(mineTab);
   board.addEventListener('click',event=>{
+   const choice=event.target.closest('[data-rank-mines]');
+   if(mines&&choice){selectMines(choice.dataset.rankMines);show();return}
    const retry=event.target.closest('[data-rank-retry]');
    if(retry){show();return;}
    const tab=event.target.closest('[data-rank-drill]');
@@ -74,7 +87,7 @@ export function createArcadeRankings(enc){
    show();
   });
   show();
-  return ()=>{cache.delete(mode+'/'+board.dataset.scoreCourse);if(board.isConnected)show();};
+  return ()=>{if(mines){cache.delete('puzzle/minesweeper');cache.delete('puzzle/minesweeper-time')}cache.delete(mode+'/'+board.dataset.scoreCourse);if(board.isConnected)show();};
  }
  return {minesweeper:()=>panel('puzzle','minesweeper','All-time wins · All difficulties'),training:()=>panel('training',drill),endless:(id,name)=>panel('endless',id,name),mount,refresh(){cache.clear()}};
 }

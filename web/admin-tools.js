@@ -616,7 +616,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  });
  for(const button of panel.querySelectorAll('[data-admin-unlock]'))button.addEventListener('click',async()=>{
   if(busy||!canOpen())return;
-  const kind=button.dataset.adminUnlock,label=kind==='cubes'?'cubes':kind==='training'?'training upgrades':'achievement stages';
+  const kind=button.dataset.adminUnlock,label=kind==='mine'?'mine skills':kind==='cubes'?'cubes':kind==='training'?'training upgrades':'achievement stages';
+  if(kind==='mine'&&!confirm('Unlock every Coin Mine skill on your own account? This is permanent.'))return;
   setBusy(true);
   showStatus('Unlocking '+label+'…',false,cardStatus);
   try{
@@ -717,7 +718,7 @@ const runArenaAdmin=elo=>elo===undefined?exchange(adminArenaRoute):queue(async()
   }),run:async(action,args)=>{
   const cards=action.startsWith('admin.cards.');
   const data=await gameCommand(action,args,cards?'admin-cards':'changed');
-  if(cards||['admin.adjust','admin.army.complete','admin.arena.infiniteCharge','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.training.unlock','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
+  if(cards||['admin.adjust','admin.army.complete','admin.arena.infiniteCharge','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.training.unlock','admin.cubes.unlock','admin.achievements.unlock','admin.mine.unlock'].includes(action))
    document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
   return data;
  }});

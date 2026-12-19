@@ -934,7 +934,7 @@ test('mine purchases keep machine and skill costs unchanged at the lower income 
  assert.equal(skill.wallet.coins,14.7);
  assert.deepEqual(quoteMachine({coins:350},'cursor',10),{count:10,cost:340,affordable:true});
  assert.deepEqual(quoteMachine({coins:350,mine:machine.wallet.mine},'cursor','max'),{count:9,cost:320,affordable:true});
- assert.deepEqual(mineMachines.map(({rate})=>rate),[.2,2.4,8.8,26,110,580,30000].map(rate=>rate*(10/11)));
+ assert.deepEqual(mineMachines.map(({rate})=>rate),[.2,2.4,8.8,26,110,580,30000,220000].map(rate=>rate*(10/11)));
 });
 
 test('Mana Orb cubes require Level 8 and charge once across concurrent equips',async()=>{
@@ -1306,8 +1306,8 @@ test('mine milestones double at 20 and the extra branches have prerequisites',()
  assert.equal(mineMachineRate(mine,'mint'),19*26*(10/11));
  mine.machines.mint=20;
  assert.equal(mineMachineRate(mine,'mint'),20*26*2*(10/11));
- assert.equal(mineSkills.length,47);
- assert.equal(mineSkills.filter(skill=>skill.gemCost>0).length,6);
+ assert.equal(mineSkills.length,52);
+ assert.equal(mineSkills.filter(skill=>skill.gemCost>0).length,8);
  assert.equal(achievementById('mine-skills:5').goal,33);
  assert.equal(achievements.find(item=>item.id==='mine-skills').stages.at(-1).goal,mineSkills.length);
  assert.deepEqual(mineSkillRequirements({machines:{mint:8}},'receipts'),['Unlock Extra Shift and Mint Network','Own 12 Shopkeepers']);
@@ -1406,7 +1406,7 @@ test('Mine progression shows actual prerequisites, milestone increases and marke
  assert.equal(mineMachineLock({machines:{reactor:2}},'reactor'),'');
  assert.deepEqual(mineMilestoneProgress(15),{count:15,target:20,ratio:.75,bonus:2});
  assert.deepEqual(mineMilestoneProgress(72),{count:72,target:80,ratio:.9,bonus:1.25});
- assert.equal(mineMilestoneProgress(200),null);
+ assert.equal(mineMilestoneProgress(400),null);
 });
 
 test('Late mine pricing and milestones remain reachable and carry forward uncollected earnings once',()=>{
@@ -5027,13 +5027,17 @@ test('Owner unlock commands apply only to the owner and do not duplicate achieve
  t.after(()=>{f.sqlite.close();other.sqlite.close();});
  const owner=await f.open(),member=await other.open();
  const cubes='admin.cubes.unlock',badges='admin.achievements.unlock';
- for(const action of [cubes,badges,'admin.training.unlock','admin.army.complete']){
+ for(const action of [cubes,badges,'admin.mine.unlock','admin.training.unlock','admin.army.complete']){
   assert.equal((await other.command(member,action)).status,403);
   assert.equal((await f.command(owner,action,{playerId:member.id})).status,400);
  }
  f.store(owner.id,w=>{awardStages(w,{wins:1},1000);});
  const {wallet:{trainingShop}}=await (await f.command(owner,'admin.training.unlock')).json();
  assert.deepEqual([trainingShop.hammer,trainingShop.undo,trainingShop.bigger,trainingShop.enabled,trainingShop.shieldOn],[2,2,1,true,true]);
+ const unlock=await (await f.command(owner,'admin.mine.unlock')).json();
+ assert.equal(unlock.result.total,52);
+ assert.ok(mineSkills.every(s=>unlock.wallet.mine.skills[s.id]));
+ assert.equal((await (await f.command(owner,'admin.mine.unlock')).json()).result.unlocked,0);
  const beforeArmy=await f.wallet(owner);
  const {wallet:completed,result:armyReceipt}=await (await f.command(owner,'admin.army.complete')).json();
  assert.equal(armyReceipt.completed,armySeries.length);
@@ -7458,11 +7462,11 @@ test('The post-tutorial XP curve and endgame mine stay in bounds online and away
  assert.deepEqual([1,2,20].map(playerXpAt),[100,269,14920]);
  const w={coins:0,mine:{collectedAt:1000,productionVersion:4,machines:Object.fromEntries(mineMachines.map(m=>[m.id,200])),
   skills:Object.fromEntries(mineSkills.map(s=>[s.id,true]))},achievementBonusBp:{mine:1130}};
- assert.ok(mineWalletRate(w)>1.818e9&&mineWalletRate(w)<=2e9*(10/11));
+ assert.ok(mineWalletRate(w)>1.818e9&&mineWalletRate(w)<=4e9);
  w.achievementBonusBp.mine=100000;
- assert.equal(mineWalletRate(w),2e9*(10/11));
+ assert.equal(mineWalletRate(w),4e9);
  assert.equal(settleMine(w,1000+mineAwayLimit).coins,36e12);
- assert.equal(settleMine(w,1000+2*mineAwayLimit).coins,Math.floor(36e12*100/11)/10);
+ assert.equal(settleMine(w,1000+2*mineAwayLimit).coins,72e12);
 });
 
 test('market rollout preserves player levels, threshold edges and leaderboard XP in existing saves',async()=>{

@@ -7,7 +7,7 @@ export {mineSkills};
 
 export const mineCheckpointMs=20_000;
 export const mineAwayLimit=5*60*60*1000;
-export const mineLevelCap=200;
+export const mineLevelCap=400;
 export const mineMilestone=20;
 export const mineTapBatch=24;
 const doubleMilestones=3;
@@ -15,12 +15,13 @@ const latePriceStarts=75;
 const latePriceTransition=20;
 const earlyPriceGrowth=1.13;
 const latePriceGrowth=1.025;
-const mineProductionVersion=5;
+const mineProductionVersion=6;
 const priorMaxRate=2_000_000_000;
 const priorPeriodMs=2000,currentPeriodMs=2200;
 const unitsPerTenth=22_000; // Common multiple of both periods, in milliseconds.
 export const mineIncomeRatio=priorPeriodMs/currentPeriodMs;
-export const maxMineRate=priorMaxRate*mineIncomeRatio;
+const expandedMaxRate=4_400_000_000;
+export const maxMineRate=expandedMaxRate*mineIncomeRatio;
 // Soft progression from 24 million to a fully upgraded mine including badges.
 const bendAt=24_000_000;
 const exponent=Math.log(priorMaxRate/bendAt)/Math.log(107_297_450_431.2/bendAt);
@@ -35,7 +36,8 @@ export const mineMachines=[
  {id:'mint',name:'Shopkeeper',price:280,rate:6.5,xp:8,color:'#ff9faf',art:mineIcon('shopkeeper'),action:'Sells coins and unlocks mint upgrades.',after:10},
  {id:'scratch',name:'Scratch',plural:'Scratch units',price:1650,rate:27.5,xp:10,color:'#7fe3dd',art:scratchArt,action:'Polishes loose metal into coins for the shop.',after:12},
  {id:'reactor',name:'Crystal Reactor',price:10500,rate:145,xp:14,color:'#7cf5c3',art:mineIcon('crystal'),action:'Powers advanced tapping and automation.',after:12},
- {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:7500,xp:20,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints large batches and opens the final skill rows.',after:14}
+ {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:7500,xp:20,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints large batches and opens the late skill rows.',after:14},
+ {id:'stream',name:"Doggie's Stream",plural:"Doggie's Streams",price:8_800_000,rate:55_000,xp:26,color:'#ffaa77',art:'/assets/mine/doggie.webp',action:'Broadcasts demon clears into coins. Every 20 streams boosts production.',after:55}
 ].map(machine=>({...machine,legacyRate:machine.rate,rate:machine.rate*machineOutputMultiplier*mineIncomeRatio}));
 
 // Finish an interval that began on the previous balance at its original rates.
@@ -94,9 +96,11 @@ function baseMineRate(mine,boost,version){
  const ratesPerSecond=mineMachines.reduce((sum,machine)=>sum+Math.round(machineOutput(mine,machine,skills,version)*2*coinDivisor),0);
  const bonus=skills.reduce((sum,skill)=>sum+((version<3?legacyRateBoosts[skill.id]:skill.rate)||0),0);
  const raw=ratesPerSecond*(100+bonus)/100*(100+boost)/100/(2*coinDivisor);
- // Also apply the ceiling to unsettled v3 intervals, including away storage.
+ // Keep all previous rates through the old ceiling. Only new production intervals use the extension.
  const adjusted=raw<=bendAt?raw:bendAt*(raw/bendAt)**exponent;
- return Math.min(priorMaxRate,Math.floor((adjusted+1e-7)*2*coinDivisor)/(2*coinDivisor));
+ const extended=version>=6&&adjusted>priorMaxRate?
+  priorMaxRate*(1+0.68*Math.log(adjusted/priorMaxRate)):adjusted;
+ return Math.min(version>=6?expandedMaxRate:priorMaxRate,Math.floor((extended+1e-7)*2*coinDivisor)/(2*coinDivisor));
 }
 export function mineRate(mine,boost=0,version=mineProductionVersion){
  return baseMineRate(mine,boost,version)*(version<5?1:mineIncomeRatio);
@@ -186,9 +190,12 @@ export function mineState(wallet,now){
 function machinePriceAt(machine,owned){
  const early=Math.min(owned,latePriceStarts),late=Math.max(0,owned-latePriceStarts);
  const transition=Math.min(late,latePriceTransition);
+ // Keep the first 200 legacy prices untouched, easing into 0.6% growth for the long final stretch.
+ const tail=Math.max(0,owned-(machine.id==='stream'?145:200)),ramp=Math.min(24,tail);
+ const finalSteps=tail-ramp*(1-ramp/48);
  // Ease the purchase-to-purchase growth from 13% to 2.5% across the transition.
  const earlyGrowthRemaining=transition*(1-transition/(2*latePriceTransition));
- const growth=earlyPriceGrowth**early*latePriceGrowth**late*(earlyPriceGrowth/latePriceGrowth)**earlyGrowthRemaining;
+ const growth=earlyPriceGrowth**early*latePriceGrowth**(late-finalSteps)*1.006**finalSteps*(earlyPriceGrowth/latePriceGrowth)**earlyGrowthRemaining;
  return machinePriceMultiplier*minePrice(Math.ceil(machine.price*growth));
 }
 

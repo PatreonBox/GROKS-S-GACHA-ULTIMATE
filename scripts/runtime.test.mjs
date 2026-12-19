@@ -3569,6 +3569,8 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
  const ranks=async()=> (await f.json(player,path))['arcade-rankings'];
  f.player('private',20,{wallet:{profileHidden:true,arcadeWins:{minesweeper:40}}});
  const leader=f.player('champion',20,{wallet:{arcadeWins:{minesweeper:3}}});
+ const times=async()=> (await f.json(player,path+'-time'))['arcade-rankings'];
+ assert.deepEqual((await times()).rows,[]);
  assert.deepEqual((await ranks()).rows.map(r=>r.id),[leader.id]);
  await f.json(player,path.replace('minesweeper','unknown'),undefined,400);
  const {seed,token}=await begin(player,'minesweeper','hard');
@@ -3583,6 +3585,11 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
  const updated=await ranks();
  assert.equal(updated.myRank,2);
  assert.deepEqual(updated.rows.map(r=>[r.score,r.mine]),[[3,false],[1,true]]);
+ f.player('longer',20,{wallet:{minefieldBestMs:888888}});
+ const speed=await times();
+ assert.equal(speed.myRank,1);
+ assert.equal(speed.rows.length,2);
+ assert.ok(speed.rows[0].score>0&&speed.rows[0].score<speed.rows[1].score);
 });
 
 import {questionBank,matchAnswer,suggestAnswer,scoreAnswer} from '../server/krillion-data.mjs';
@@ -4516,7 +4523,7 @@ test('owner sets resources, mine counts and army progress without affecting a di
  for(const action of ['mana','gems','setKeys','campaign','campaignThrough','army','armyChapter','mine'])await edit(action,1,{},403,other);
  await edit('mana',-1,{},400);await edit('gems',1.01,{},400);await edit('setKeys',.5,{},400);
  await edit('army',100000,{},400);await edit('armyChapter',4,{series:'apocalyptic'},400);
- await edit('mine',201,{machine:'all'},400);await edit('mine',1,{machine:'unknown'},400);
+ await edit('mine',401,{machine:'all'},400);await edit('mine',1,{machine:'unknown'},400);
  assert.equal((await edit('mana',8000)).mana,8000);
  assert.equal((await edit('gems',10.5)).gems,10.5);
  assert.equal((await edit('setKeys',77)).demonKeys,77);

@@ -156,7 +156,7 @@ export function openArcadeGame(game,{mode,difficulty,sound,arcadeRankings,applyW
       const {result:reward,wallet}=await gameCommand('puzzle.finish',{token:run.token,answer},'changed',{requestId});
       applyWallet(wallet,reward.demonKeys,board,requestId);
       refreshScores?.();
-      report('Board clear! +'+reward.demonKeys+' Demon '+(reward.demonKeys===1?'Key':'Keys')+' · '+reward.keysRemaining+' / 10 left today');
+      report('Board clear! '+(reward.clearMs?(reward.clearMs/1000).toFixed(3)+'s ranked · ':'')+'+'+reward.demonKeys+' Demon '+(reward.demonKeys===1?'Key':'Keys')+' · '+reward.keysRemaining+' / 10 left today');
      }catch(e){
       if(!root.contains(board))return;
       report(e.message);

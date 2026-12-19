@@ -388,3 +388,5 @@ dialog.coin-code .primary{min-height:42px}
 .mine-stats dl div+div{border-top:1px solid #ffefd51c}
 .mine-stats dd{margin:0;text-align:right;color:#90faec;font-weight:800}
 .mine-stats h3{margin:16px 0 0}
+
+.mine-machine[data-machine="stream"] .mine-machine-head i img{width:100%;height:100%;object-fit:cover;border-radius:8px}

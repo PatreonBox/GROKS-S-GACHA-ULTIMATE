@@ -4,7 +4,7 @@ import {settleSafeKeys} from './clan-safe.mjs';
 import {bannerResponse} from './clan-art.mjs';
 import {trackCoinReceipts} from '../web/coin-economy.js';
 import {contribute} from './clan-quests.mjs';
-import {mineWalletRate} from '../web/mine-economy.js';
+import {mineWalletRate,mineState,mineSkills} from '../web/mine-economy.js';
 import {marketView,marketControls,fillOrder,profilePortfolio} from './gd-invest.mjs';
 import {armySeries} from '../web/army-trilogy.js';
 import {publicGameStats,equippedLook} from '../web/profile-cosmetics.js';
@@ -332,7 +332,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const testing=action==='admin.kingdom.finish';
  const testOpening=action==='admin.gacha.open';
  const cardAdmin=action==='admin.cards.grant'||action==='admin.cards.max';
- const unlockAdmin=action==='admin.training.unlock'||action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
+ const unlockAdmin=action==='admin.mine.unlock'||action==='admin.training.unlock'||action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
  const chargeControl=action==='admin.arena.infiniteCharge';
  const armyComplete=action==='admin.army.complete';
  const admin=armyComplete||chargeControl||action==='admin.adjust'||action==='admin.reset'||testing||kingdomControls||testOpening||cardAdmin||unlockAdmin;
@@ -437,6 +437,13 @@ async function play(db,session,command,getPool,hasArt,administrator){
     result={total:5};
    }
    else if(action==='admin.cubes.unlock')result=unlockAllCubes(wallet);
+   else if(action==='admin.mine.unlock'){
+    settleMine(wallet,now);
+    const mine=mineState(wallet,now);
+    let unlocked=0;
+    for(const {id} of mineSkills)if(mine.skills[id]!==true){mine.skills[id]=true;unlocked++}
+    result={unlocked,total:mineSkills.length};
+   }
    else if(action==='admin.achievements.unlock'){
     const unlocked=updateAchievements(wallet,{unlockAll:true},now).length;
     result={unlocked,total:Object.keys(wallet.achievements).filter(achievementById).length};

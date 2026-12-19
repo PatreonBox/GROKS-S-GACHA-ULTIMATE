@@ -105,6 +105,20 @@ const layers=[
    {rate:200,gemCost:300},'+200% machine income'),
   make('crown','grandforge','Grand Forge',['royaldies','goldenstrike'],4_000_000_000_000,['foundry',75],
    {doubles:['foundry'],rate:100},'2× Demon Foundry output and +100% machine income')
+ ],
+ [
+  hit('hand','flywheel','Flywheel','goldenstrike',5_800_000_000_000,['cursor',160],
+   {tap:65000,tapRateBp:95},'+65,000 coins and 0.95% of base machine output per tap'),
+  run('ice','coldstart','Cold Start','mintengine',7_500_000_000_000,['reactor',125],
+   {doubles:['reactor'],rate:260},'2× Crystal Reactor output and +260% machine income'),
+  make('gear','dieset','Master Dies','grandforge',9_500_000_000_000,['foundry',115],
+   {doubles:['press','foundry']},'2× Saw Press and Demon Foundry output')
+ ],
+ [
+  run('orbs','simulcast','Simulcast',['coldstart','flywheel'],15_000_000_000_000,['stream',55],
+   {gemCost:400,doubles:['stream']},'2× output from every Doggie’s Stream'),
+  hit('crown','ovation','Standing Ovation',['dieset','simulcast'],24_000_000_000_000,['stream',120],
+   {gemCost:600,tapRateBp:150,rate:420},'+1.5% of base machine output per tap and +420% machine income')
  ]
 ];
 
@@ -123,6 +137,8 @@ const positions={
  catalyst:[49,17.37,52,8.73], shockwave:[83,16.66,90,8.68], secondwind:[17,18.05,29,10.03], tempered:[82,18.1,71,9.41],
  seismic:[48,18.83,49,10.19], feedback:[17,19.52,24,11.58], royaldies:[82,19.56,87,10.54], goldenstrike:[49,20.33,58,11.59],
  mintengine:[20,21.08,39,12.65], grandforge:[79,21.11,77,12.28],
+ flywheel:[50,22.04,58,13.05], coldstart:[17,22.64,20,13.54], dieset:[82,22.65,87,13.73],
+ simulcast:[30,23.98,39,14.48], ovation:[70,24.38,67,14.68],
 };
 export const mineSkills=layers.flat().map(skill=>{
  const [x,baseRow,wideX,wideRow]=positions[skill.id];

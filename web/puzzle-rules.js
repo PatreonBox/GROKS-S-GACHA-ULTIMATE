@@ -8,7 +8,7 @@ export function beginPuzzle({w,args:{game,difficulty,category},now}){
   throw Error('Choose a puzzle and difficulty.');
  const random=crypto.getRandomValues(new Uint32Array(2));
  const run={game,token:crypto.randomUUID(),difficulty};
- if(game==='minesweeper')run.seed=random[0];
+ if(game==='minesweeper'){run.seed=random[0];run.openedAt=now}
  else{
   if(category&&(!Object.hasOwn(nonogramCategories,category)||typeof category!=='string'))throw Error('Choose an art collection.');
   const categories=Object.keys(nonogramCategories);
@@ -40,8 +40,11 @@ export function finishPuzzle({w,args:{token,answer},now}){
  const {game,difficulty,category,index}=run;
  const won=game==='minesweeper'?wonMines(run,answer):answer===nonogramPuzzle(difficulty,category,index).solution.join('');
  if(!won)throw Error('The puzzle is not complete.');
+ // Only replay-verified boards with a server-issued start time qualify.
+ const clearMs=game==='minesweeper'&&Number.isSafeInteger(run.openedAt)?now-run.openedAt:0;
+ if(clearMs>0&&(!w.minefieldBestMs||clearMs<w.minefieldBestMs))w.minefieldBestMs=clearMs;
  delete w.puzzleRun;
  w.arcadeWins??={};w.arcadeWins[game]=(w.arcadeWins[game]||0)+1;
  const demonKeys=creditArcadeKeys(w,game,puzzlePayout[difficulty],now);
- return {demonKeys,keysRemaining:arcadeKeysLeft(w,game,now)};
+ return {demonKeys,...(clearMs>0?{clearMs}:{}),keysRemaining:arcadeKeysLeft(w,game,now)};
 }
