@@ -5,7 +5,7 @@ import {creditArcadeKeys} from './arcade-keys.js';
 import {tutorialDraws,startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
 import {handleOwnedCopy} from './card-handling.js';
 import {anchorCopy,combatProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
-import {armyPrint,squadFinishes,squadPrint} from './squad-print.js';
+import {armyPrint,armyPrintIndex,squadFinishes,squadPrint} from './squad-print.js';
 import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,upgradeBalance,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
 import {createMergePlanner,extremeTable,gemTenths,gemBalance,levelRewardTenths} from './card-economy.js';
@@ -205,15 +205,24 @@ async function armySetup({map,chapter,seriesKey,tier,ids},getPool,hasArt) {
  const starterRows=await getPool('Easy');
  return {rivals:armyRivals(rows,tier,chapter,series,hasArt),starterRows,series};
 }
-function armyPlayers(wallet,records,ids,starterRows,now) {
+function armyPlayers(wallet,records,ids,starterRows,now,finishes) {
+ requireRule(finishes===undefined||Array.isArray(finishes)&&finishes.length===ids.length,'Select one finish per Army slot.');
  const owned=new Map(records.filter(c=>c.copies>0).map(c=>[c.id,c]));
  if(!owned.size)for(const row of starterRows)if(armyTrialIds.includes(row[0]))owned.set(row[0],{row,copies:1});
- const count=new Map();
- return ids.map(id=>{
+ const count=new Map(),prints=new Map();
+ return ids.map((id,slot)=>{
   const card=owned.get(id),used=(count.get(id)||0)+1;
   requireRule(card&&card.copies>=used&&(wallet.injuries?.[id]||0)<=now,'Choose healthy, owned Army fighters.');
   count.set(id,used);
-  return {row:card.row,...armyPrint(card,wallet,used-1)};
+  let index=used-1;
+  if(finishes!==undefined){
+   const finish=finishes[slot];
+   requireRule(typeof finish==='string','Choose a card finish.');
+   const key=id+'/'+finish,offset=prints.get(key)||0;
+   index=armyPrintIndex(card,finish,offset);
+   prints.set(key,offset+1);
+  }
+  return {row:card.row,...armyPrint(card,wallet,index)};
  });
 }
 
@@ -677,7 +686,7 @@ const rules={
   delete w.remixRun;
   return {percent,playerXpEarned,cleared,demonKeys,newBest:percent>prior};
  }},
- 'army.begin':{cards:true,prepare:armySetup,run:({w,records,args:{map,chapter,tier,ids,encounterVersion},prepared,now})=>{
+ 'army.begin':{cards:true,prepare:armySetup,run:({w,records,args:{map,chapter,tier,ids,encounterVersion,finishes},prepared,now})=>{
   requireRule(!w.armyRun&&w.battle?.status!=='active','Retreat or finish your active battle first.');
   const {series,rivals,starterRows}=prepared;
   requireRule(encounterVersion===armyEncounterVersion,'Refresh the page to play the updated Army battles.');
@@ -687,7 +696,7 @@ const rules={
    ...(series?{laneVersion,towerLevel:w.kingdom?.towerLevel||1}:{}),
    signatureVersion:armySignatureVersion,rewardVersion:armyRewardVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,
    encounterVersion:armyEncounterVersion,
-   rivals,players:armyPlayers(w,records,ids,starterRows,now)};
+   rivals,players:armyPlayers(w,records,ids,starterRows,now,finishes)};
   w.armyRun=run;
   return run;
  }},

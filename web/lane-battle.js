@@ -41,7 +41,19 @@ export function nextArmyStage(wallet,current){
 
 export const laneHz=20, laneLength=1920, laneTimeout=laneHz*210, flowSlot=10;
 // Server and client replay the exact economy captured when the run started.
-export const laneVersion=6;
+export const laneVersion=7;
+// Range still controls movement and target selection. Styles specialize each basic move.
+// Replays carry their rule version so a deployment never changes a battle in progress.
+export const armyStyles={
+ shatter:['Sunderer','+10% march speed',{speed:1.10}],
+ lance:['Lancer','+9% reach',{reach:1.09}],
+ siphon:['Field Medic','8% faster respawn',{cooldown:.92}],
+ chain:['Arclight','+5% reach, +4% march speed',{reach:1.05,speed:1.04}],
+ ward:['Bulwark','+6% reach, 3% faster respawn',{reach:1.06,cooldown:.97}],
+ rupture:['Scout','+14% march speed',{speed:1.14}],
+ surge:['Vanguard','+8% march speed, 4% faster respawn',{speed:1.08,cooldown:.96}],
+ vortex:['Hexer','+4% reach, 5% faster respawn',{reach:1.04,cooldown:.95}]
+};
 const orderLimit=version=>version>=5?2000:300;
 export const startCash=version=>version===1?350:version===2?225:300;
 export const cashPerSecond=(level,version=laneVersion)=>version>=5?[44,62,83,110,145,185,235][level-1]:version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
@@ -108,6 +120,14 @@ export function laneCard(card,version=laneVersion,player=true){
  if(version>=5){
   Object.assign(unit,{kit,role:stats.role,ready:0,next:0,locked:0,kills:0,y:0,vx:0,vy:0,shield:0});
   unit.period=Math.round(lanePeriod(unit)*laneHz);
+  if(version>=7&&player&&armyStyles[kit.basic]){
+   const [name,perk,bonus]=armyStyles[kit.basic];
+   unit.combatStyle=name;
+   unit.stylePerk=perk;
+   unit.speed*=bonus.speed??1;
+   unit.reach=Math.round(unit.reach*(bonus.reach??1));
+   unit.cooldown=Math.round(unit.cooldown*(bonus.cooldown??1));
+  }
  }
  return unit;
 }

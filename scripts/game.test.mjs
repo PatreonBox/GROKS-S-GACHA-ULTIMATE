@@ -3021,7 +3021,7 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
   const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
   assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
-  assert.equal(run.laneVersion,6);
+  assert.equal(run.laneVersion,7);
   const lane=makeLane(run);
   while(lane.status==='fighting'){
    if(!laneOrder(lane,0)&&lane.flow<7)laneOrder(lane,10);
@@ -7188,7 +7188,7 @@ test('Live Army Flow takes time, cannot be rushed and replays the same cooldown'
  const series=armySeries[0],starter={row:series.stages[0].row};
  const run={seriesKey:series.key,chapter:0,towerLevel:5,players:[starter],rivals:[starter]};
  const s=makeLane(run);
- assert.equal(s.version,6);
+ assert.equal(s.version,7);
  assert.equal(flowCost(1),380);
  for(let i=0;i<99;i++)stepLane(s);
  assert.equal(s.cash,450);
@@ -7733,4 +7733,26 @@ test('Tower 5 is a timed, double-price upgrade with additional placement slots',
  const after=towerPlan(w,now+next.buildMs);
  assert.deepEqual([after.level,after.limit,after.defenceLimit,campfireLimit(5),computerLimit(5)],[5,5,5,2,3]);
  assert.equal(houseStars(5),.64);assert.equal(computerHz(3),120);
+});
+
+test('Army styles change movement on new lanes and owned finishes are allocated per slot',async()=>{
+ const f=fixture(),player=await f.open(),row=(await pool('Easy'))[0],id=row[0];
+ f.store(player.id,w=>{w.playerXp=playerXpAt(15)});
+ const card={id,row,copies:3,holoCopies:1,antimatterCopies:1,serials:{holo:[23],antimatter:[32]}};
+ f.sqlite.prepare('INSERT INTO game_cards(player_id,level_id,card) VALUES(?,?,?)').run(player.id,id,JSON.stringify(card));
+ const series=armySeries[0],args={map:series.map,chapter:0,tier:series.stages[0].tier,seriesKey:series.key,encounterVersion:armyEncounterVersion,ids:[id,id]};
+ for(const finishes of [['holo','holo'],['holo'],['standard','ultra'],['antimatter','antimatter'],null]){
+  assert.equal((await f.command(player,'army.begin',{...args,finishes})).status,400);
+ }
+ const result=await f.command(player,'army.begin',{...args,finishes:['holo','antimatter']});
+ const info=await result.json();
+ assert.equal(result.status,200,info.error);
+ const run=info.result;
+ assert.deepEqual(run.players.map(p=>[p.finish,p.edition]),[['holo',23],['antimatter',32]]);
+ assert.equal(run.laneVersion,7);
+ const deployed=makeLane(run).deck[0],prior=makeLane({...run,laneVersion:6}).deck[0];
+ assert.ok(deployed.combatStyle&&deployed.stylePerk);
+ assert.ok(deployed.reach>prior.reach||deployed.speed>prior.speed||deployed.cooldown<prior.cooldown);
+ assert.equal(prior.combatStyle,undefined);
+ f.sqlite.close();
 });

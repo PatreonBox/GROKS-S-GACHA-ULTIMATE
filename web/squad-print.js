@@ -9,6 +9,13 @@ export function squadPrint(card,preferred){
  return {finish:finishOf(key)||bestFinish(card),edition:editionOf(key),...(mark?.condition?{paper:visiblePaper(mark)}:{})};
 }
 
+// Translate a finish-local slot into the inventory's physical copy order.
+export function armyPrintIndex(card,finish,offset=0){
+ if(!['standard','holo','antimatter'].includes(finish)||!Number.isSafeInteger(offset)||offset<0||offset>=finishCount(card,finish))
+  throw Error('Choose an available Army print that you own.');
+ return offset+(finish==='antimatter'?0:finishCount(card,'antimatter')+(finish==='standard'?finishCount(card,'holo'):0));
+}
+
 export function armyPrint(card,wallet,index=0){
  const print=deployedCopyPrint(card,index);
  const offset=index-(print.finish==='antimatter'?0:finishCount(card,'antimatter')+(print.finish==='standard'?finishCount(card,'holo'):0));
