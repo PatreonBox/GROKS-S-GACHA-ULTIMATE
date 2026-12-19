@@ -195,7 +195,7 @@ function benefitSheet(c,tiers,own,day){
  <h3>${badge(i)}${gdText('Level '+i,'gold')}<small>${c.tier===i?'Active':c.tier>i?'Reached':'Locked'}</small></h3>
  <div class="club-stats"><span>${icon('playerXp')} +${t.xp}% XP</span><span>${icon('coin')} +${t.coins}% coins</span><span>${icon('battle')} +${t.boost}% card power</span></div>
  <div class="benefit-daily">${i?'Daily '+reward({keys:t.keys,gems:t.gems}):'Free on joining'}</div>
- ${i?['elo','level','power'].map(k=>bar('Total '+({elo:'Elo',level:'levels',power:'base power'})[k],c.total[k],t[k])).join(''):'<p>Every member gets these bonuses automatically.</p>'}
+ ${i?['elo','level','power'].map(k=>bar('Total '+({elo:'Elo',level:'levels',power:'base power'})[k],k==='power'?(c.total.basePower??c.total.power):c.total[k],t[k])).join(''):'<p>Every member gets these bonuses automatically.</p>'}
  </article>`).join('')}</div>
  <p>All three totals must meet the target. Only the current tier applies. Daily gifts reset at 00:00 UTC and can be claimed once per player.</p>`;
 }

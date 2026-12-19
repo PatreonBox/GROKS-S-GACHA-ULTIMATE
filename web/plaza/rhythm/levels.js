@@ -1,4 +1,20 @@
 // The charts are shared by the audio clock and the server's completion checks.
+// Stored good hits include perfect hits. Preserve full precision for payouts.
+export function rhythmAccuracy({good,perfect,miss,extra}){
+ return (perfect*100+(good-perfect)*72)/Math.max(1,good+miss+extra);
+}
+const grades=[
+ [99,'S+'],[97,'S'],[95,'S-'],
+ [92,'A+'],[89,'A'],[85,'A-'],
+ [82,'B+'],[77,'B'],[70,'B-'],
+ [65,'C+'],[60,'C'],[50,'C-'],
+ [45,'D+'],[40,'D'],[30,'D-'],
+ [20,'F+'],[10,'F'],[0,'F-']
+];
+export function rhythmGrade(accuracy){
+ const rank=grades.find(([cutoff])=>accuracy>=cutoff)?.[1]??'F-';
+ return {rank,sound:'grade-'+rank[0].toLowerCase()};
+}
 export const difficulties=['easy','normal','hard'];
 export const waveRevision=2;
 export const waveStep=.4, waveZero=.06;
@@ -81,21 +97,23 @@ export function tidalChart(difficulty='normal'){
  }
  return list;
 }
-// Rhythm Hell plays a two-second call followed by two seconds to answer.
+// The cue sample begins at 2.750 s. Each nail echoes it exactly two seconds
+// later. The drum loop continues on its own through the rests.
+export const hellRevision=2,hellStart=2.75;
 // The non-binary divisions in the later calls are intentional.
-const calls=[
+export const hellCalls=[
  [0,.5,1,1.5],
  [0,.5,.75,1,1.5],
  [0,.25,.5,1,1.25,1.5],
  [0,.125,.375,.5,.75,1,1.125,1.375,1.5,1.75],
  [.25,.5,2/3,5/6,1.25,1.375,1.5,5/3,11/6],
- [.25,.5,.75,.875,1,1.2,1.4,1.6,1.8],
- [0,2/9,4/9,6/9,8/9,10/9,12/9,14/9,16/9],
- [.2,.6,7/6,11/6],
- Array.from({length:16},(_,i)=>i/8),
- [0,.5,1,1.5,1.875]
+ [.25,.75,.875,1,1.198,1.396,1.599,1.797],
+ [0,.219,.443,2/3,.885,1.109,4/3,1.552,1.776],
+ [.198,.599,7/6,1.5,11/6],
+ [0,2,4,6,8,10,12,14,15,16,18,20,22,24,26,28,29,30,31].map(i=>i/16),
+ [1.875]
 ];
-export const hellChart=calls.flatMap((row,i)=>row.map(beat=>4.758+i*4+beat));
+export const hellChart=hellCalls.flatMap((row,i)=>row.map(beat=>hellStart+2+i*4+beat));
 export const levelRules={
  tidal:{duration:181.66,pass:70,reward:300},hell:{duration:43.58,pass:80},fixed:{duration:44.05,pass:80}
 };

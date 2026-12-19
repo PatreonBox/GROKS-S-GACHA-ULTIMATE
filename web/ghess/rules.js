@@ -3,6 +3,20 @@ export const clocks={
  '3+2':['Blitz',180,2],'5+0':['Blitz',300,0],
  '10+0':['Rapid',600,0],'15+10':['Rapid',900,10]
 };
+// Total response time, including search. Vary the rhythm of a game without
+// charging a full think on every move or burning the last seconds on pauses.
+export function botTempo(g,remaining,random=Math.random){
+ const last=g.moves.at(-1),prior=g.moves.at(-2),roll=random(),jitter=random();
+ const bullet=clocks[g.clock][1]<=120;
+ const tactical=last?.san?.includes('+')||last?.promotion||['q','r'].includes(last?.captured);
+ const routine=!tactical&&(g.moves.length<7||last?.captured&&last.to===prior?.to);
+ const quick=roll<(routine?.57:tactical?.10:.24);
+ const long=roll>(routine?.94:tactical?.57:.81);
+ const ms=quick?310+515*jitter:long?2440+1910*jitter:910+1250*jitter;
+ const scale=bullet?.46:clocks[g.clock][1]<=300?.84:1;
+ const reserve=remaining<12000?remaining*(.014+.027*jitter):remaining*.075;
+ return Math.round(Math.max(0,Math.min(ms*scale,reserve,remaining-90)));
+}
 export const rivals={
  easy:{level:'Easy',range:[150,549],rating:350,art:'easy'},
  normal:{level:'Normal',range:[550,999],rating:750,art:'normal'},

@@ -8,7 +8,7 @@ import {isUuid,one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
 import {socialPrivacy,tradingFriends} from './social.mjs';
-import {updatedCollectionRep,collectionPower,discordAvatar,rankingVersion} from './player-rankings.mjs';
+import {updatedCollectionRep,collectionPowers,discordAvatar,rankingVersion} from './player-rankings.mjs';
 import {browseCollection,exchangeCards,readBundle,snapshotBundle,tradableCopies,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
 import {seedAchievements,updateAchievements} from './progression.mjs';
 import {addMarketQuotes,browseMarket,marketQuotes,tradeSamples} from './trade-market.mjs';
@@ -256,10 +256,10 @@ async function proposal(db,viewer,args,requestId,context){
 function transferWrites(db,{record,wallet,records,changes},tradeId,writeId,now){
  const player=record.player_id,version=record.revision+1;
  wallet.cardsRevision=version;
- const power=collectionPower(records,wallet,changes);
+ const {power,basePower}=collectionPowers(records,wallet,changes);
  return [db.prepare(`UPDATE game_profiles SET wallet=?,revision=?,last_request=?,updated_at=?,
-   collection_rep=?,collection_power=?,power_version=?,ranking_xp=? WHERE player_id=? AND ${resolvedTrade}`)
-  .bind(serializeWallet(wallet),version,writeId,now,updatedCollectionRep(records,changes,null),power,rankingVersion,wallet.playerXp||0,player,tradeId,writeId),
+   collection_rep=?,collection_power=?,base_power=?,power_version=?,ranking_xp=? WHERE player_id=? AND ${resolvedTrade}`)
+  .bind(serializeWallet(wallet),version,writeId,now,updatedCollectionRep(records,changes,null),power,basePower,rankingVersion,wallet.playerXp||0,player,tradeId,writeId),
  db.prepare(`INSERT INTO game_cards(player_id,level_id,card)
    SELECT ?,json_extract(value,'$.id'),value FROM json_each(?) WHERE ${resolvedTrade}
    ON CONFLICT(player_id,level_id) DO UPDATE SET card=excluded.card`)

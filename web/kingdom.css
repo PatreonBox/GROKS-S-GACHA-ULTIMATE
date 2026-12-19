@@ -525,7 +525,8 @@ body #kingdomRoom .kingdom-room-panel select{
 #kingdomRoom .room-production{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
 #kingdomRoom small.room-production{margin:4px 0 0;color:#ffdc60;font-size:12px}
 body #kingdomRoom .kingdom-room-panel .room-furniture{margin-top:14px;--gd-plate:var(--gd-blue);gap:9px;width:100%;text-align:left}
-.room-furniture .desk-icon{width:38px;flex:none}
+.kingdom-furnishings .desk-icon{width:28px;height:auto;aspect-ratio:44/38;flex:none}
+.room-furniture .desk-icon{width:38px;height:auto;flex:none}
 .room-furniture small{display:block;font-size:11px;margin-top:3px;color:#dbfaff}
 .room-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .room-actions button{flex:1 1 100%;--gd-plate:var(--gd-blue)}

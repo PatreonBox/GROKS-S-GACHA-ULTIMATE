@@ -48,7 +48,8 @@ export function toggleEngine(button,note,session,canOpen){
    const time=g.ms[g.side]-Math.max(0,Date.now()-g.since);
    if(!Number.isFinite(time)||time<55)return;
    engine??=practiceEngine(controller.signal);
-   const move=await engine(g.fen,Math.round(Math.min(3000,Math.max(50,time/37))));
+   const budget=Math.min(time<8000?240:5200,Math.max(35,time/(g.moves.length<6?54:32)));
+   const move=await engine(g.fen,Math.round(budget),false,g.moves);
    if(controller.signal.aborted||read()?.id!==id||!board.isConnected)return;
    const from=board.querySelector('[data-sq="'+move.from+'"]');
    const to=board.querySelector('[data-sq="'+move.to+'"]');

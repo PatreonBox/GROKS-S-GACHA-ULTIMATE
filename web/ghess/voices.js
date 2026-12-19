@@ -1,7 +1,15 @@
-const references={groks:/groks|gdk|kingdom/i,zoink:/helio|tidal|wave/i,doggie:/grief|queen|icedcave/i,trick:/firework|victor/i,conix:/ship|plush|fly/i,colon:/generation retro|coin|sightread/i,creatorgoal:/editor|group|trigger|layout/i};
+const topics={
+ groks:{rhythm:/rhythm|hammer|cube break|tidal wave/i,reference:/groks|gdk|kingdom|plaza/i},
+ zoink:{tidal:/tidal|\btw\b|wave/i,avernus:/avernus/i,reference:/helio/i},
+ doggie:{greafer:/greafer|65.?75/i,grief:/grief|icedcave|97%/i,reference:/queen/i},
+ trick:{firework:/firework|cherryteam/i,tidal:/tidal|first victor|\btw\b/i},
+ conix:{cold:/cold ?sweat/i,rock:/rock ?bottom/i,webs:/cobwebs/i,reference:/ship|plush|fly/i},
+ colon:{coins:/coin/i,retro:/generation retro/i,reference:/sightread|dash spider/i},
+ creatorgoal:{updates:/1\.0|2\.2|every update|all (?:gd )?updates/i,speed:/5\s*[x×]|speed/i,reference:/editor|group|trigger|layout/i}
+};
 function eventFor(g,event,m){
  if(event==='chat'&&m?.text){
-  if(references[g.difficulty].test(m.text))return 'reference';
+  for(const [topic,pattern] of Object.entries(topics[g.difficulty]||{}))if(pattern.test(m.text))return topic;
   if(/^(?:hi|hey|hello|yo|gg|ggs|glhf)\b|👋|🤝/i.test(m.text))return 'salute';
  }
  if(event==='end')return !g.end.winner?'draw':g.end.winner===g.side?'loss':'win';

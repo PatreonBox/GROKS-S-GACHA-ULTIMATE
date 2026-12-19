@@ -297,7 +297,8 @@ export async function standardCardBaseOdds(getPool,id){
  const catalogue=await demonCatalogue(getPool),row=catalogue.levels.get(id);
  if(!row)return null;
  const odds=bannerOdds('standard',0,{base:true,allRarities:true,groups:catalogue.groups});
- return bannerDistribution(odds,catalogue).chance(cardRarity(row,row[10]||0).index,row);
+ // The showcase uses the Standard rate sheet, before selecting a particular level.
+ return bannerDistribution(odds,catalogue).groupPercents[cardRarity(row,row[10]||0).index][row[6]];
 }
 
 // A single Insane in the first chest, even when the ten draws are split

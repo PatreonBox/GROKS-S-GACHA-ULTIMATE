@@ -9,7 +9,9 @@ import {seriesData} from './army-series-data.js';
 import {campaignStages} from './campaign.js';
 import {coinLimit,formatCoins,roundCoins} from './coin-economy.js';
 import {keyLimit} from './demon-keys.js';
-import {upgradePercent} from './pack-engine.js';
+import {cardFace} from './card-print.js';
+import {cardRarities} from './card-rarity.js';
+import {cardCategories,upgradePercent} from './pack-engine.js';
 import {arenaRank,arenaRanks,eloCap} from './pvp-ranks.js';
 import {showPvpRankUp} from './pvp-rank-up.js';
 import {maxBanMinutes,playtestTarget} from './admin-rules.js';
@@ -56,6 +58,63 @@ function luckControls(root,save){
   root.querySelector('[data-luck-source]').textContent=wallet.luckOverride==null?'Earned upgrades':'Testing override';
   input.value=applied;effects(applied);syncControls();
  },busy(value){blocked=value;syncControls();}};
+}
+
+function discoveryBrowser(panel,canOpen,inspect){
+ const tab=document.createElement('button'),pane=document.createElement('section');
+ tab.type='button';tab.className='outline';tab.dataset.adminTab='discoveries';
+ tab.textContent='Total cards';tab.setAttribute('aria-pressed','false');
+ panel.querySelector('[data-admin-tab="players"]').after(tab);
+ pane.dataset.adminPane='discoveries';pane.hidden=true;
+ pane.innerHTML='<div class="discovery-heading"><strong></strong><button class="outline" type="button">All players</button></div>'+
+  '<form class="admin-form"><label>Card name or ID<input type="search" name="q" maxlength="80" autocomplete="off"></label>'+
+  '<label>Difficulty<select name="category"></select></label><button type="submit" class="primary">Search</button></form>'+
+  '<div class="discovery-paging"><button class="outline" type="button">Back</button><span role="status"></span><button class="outline" type="button">Next</button></div>'+
+  '<ul aria-label="Discovered levels"></ul>';
+ panel.querySelector('[data-admin-pane="players"]').after(pane);
+ const form=pane.querySelector('form'),title=pane.querySelector('strong'),list=pane.querySelector('ul');
+ const [all,,back,next]=pane.querySelectorAll('button'),status=pane.querySelector('[role=status]');
+ form.elements.category.replaceChildren(new Option('Any',''),...cardCategories.map(name=>new Option(name,name)));
+ let player=null,page=1,ticket=0;
+ async function load(n){
+  if(!canOpen()||!panel.open||pane.hidden)return;
+  const request=++ticket,params=new URLSearchParams(new FormData(form));
+  params.set('view','admin-discoveries');params.set('page',n);
+  if(player)params.set('player',player.id);
+  all.hidden=!player;
+  title.textContent=player?.name||'All players';
+  status.textContent='Loading…';list.replaceChildren();back.disabled=next.disabled=true;
+  try{
+   const response=await fetch('/api/game?'+params,{cache:'no-store'});
+   if(!response.ok)throw Error();
+   const data=await response.json();
+   if(request!==ticket||!canOpen()||!panel.open||pane.hidden)return;
+   page=data.page;
+   title.textContent+=' · '+format.format(data.total)+' unique cards discovered';
+   status.textContent=data.matched?(data.pages>1?page+' / '+data.pages:format.format(data.matched)+' found'):'No matches';
+   back.disabled=page<=1;next.disabled=page>=data.pages;
+   list.replaceChildren(...data.rows.map(row=>{
+    const li=document.createElement('li'),face=document.createElement('img'),name=document.createElement('strong');
+    const rarity=cardRarities[row.rarity],meta=document.createElement('small'),tier=document.createElement('b');
+    face.src=cardFace(row.difficulty);face.alt='';face.width=34;face.height=34;
+    name.textContent=row.name;tier.textContent=rarity.label;tier.style.color=rarity.color;
+    meta.textContent=(row.difficulty==='Impossible'?'Vault':row.difficulty)+(row.rank?' #'+row.rank:'')+' · ID '+row.id;
+    li.append(face,name,tier,meta);return li;
+   }));
+   list.scrollTop=0;
+  }catch{if(request===ticket)status.textContent='Could not load. Try Search again.'}
+ }
+ const show=target=>{player=target;form.reset();load(1)};
+ all.onclick=()=>show(null);
+ form.onsubmit=e=>{e.preventDefault();load(1)};
+ form.elements.category.onchange=()=>load(1);
+ form.elements.q.oninput=()=>{if(!form.elements.q.value)load(1)};
+ back.onclick=()=>load(page-1);next.onclick=()=>load(page+1);
+ const browse=document.createElement('button');browse.type='button';browse.className='outline';
+ browse.textContent='View discovered cards';browse.onclick=inspect;
+ panel.querySelector('.admin-target-header').after(browse);
+ panel.addEventListener('close',()=>{ticket++;player=null;list.replaceChildren();title.textContent='';form.reset()});
+ return show;
 }
 
 export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,playtest,maintenance,launch,arena,market}){
@@ -210,6 +269,11 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   paintKingdom();
  }
  const marketPane=setupMarketAdmin(panel,market,canOpen);
+ const showDiscoveries=discoveryBrowser(panel,canOpen,()=>{
+  if(busy||!selected||!canOpen())return;
+  selectPane('discoveries');showStatus('');showDiscoveries(selected);
+  panel.querySelector('.player-dialog-body').scrollTop=0;
+ });
  function selectPane(name){
   for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.adminTab===name));
   for(const pane of panel.querySelectorAll('[data-admin-pane]'))pane.hidden=pane.dataset.adminPane!==name;
@@ -495,7 +559,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(busy)return;
   selectPane(tab.dataset.adminTab);
   showStatus('');
-  if(tab.dataset.adminTab==='maintenance')updateAccess();
+  if(tab.dataset.adminTab==='discoveries')showDiscoveries(null);
+  else if(tab.dataset.adminTab==='maintenance')updateAccess();
   else if(tab.dataset.adminTab==='playtest')updateTesters();
   else if(tab.dataset.adminTab==='arena')loadArena();
   else if(!['players','market','ghess'].includes(tab.dataset.adminTab))loadBalances();

@@ -100,7 +100,7 @@ async function moderate(db,actor,body,getPool){
   if(action==='unban'){banned=null;until=null;}
   if(['level','coins','setKeys','mine'].includes(action))wallet.marketExcluded=true;
   if(!progress&&!['mana','gems','setKeys'].includes(action))result.value=reset?0:action==='demonKeys'?wallet.demonKeys:['coins','level','luck'].includes(action)?amount:banned;
-  const writes=[db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,last_request=?,ranking_xp=?,banned_at=?,banned_until=?${reset?',collection_rep=0,collection_power=0,power_version='+rankingVersion:''}
+  const writes=[db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,last_request=?,ranking_xp=?,banned_at=?,banned_until=?${reset?',collection_rep=0,collection_power=0,base_power=0,power_version='+rankingVersion:''}
     WHERE player_id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM game_admin_player_actions WHERE admin_id=? AND request_id=?)`)
    .bind(serializeWallet(wallet),now,writeId,wallet.playerXp||0,banned,until,id,record.revision,actor.player_id,requestId),
   db.prepare(`INSERT INTO game_admin_player_actions(admin_id,request_id,player_id,action,result,created_at)

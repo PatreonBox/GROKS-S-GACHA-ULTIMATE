@@ -270,7 +270,34 @@ export function cardDrawPercent(row,levels,tierPercent,{
   :tierPercent/size;
  return level*finishPercent(finish,hasFinishRoll?finishOddsVersion:0)/100;
 }
-// Show the difficulty draw when every level in that difficulty has the same weight.
+// The coin pack sampler weights individual ranks (including a separate #1 ticket).
+// Sum those probabilities into the same rarity rows used by banners and profiles.
+const groupCache=new WeakMap();
+export function extremeGroupShares(table,reference=extremeReferenceTickets()){
+ const cached=groupCache.get(table);
+ if(cached?.reference===reference)return cached.shares;
+ const shares={};
+ for(const row of [...table.top,...table.weighted]){
+  const i=cardRarity(row,row[10]||0).index;
+  shares[i]=(shares[i]||0)+extremeOdds(row[10],table,1,reference);
+ }
+ groupCache.set(table,{reference,shares});
+ return shares;
+}
+function coinGroupOdds(drop,row,base,shares,finishVersion){
+ const i=cardRarity(row,row[10]||0).index;
+ const share=shares?.[i]??1;
+ const finishShare=drop.finish==='standard'?1:finishPercent(drop.finish,finishVersion)/100;
+ // Preserve the exact rank as a tie breaker and in the details, never as the group rate.
+ if(drop.rank&&drop.difficultyPercent>0){
+  drop.adjustedCardPercent=drop.percent;
+  drop.baseCardPercent=drop.percent*base/drop.difficultyPercent;
+ }
+ drop.rollPercent=drop.difficultyPercent*share*finishShare;
+ drop.basePercent=base*share*finishShare;
+ drop.groupLabel=shares?.[i]!=null?rarityGroupLabel(i,row[6]):row[6];
+ return drop;
+}
 function rarityOdds(row,difficultyPercent,finish,exactPercent,finishOddsVersion){
  const category=row[6],finishRate=finishPercent(finish,finishOddsVersion)/100;
  const rank=exactPercent>0&&(category==='Extreme Demon'||category===impossibleCategory)?row[10]:null;
@@ -296,7 +323,8 @@ export function inventoryOdds(extremes,packId,luck=0,playerLevel,luckOverride){
   if(!row||!rates[tier]||access&&!dropEligible(row,access))return {...rarityOdds(card.row,0,finish,null,finishVersion),basePercent:0};
   const exact=tier>=10?cardDrawPercent(row,extremes,rates[tier],{finish,reference,playerLevel}):null;
   const drop=rarityOdds(row,rates[tier],finish,exact,finishVersion);
-  return {...drop,basePercent:drop.percent*base[tier]/rates[tier]};
+  const shares=tier===10?extremeGroupShares(extremeTable(extremes,rankOddsVersion,playerLevel),reference):null;
+  return coinGroupOdds(drop,row,base[tier],shares,finishVersion);
  };
 }
 const baseHandSize=run=>!run.banner&&run.packOddsVersion>=5?coinPackCards:5;
@@ -374,7 +402,10 @@ export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
    drawDifficultyPercents.push(odds[index].percent);
   }
  }
- return {packId:pack.id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,luckAtPurchase:luck,
+ // Snapshot the small band table once. Later rank changes must not alter a receipt.
+ const extremeShares=rows.some(row=>row[6]==='Extreme Demon')?
+  extremeGroupShares(extremeTable(pools[10],rankOddsVersion,playerLevel),referenceTickets):null;
+ return {packId:pack.id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,...(extremeShares?{extremeShares}:{}),luckAtPurchase:luck,
   luckOverrideAtPurchase:luckForRoll(wallet),playerLevelAtPurchase:playerLevel,
   finishVersion,packOddsVersion,oddsVersion:rankOddsVersion};
 }
@@ -441,9 +472,10 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
    finish,finishOddsVersion,version:rankVersion,reference,playerLevel:rankLevel
   })):null;
   const drop=rarityOdds(row,difficultyPercent,finish,exact,finishOddsVersion);
-  if(run.banner&&!drop.rank&&Number.isFinite(run.drawRarityPercents?.[i])){
-   drop.percent=run.drawRarityPercents[i]*(finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100);
-   drop.rarityLabel=cardRarity(row,row[10]||0).label;
+  if(run.banner&&Number.isFinite(run.drawRarityPercents?.[i])){
+   drop.rollPercent=run.drawRarityPercents[i]*(finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100);
+   if(!drop.rank)drop.percent=drop.rollPercent;
+   drop.groupLabel=drop.rarityLabel=cardRarity(row,row[10]||0).label;
   }
   if(run.banner&&Number.isFinite(run.drawBaseGroupPercents?.[i])){
    const finishShare=finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100;
@@ -456,7 +488,12 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
    drop.groupLabel=rarityGroupLabel(cardRarity(row,row[10]||0).index,row[6]);
    if(!drop.rank)drop.percent=drop.rollPercent;
   }else if(!run.banner&&difficultyPercent>0&&rawOdds[tier]&&(!drop.rank||options.version>=4)){
-   drop.basePercent=drop.percent*rawOdds[tier].percent/difficultyPercent;
+   const shares=tier===10&&rankVersion>=2?(run.extremeShares??(extremes&&extremeGroupShares(extremeTable(extremes,rankVersion,rankLevel),reference))):null;
+   coinGroupOdds(drop,row,rawOdds[tier].percent,shares,finishOddsVersion);
+  }else if(drop.rank&&drop.rollPercent==null&&difficultyPercent>0){
+   // Old receipts without a band table still preserve their difficulty draw.
+   drop.rollPercent=difficultyPercent*(finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100);
+   drop.groupLabel=row[6];
   }
   entries.push({row,tier,rarityIndex:cardRarity(row,row[10]||0).index,drawIndex:i,bonus:bonuses.has(i),holo,fresh,...drop,serial:run.serials?.[i]});
  });

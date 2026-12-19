@@ -1,4 +1,5 @@
 import {newState,startMatch,applyMove,finish,other,settle,snapshot} from './creator-game.js';
+import {botTempo} from '../web/ghess/rules.js';
 import {creators,isCreator} from '../web/ghess/roster.js';
 import {equippedCube} from '/cube-catalog.js';
 import {stockfish} from './game-analysis.js';
@@ -29,7 +30,7 @@ function masterPlayer(signal){
     engine=stockfish(signal,false,{source:base+'analysis/stockfish-18-lite-single.js',elo:creators.groks.rating,variations:1});
     await engine.ready();
    }
-   const [row]=await engine.search([],[],{fen:input.fen,ms:input.budget??creators.groks.time});
+   const [row]=await engine.search([],[],{fen:input.fen,ms:input.budget??creators.groks.time,moves:input.moves});
    const uci=row?.pv[0];
    if(!uci)throw Error('Groks lost connection. Tap Sync board to retry.');
    return {from:uci.slice(0,2),to:uci.slice(2,4),...(uci[4]?{promotion:uci[4]}:{})};
@@ -109,10 +110,12 @@ export function client(session,prefs,guest,signal){
    applyMove(state,input,now);
   }
   if(op==='reply'&&g.turn!==g.side){
-   const ms=g.ms[g.turn]-(now-g.since),rushed=ms<12000,bullet=g.clock==='1+0'||g.clock==='2+1';
-   const pace=rushed?130+Math.random()*140:bullet?520+Math.random()*570:(g.moves.length<6?900:1250)+Math.random()*910;
-   const think=g.difficulty==='groks'?master.move:creatorMove;
-   const [move]=await Promise.all([think({id,fen:g.fen,difficulty:g.difficulty,rating:creators[g.difficulty].rating,budget:rushed?Math.max(30,Math.min(150,ms*.08)):bullet?600:undefined,clockPressure:rushed}),delay(pace)]);
+   const ms=g.ms[g.turn]-(now-g.since),rushed=ms<12000,pace=botTempo(g,ms);
+   const groks=g.difficulty==='groks',think=groks?master.move:creatorMove;
+   const bot=creators[g.difficulty];
+   const budget=groks?Math.max(25,Math.min(3950,pace-45)):Math.max(20,Math.min(bot.time,pace-35));
+   const [move]=await Promise.all([think({id,fen:g.fen,difficulty:g.difficulty,rating:bot.rating,
+    moves:groks?g.moves:undefined,budget,clockPressure:rushed}),delay(pace)]);
    const same=stored()||practice;
    if(same?.game?.id!==id)throw Error('This match has changed.');
    const at=Date.now();

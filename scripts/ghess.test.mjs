@@ -10,7 +10,7 @@ import {brotliDecompressSync} from 'node:zlib';
 import worker from '../dist/server/index.js';
 import {openGameDatabase} from '../server/sqlite.mjs';
 import {startMatch,applyMove} from '../server/ghess.mjs';
-import {clocks,rivals} from '../web/ghess/rules.js';
+import {botTempo,clocks,rivals} from '../web/ghess/rules.js';
 import {updatePresence} from '../server/presence.mjs';
 import {grantTraining} from '../web/battle-engine.js';
 import {xpAt} from '../web/card-growth.js';
@@ -296,7 +296,7 @@ test('Review uses the side to move and centipawn loss to distinguish close and d
  const sample=replay({...play(fresh(),'e2e4 a7a6'),end:{reason:'Time out',winner:'b'}});
  // Isolate evaluation thresholds from named openings.
  sample.moves[1].book=null;
- for(const [label,cp] of [['Excellent',15],['Good',44],['Inaccuracy',106],['Mistake',235],['Blunder',450]]){
+ for(const [label,cp] of [['Excellent',15],['Good',44],['Inaccuracy',106],['Mistake',205],['Blunder',235],['Blunder',450]]){
   const grade=await gradeMove(sample,1,[uci(0,'c7c5')],[uci(cp,'d2d4')]);
   assert.equal(grade.label,label);
   assert.equal(grade.whiteAfter,cp);
@@ -507,16 +507,75 @@ import {planMove,preview,nextPlan} from '../web/ghess/plans.js';
 import {creators,portrait} from '../web/ghess/roster.js';
 import {playerNotifications} from '../server/game-notifications.mjs';
 
-test('Tricky recognizes a sound knight fork and never rescues a losing fork',async()=>{
+test('Bot response times vary with position and leave room for moves under time pressure',()=>{
+ const g=play(fresh({clock:'10+0'}),'e2e4 e7e5 g1f3 b8c6 f3g5 d7d5 e4d5');
+ const tempo=(r,ms=600000)=>botTempo(g,ms,()=>r);
+ assert.ok(tempo(.05)<500&&tempo(.96)>4000);
+ const think=tempo(.7);
+ g.moves.at(-1).san='Nf7+';
+ assert.ok(tempo(.7)>think);
+ g.clock='1+0';
+ assert.ok(tempo(.99)<2100);
+ assert.ok(tempo(.99,2500)<110);
+ assert.equal(tempo(.99,75),0);
+});
+
+test('Tricky requires a difficult new threat at Good or Inaccuracy, never a top or losing fork',async()=>{
  const g=play(fresh(),'b1c3 e7e5 c3b5 d8h4 b5c7');
  const record=replay({...g,end:{reason:'Resignation',winner:'w'}});
  const lines=[{cp:290,pv:['b5c7'],depth:14}];
- const grade=await gradeMove(record,4,lines,[{cp:-290,pv:['e8d8']}]);
- assert.equal(grade.label,'Tricky');
+ assert.equal((await gradeMove(record,4,lines,[{cp:-290,pv:['e8d8']}])).label,'Best');
+ const top=[{cp:50,pv:['b5c3'],depth:14}];
+ const reply=(cp,second)=>[{cp,pv:['e8d8']},{cp:second,pv:['e8e7']}];
+ for(const cp of [-5,32]){
+  const grade=await gradeMove(record,4,top,reply(cp,-230));
+  assert.equal(grade.label,'Tricky');
+  assert.match(grade.reason,/forks.*Kd8/);
+  assert.equal(grade.alternative,'Nc3');
+ }
+ assert.equal((await gradeMove(record,4,top,reply(-5,-15))).label,'Good');
+ assert.equal((await gradeMove(record,4,top,reply(32,25))).label,'Inaccuracy');
+ assert.equal((await gradeMove(record,4,top,reply(-44,-270))).label,'Excellent');
+ assert.equal((await gradeMove(record,4,top,reply(122,-250))).label,'Mistake');
  assert.deepEqual(record.moves[4].insight.targets.sort(),['a8','e8']);
  assert.equal((await gradeMove(record,4,[{cp:200,pv:['b5c3']}],[{cp:460,pv:['e8d8']}])).label,'Blunder');
  assert.equal(creators.groks.rating,2500);
  assert.equal(portrait('groks'),'/ghess/grades/groks.webp');
+});
+
+test('Tricky distinguishes mate threats from the same idea in the engine line',async()=>{
+ const g=play(fresh(),'e2e4 e7e5 f1c4 b8c6 d1h5');
+ const r=replay({...g,end:{reason:'Resignation',winner:'w'}});
+ r.moves[4].book=null;
+ const replies=[{cp:35,pv:['g7g6']},{cp:-29999,pv:['a7a6','h5f7']}];
+ const threat=await gradeMove(r,4,[{cp:5,pv:['g1f3']}],replies);
+ assert.equal(threat.label,'Tricky');
+ assert.match(threat.reason,/Qxf7#.*g6/);
+ assert.equal((await gradeMove(r,4,[{cp:5,pv:['d1f3']}],replies)).label,'Good');
+});
+
+test('Brilliant accepts a close second choice and excludes easy wins, trades and poor sacrifices',async()=>{
+ const {Chess}=await import('chess.js');
+ const {studies}=await import('../client/owner-tactics.js');
+ const {offeredMaterial}=await import('../client/move-grades.js');
+ const board=new Chess(studies[0]),m=board.move('Qb8+');
+ const r={frames:[{fen:studies[0]},{fen:board.fen()}],moves:[{...m,uci:'b3b8'}],game:{mode:'classic',end:{}}};
+ const grade=(a,b)=>gradeMove(r,0,[{cp:a,pv:['d1d7']},{cp:b,pv:['b3b8']}],[]);
+ const close=await grade(25,10);
+ assert.equal(close.label,'Brilliant');
+ assert.equal(close.alternative,null);
+ assert.ok(close.loss>0);
+ assert.notEqual((await grade(425,414)).label,'Brilliant');
+ assert.notEqual((await grade(25,-240)).label,'Brilliant');
+ for(const [fen,san,expected] of [
+  ['4k3/8/4p3/3p4/8/2N5/8/4K3 w - - 0 1','Nxd5',true],
+  ['4k3/8/4p3/3n4/8/2N5/8/4K3 w - - 0 1','Nxd5',false],
+  ['4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1','Rxd5',true],
+  ['4k3/8/4q3/3n4/8/2N5/8/3R2K1 w - - 0 1','Rxd5',false]
+ ]){
+  const b=new Chess(fen),move=b.move(san);
+  assert.equal(offeredMaterial({fen:b.fen()},move),expected);
+ }
 });
 
 test('Projected castling moves the rook and supports chaining and canceling dependent moves',()=>{
@@ -571,4 +630,15 @@ test('Ghess reports use the real opponent, notify only the owner in-game, preser
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM game_bug_reports').get().n,0);
  assert.equal((await fetch(owner,endpoint,{op:'review',id:row.id})).status,200);
  assert.equal((await (await fetch(owner,endpoint,view)).json()).match.fen,match.fen);
+});
+
+test('Bot chat responds to the specific completion mentioned, including different roles on the same level',async()=>{
+ const {narrator}=await import('../web/ghess/voices.js');
+ const say=narrator({zoink:{tidal:['verified'],avernus:['91']},trick:{tidal:['first'],firework:['CherryTeam']},
+  doggie:{grief:['97 twice']},colon:{coins:['81']},conix:{cold:['first list']},creatorgoal:{speed:['5x']},groks:{rhythm:['hammer']}});
+ for(const [id,text,response] of [
+  ['zoink','tidal wave','verified'],['zoink','Avernus','91'],['trick','Tidal Wave','first'],
+  ['trick','firework','CherryTeam'],['doggie','GRIEF','97 twice'],['colon','coins','81'],
+  ['conix','Cold Sweat','first list'],['creatorgoal','5x speed','5x'],['groks','rhythm','hammer']
+ ])assert.equal(say({id,difficulty:id,moves:[]},'chat',{text}),response);
 });

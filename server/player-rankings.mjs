@@ -1,5 +1,5 @@
 import {unbannedSql} from './ban-status.mjs';
-import {copyAt,copyCondition,finishOf,hasCopy,leadCopy,printValue} from '../web/card-copies.js';
+import {printGroups,combatBonuses,copyAt,copyCondition,finishOf,hasCopy,leadCopy,printValue} from '../web/card-copies.js';
 import {combatPower,combatStatsVersion,ownedPrintStats,statsFor} from '../web/battle-engine.js';
 import {copiesByFinish,tradeUnits} from '../web/trade-rules.js';
 import {playerProgress} from '../web/player-progression.js';
@@ -26,18 +26,25 @@ export function strongestOwnedPrint(card,wallet){
  }
  return {stats,power,key};
 }
-export function collectionPower(records,wallet,changes=new Map()){
- // Tier thresholds always use permanent collection power.
- if(wallet.clanBonus)wallet={...wallet,clanBonus:null};
+// Profile power uses the same HP and ATK as combat. Clan requirements
+// use the permanent subtotal so a tier never qualifies itself.
+export function collectionPowers(records,wallet,changes=new Map()){
  const owned=new Map(records.map(card=>[card.id,card]));
  for(const [id,card] of changes)owned.set(id,card);
- let power=0;
+ const clan=wallet.clanBonus,boost=clan?.power||clan?.health||clan?.attack;
+ const permanent=boost?{...wallet,clanBonus:null}:wallet;
+ let basePower=0,power=0;
  for(const card of owned.values()){
-  if(!(card.copies>0)||!Array.isArray(card.row))continue;
-  power+=strongestOwnedPrint(card,wallet).power;
+  if(!(card?.copies>0)||!Array.isArray(card.row))continue;
+  for(const {count,finish,condition,progress} of printGroups(card,wallet)){
+   const value=w=>count*combatPower(statsFor(card.row,combatBonuses(progress,w),undefined,finish,condition));
+   basePower+=value(permanent);
+   if(boost)power+=value(wallet);
+  }
  }
- return Math.min(Number.MAX_SAFE_INTEGER,power);
+ return {basePower:Math.min(Number.MAX_SAFE_INTEGER,basePower),power:Math.min(Number.MAX_SAFE_INTEGER,boost?power:basePower)};
 }
+export const collectionPower=(...args)=>collectionPowers(...args).power;
 // Keep integer trade units until display, exactly as in a trade receipt.
 export function collectionRep(records){
  let units=0;
@@ -62,8 +69,8 @@ export function updatedCollectionRep(records,changes,previous){
  const replaced=records.filter(card=>changes.has(card.id));
  return Math.min(Number.MAX_SAFE_INTEGER,previous-collectionRep(replaced)+collectionRep(changes.values()));
 }
-export const powerIsCurrent=record=>record.power_version===combatStatsVersion&&record.collection_power!==null;
-export const rankingVersion=combatStatsVersion;
+export const rankingVersion=combatStatsVersion*100+1;
+export const powerIsCurrent=record=>record.power_version===rankingVersion&&record.collection_power!=null;
 
 const visibility=`
  ${unbannedSql('p')} AND p.leaderboard_excluded=0 AND p.owner<>? AND (?=0 OR p.owner LIKE 'discord:%')
@@ -80,9 +87,9 @@ async function fillPlayerPower(db,{where,args},inventory){
   const changes=await Promise.all(players.slice(i,i+24).map(async row=>{
    const wallet=JSON.parse(row.wallet);
    const records=await inventory(db,row.player_id);
-   const power=collectionPower(records,wallet);
-   return db.prepare('UPDATE game_profiles SET collection_power=?,collection_rep=?,power_version=?,ranking_xp=? WHERE player_id=? AND revision=?')
-    .bind(power,collectionRep(records),rankingVersion,wallet.playerXp||0,row.player_id,row.revision);
+   const {basePower,power}=collectionPowers(records,wallet);
+   return db.prepare('UPDATE game_profiles SET collection_power=?,base_power=?,collection_rep=?,power_version=?,ranking_xp=? WHERE player_id=? AND revision=?')
+    .bind(power,basePower,collectionRep(records),rankingVersion,wallet.playerXp||0,row.player_id,row.revision);
   }));
   await db.batch(changes);
  }

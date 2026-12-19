@@ -99,7 +99,7 @@ function insight(board,move){
   (pieceCost[p.type]>=3&&!board.isAttacked(p.square,p.color))));
  if(type!=='k'&&forks.length>=2){
   const [a,b]=forks.sort((a,b)=>(pieceCost[b.type]||100)-(pieceCost[a.type]||100));
-  return {trap:true,text:'The '+names[type]+' on '+to+' forks the '+names[a.type]+' on '+a.square+' and the '+names[b.type]+' on '+b.square+'.',targets:[a.square,b.square]};
+  return {motif:'fork',text:'The '+names[type]+' on '+to+' forks the '+names[a.type]+' on '+a.square+' and the '+names[b.type]+' on '+b.square+'.',targets:[a.square,b.square]};
  }
  if(board.inCheck()&&king&&attacks(king)){
   return {text:'The '+names[type]+' on '+to+' checks the king on '+king.square+'.',targets:[king.square]};
@@ -118,7 +118,7 @@ function insight(board,move){
     if(board.get(sq))line.push({sq,...board.get(sq)});
    }
    if(line.length!==1||line[0].color===color||line[0].type==='k'||target.type==='q'&&line[0].type==='q')continue;
-   return {trap:pieceCost[line[0].type]>=3&&pieceCost[line[0].type]>pieceCost[type],text:'The '+names[type]+' pins the '+names[line[0].type]+' on '+line[0].sq+' to the '+names[target.type]+'.',targets:[target.square]};
+   return {motif:pieceCost[line[0].type]>pieceCost[type]?'pin':null,text:'The '+names[type]+' pins the '+names[line[0].type]+' on '+line[0].sq+' to the '+names[target.type]+'.',targets:[target.square]};
   }
  }
  const threats=subjects.filter(p=>p.type!=='k'&&pieceCost[p.type]>pieceCost[type]&&attacks(p)).sort((a,b)=>pieceCost[b.type]-pieceCost[a.type]);
@@ -146,25 +146,55 @@ export function replay(game){
   }
   const prefix=!orbs&&notation.length<=16?book.get(notation.join(' ')):null;
   const opening=!orbs&&notation.length<=40?openings.names[openings.positions[board.hash()]]:null;
-  moves.push({...item,uci:uci(item),san:actual.san,insight:insight(board,actual),prize,book:opening||prefix,knownPrefix:!!prefix});
+  moves.push({...item,piece:actual.piece,color:actual.color,captured:actual.captured,uci:uci(item),san:actual.san,insight:insight(board,actual),prize,book:opening||prefix,knownPrefix:!!prefix});
   frames.push(frame());
  }
  if(frames.at(-1).fen!==game.fen)throw Error('The saved move list is incomplete.');
  return {moves,frames,game};
 }
-// Only consider a real offer of material. Exclude outright trades, promotion,
-// pawn moves, recaptures for comparable value and an already decisive edge.
+// Count the material actually left on offer, after the first legal recapture.
+// A rook for a minor or a knight for a pawn can both be genuine sacrifices.
 export function offeredMaterial(after,m){
  const value=pieceCost[m.piece]-(pieceCost[m.captured]||0);
- if(value<3||m.promotion)return false;
+ if(value<2||m.promotion)return false;
  const board=new Chess(after.fen);
- for(const take of board.moves({verbose:true}).filter(t=>t.to===m.to&&t.captured)){
+ if(!board.isAttacked(m.to,board.turn()))return false;
+ for(const take of board.moves({verbose:true})){
+  if(take.to!==m.to||!take.captured)continue;
   board.move(take);
-  const canRecapture=board.moves({verbose:true}).some(r=>r.to===m.to);
+  const canRecapture=board.moves({verbose:true}).some(r=>r.to===m.to&&r.captured);
   board.undo();
   if(!canRecapture||value-pieceCost[take.piece]>=2)return true;
  }
  return false;
+}
+function threats(after,m){
+ const motifs=new Map(),board=new Chess(after.fen);
+ if(m.insight?.motif)motifs.set(m.insight.motif,m.insight.text);
+ // A pass is a counterfactual to detect a one-move threat, never a game move.
+ if(!board.inCheck()&&!board.isGameOver()){
+  board.move('--');
+  const mate=board.moves().find(san=>san.endsWith('#'));
+  if(mate)motifs.set('mate','This threatens '+mate+'.');
+ }
+ if(offeredMaterial(after,m))motifs.set('offer','The '+names[m.piece]+' on '+m.to+' is bait.');
+ return motifs;
+}
+// Estimate practical difficulty by the cost of missing the strongest reply.
+// No population move frequencies are available for these positions.
+function tricky({frame,after,m,best,next,previous,rating}){
+ if(m.book||!next?.[1]||next[0].pv[0]===next[1].pv[0])return;
+ if((m.to[1]-m.from[1])*(m.color==='w'?1:-1)<0||m.captured&&previous?.captured&&m.to===previous.to)return;
+ const minGap=Math.min(.12,.044+Math.max(0,rating-400)*.000036);
+ if(chance(next[0].cp)-chance(next[1].cp)<minGap)return;
+ const ideas=threats(after,m);
+ if(!ideas.size)return;
+ const board=new Chess(frame.fen);
+ const top=board.move(asMove(best.pv[0]));
+ const same=threats({fen:board.fen()},{...top,insight:insight(board,top)});
+ for(const key of ideas.keys())if(same.has(key))return;
+ const defense=continuation(after.fen,next[0].pv)[0];
+ if(defense)return ideas.values().next().value+' Best defense is '+defense+'.';
 }
 export const chance=cp=>1/(1+Math.exp(-cp/270));
 export const mateScore=n=>Math.sign(n)*(30000-Math.min(Math.abs(n),999));
@@ -187,7 +217,8 @@ function allowsRaceWin(frame,move){
  const next={...frame,turn:board.turn()};
  return !!orbWin(next,board.moves({verbose:true}));
 }
-function classify({m,best,played,second,forced,mate,winning,missedRace,losesRace,after}){
+function classify(context){
+ const {m,best,played,second,forced,mate,winning,missedRace,losesRace,after}=context;
  const exact=m.uci===best.pv[0],gap=Math.max(0,chance(best.cp)-chance(played));
  const missedMate=best.cp>25000&&played<=25000;
  const onlyWin=second&&second.pv[0]!==best.pv[0]&&chance(best.cp)-chance(second.cp)>.17;
@@ -199,15 +230,22 @@ function classify({m,best,played,second,forced,mate,winning,missedRace,losesRace
  if(missedMate)return ['Miss','A forced mate was available.'];
  if(!exact&&best.cp>=180&&played<60&&played>-170&&gap>.13)return ['Miss','There was a winning chance here. This lets it slip.'];
  if(!exact&&played< -25000&&best.cp> -25000)return ['Blunder','The opponent can now force checkmate.'];
- if(!exact&&gap>=.28)return ['Blunder','This gives up a large part of the position’s value.'];
- if(!exact&&gap>=.14)return ['Mistake','Your opponent gets a much stronger position.'];
- if(!exact&&gap>=.065)return ['Inaccuracy','A stronger continuation was available.'];
- if(exact&&played>=-50&&second&&second.cp<300&&offeredMaterial(after,m))return ['Brilliant','A sound material sacrifice. Taking the offered piece still leaves compensation.'];
- if(!m.book&&m.insight?.trap&&played>=-50&&(exact||best.cp-played<=25))return ['Tricky',m.insight.text];
+ if(!exact&&gap>=.20)return ['Blunder','This gives up a large part of the position’s value.'];
+ if(!exact&&gap>=.10)return ['Mistake','Your opponent gets a much stronger position.'];
+ const other=exact?second:best;
+ if((exact||gap<.02&&Math.abs(best.cp-played)<=20)&&played>=-50&&
+    (other?other.cp<300:played<300)&&offeredMaterial(after,m)){
+  return ['Brilliant','A sound '+names[m.piece]+' sacrifice on '+m.to+'. Accepting it still leaves compensation.'];
+ }
+ if(!exact&&gap>=.02){
+  const tactic=tricky(context);
+  if(tactic)return ['Tricky',tactic];
+  if(gap>=.05)return ['Inaccuracy','A stronger continuation was available.'];
+ }
  if(exact&&onlyWin&&played>=-120)return ['Great','You found a critical move. The next choice is much weaker.'];
  if(m.book)return ['Book',m.book+' · This move reaches a known opening position.'];
  if(exact)return ['Best','This is the top move at the depth searched.'];
- if(gap<.025)return ['Excellent','Nearly as strong as the top move.'];
+ if(gap<.02)return ['Excellent','Nearly as strong as the top move.'];
  return ['Good','A reasonable move, with a small improvement available.'];
 }
 // Stockfish evaluates legal chess, so account separately for the race objective.
@@ -244,10 +282,11 @@ export async function gradeMove(record,index,before,next,analyze){
   }
  }
  const best=mate||winning?{cp:30000,pv:[m.uci]}:lines[0];
- const [label,reason]=classify({m,best,played,second:lines[1],forced,mate,winning,missedRace,losesRace,after});
+ const [label,reason]=classify({m,best,played,second:lines[1],forced,mate,winning,missedRace,losesRace,after,
+  frame,next,previous:moves[index-1],rating:game.players?.[m.color]?.rating??1000});
  const variation=continuation(frame.fen,best.pv);
  const side=m.color==='w'?1:-1;
- const alternative=label==='Book'||best.pv[0]===m.uci?null:variation[0];
+ const alternative=label==='Book'||label==='Brilliant'||best.pv[0]===m.uci?null:variation[0];
  let explanation=reason;
  if(['Blunder','Mistake'].includes(label)&&!losesRace&&next?.[0]?.pv?.[0]){
   const reply=continuation(after.fen,next[0].pv).slice(0,2);

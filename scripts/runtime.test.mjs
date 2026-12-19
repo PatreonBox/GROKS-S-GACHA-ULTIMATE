@@ -3586,6 +3586,8 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
  await f.command(player,'puzzle.finish',{token,answer},400);
  const updated=await ranks();
  assert.equal(updated.myRank,2);
+ const mine=JSON.parse(f.sqlite.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(player.id).wallet);
+ assert.ok(mine.minefieldWinsAt>0&&mine.minefieldWinsAt===mine.minefieldBestAt);
  assert.deepEqual(updated.rows.map(r=>[r.score,r.mine]),[[3,false],[1,true]]);
  f.player('longer',20,{wallet:{minefieldBestMs:888888}});
  const speed=await times();
@@ -4820,4 +4822,37 @@ test('card protection keeps legacy stars, separate locks and sibling copies cons
  card=await save(b,false,false);
  assert.deepEqual(favoriteCopies(card),[]);
  assert.equal(availableCount(card),4);
+});
+
+
+test('Arcade ties give each player a place, first to the result wins, including below the top 25',async t=>{
+ const f=tradeFixture(t),entrants=[];
+ for(let i=0;i<27;i++){
+  const p=f.player('finisher'+i,20,{wallet:{arcadeWins:{minesweeper:4},minefieldWinsAt:200-i,minefieldBestMs:8000,minefieldBestAt:30+i}});
+  f.sqlite.prepare('INSERT INTO game_arcade_scores VALUES(?,?,?,?,?)').run(p.id,'training','saw',4,200-i);
+  entrants.push(p);
+ }
+ for(const course of ['puzzle&course=minesweeper','puzzle&course=minesweeper-time','training&course=saw']){
+  const board=(await f.json(entrants[0],'/api/game?view=arcade-rankings&mode='+course))['arcade-rankings'];
+  const speed=course.endsWith('-time');
+  assert.equal(board.myRank,speed?1:27);
+  assert.deepEqual(board.rows.map(r=>r.rank),Array.from({length:25},(_,i)=>i+1));
+  assert.deepEqual(board.rows.map(r=>r.id),(speed?entrants:entrants.slice().reverse()).slice(0,25).map(p=>p.id));
+ }
+});
+test('Guess totals and height records use separate clocks, including weekly ties',async t=>{
+ const f=tradeFixture(t),{recordScore,standings}=await import('../server/fun-scores.mjs');
+ const a=f.player('early'),b=f.player('late'),now=20000*86400000+20000;
+ recordScore(f.sqlite,a.id,77,1,now-15);
+ recordScore(f.sqlite,b.id,77,3,now-10);
+ recordScore(f.sqlite,a.id,77,2,now-8);
+ recordScore(f.sqlite,b.id,60,0,now-5);
+ for(const week of [false,true]){
+  const at=week?now+86400000:now;
+  for(const kind of ['krillion','guess']){
+   const board=standings(f.sqlite,a.id,kind,week,at);
+   assert.equal(board.rank,kind==='guess'?2:1);
+   assert.deepEqual(board.rows.map(p=>p.rank),[1,2]);
+  }
+ }
 });

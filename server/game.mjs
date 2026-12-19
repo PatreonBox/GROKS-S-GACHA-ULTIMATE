@@ -27,7 +27,7 @@ import {claimAwayMine,reserveAwayMine} from '../web/afk-mine.js';
 import {mineEarnings,settleMine} from '../web/mine-economy.js';
 import {createMergePlanner,validGemAmount} from '../web/card-economy.js';
 import {applySaveTransfer,prepareSaveTransfer} from './save-transfer.mjs';
-import {updatedCollectionRep,collectionRep,collectionPower,powerIsCurrent,playerPosition,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
+import {updatedCollectionRep,collectionRep,collectionPower,collectionPowers,powerIsCurrent,playerPosition,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
 import {maxPlayerLevel,playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {featureLevel,hasKeptKingdom} from '../web/level-access.js';
 import {playWords} from './geometry-words.mjs';
@@ -59,7 +59,8 @@ import {welcomeWiki,wikiRequest} from './kingdom-wiki.mjs';
 import {statsFor as wikiStats} from '../web/battle-engine.js';
 import {levelRewardTenths as wikiIndexPrize} from '../web/card-economy.js';
 import {grantBoosterGift,grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
-import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
+import {cardRarity} from '../web/card-rarity.js';
+import {demonCatalogue,bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
@@ -140,7 +141,7 @@ async function identity(request,db,initial,owner){
 }
 
 async function profile(db,owner,create){
- const query='SELECT player_id,owner,revision,wallet,banned_at,banned_until,leaderboard_excluded,collection_power,power_version,collection_rep FROM game_profiles WHERE owner=?';
+ const query='SELECT player_id,owner,revision,wallet,banned_at,banned_until,leaderboard_excluded,collection_power,base_power,power_version,collection_rep FROM game_profiles WHERE owner=?';
  let record=await one(db,query,owner);
  if(record||!create)return record;
  await db.prepare('INSERT OR IGNORE INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
@@ -212,7 +213,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
 }
 
-async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups,arcadeScore,contribution,announcementAdmin=false}){
+async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,basePower,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups,arcadeScore,contribution,announcementAdmin=false}){
  const id=record.player_id,version=record.revision+1;
  // Concurrent retries share a request ID. Only the winning write may update cards.
  const writeId=crypto.randomUUID();
@@ -229,10 +230,10 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
   WHERE COALESCE(s.last_number,0)<>json_extract(e.value,'$.previous'))`:'';
  if(changes.size||reset)wallet.cardsRevision=version;
  const statements=[db.prepare(`UPDATE game_profiles SET wallet=?, revision=?, last_request=?,updated_at=?,
-  leaderboard_excluded=MAX(leaderboard_excluded,?),collection_rep=?,collection_power=?,power_version=?,ranking_xp=?
+  leaderboard_excluded=MAX(leaderboard_excluded,?),collection_rep=?,collection_power=?,base_power=?,power_version=?,ranking_xp=?
   WHERE player_id=? AND owner=? AND revision=? AND ${unbannedSql()}
    AND NOT EXISTS(SELECT 1 FROM game_requests WHERE player_id=? AND request_id=?)`+transferGuard+editionGuard+battleGuard+quoteGuard)
-  .bind(serializeWallet(wallet),version,writeId,now,Number(admin),rep,power,rankingVersion,wallet.playerXp||0,
+  .bind(serializeWallet(wallet),version,writeId,now,Number(admin),rep,power,basePower,rankingVersion,wallet.playerXp||0,
    id,owner,record.revision,id,requestId,...(transferId?[transferId]:[]),...(editionUpdates?[editionUpdates]:[]),...(quoteGuard?[result.tick]:[]))];
  if(quoteGuard&&!announcementAdmin)statements.push(db.prepare(`INSERT INTO game_market_holdings(player_id,symbol,units)
   SELECT ?,?,? WHERE ${guard} ON CONFLICT(player_id,symbol) DO UPDATE SET units=excluded.units`)
@@ -397,7 +398,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const singlePrint=['card.favorite','card.touch','card.break','card.bend','card.selectCopy'].includes(action)&&
    powerIsCurrent(record)&&record.collection_power<Number.MAX_SAFE_INTEGER&&record.collection_rep!=null&&
    record.collection_rep<Number.MAX_SAFE_INTEGER&&!needsAchievementSeed(wallet);
-  let result,records,priorPrintPower=0;
+  let result,records,priorPrintPower;
   if(reset){
    wallet=resetWallet(wallet,resetKingdom,now);
    result={reset:true,resetKingdom};
@@ -462,7 +463,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    if(singlePrint){
     const entry=Number.isSafeInteger(args.id)&&await one(db,'SELECT card FROM game_cards WHERE player_id=? AND level_id=?',record.player_id,args.id);
     records=entry?[JSON.parse(entry.card)]:[];
-    priorPrintPower=collectionPower(records,wallet);
+    priorPrintPower=collectionPowers(records,wallet);
    }else if(prepared.cards)records=await inventory(db,record.player_id);
    const deferDemonKeys=testOpening;
    await seedAchievements(db,record.player_id,wallet,now,records,deferDemonKeys);
@@ -482,15 +483,19 @@ async function play(db,session,command,getPool,hasArt,administrator){
     visitors:wallet.kingdom?discoveredVisitors(wallet,now).length:0},now);
   }
   if(!passiveMine)releaseAchievementKeys(wallet);
-  let power=record.collection_power,rep=record.collection_rep;
-  if(reset){power=0;rep=0;}
+  let power=record.collection_power,basePower=record.base_power??power,rep=record.collection_rep;
+  if(reset){basePower=power=0;rep=0;}
   else if(singlePrint){
-   if(changes.size)power=Math.min(Number.MAX_SAFE_INTEGER,power-priorPrintPower+collectionPower(records,wallet,changes));
+   if(changes.size){
+    const updated=collectionPowers(records,wallet,changes);
+    power=Math.min(Number.MAX_SAFE_INTEGER,power-priorPrintPower.power+updated.power);
+    basePower=Math.min(Number.MAX_SAFE_INTEGER,basePower-priorPrintPower.basePower+updated.basePower);
+   }
    rep=updatedCollectionRep(records,changes,rep);
   }
   else if(!powerIsCurrent(record)||changes.size||wallet.trainingRevision!==trainingVersion){
    records??=await inventory(db,record.player_id);
-   power=collectionPower(records,wallet,changes);
+   ({power,basePower}=collectionPowers(records,wallet,changes));
    if(changes.size||!powerIsCurrent(record))rep=updatedCollectionRep(records,changes,powerIsCurrent(record)?rep:null);
   }
   const events=track&&questFinish(wallet,track,action,args,result);
@@ -503,7 +508,12 @@ async function play(db,session,command,getPool,hasArt,administrator){
    if(coins||prints||sawClears||suika)contribution={coins,prints,sawClears,suika};
   }
   const changedClan=session.signedIn&&(reset||wallet.clanBonus&&(power!==record.collection_power||!passiveMine))&&
-   db.immediate(sql=>refreshTier(sql,record.player_id,wallet,power,now));
+   db.immediate(sql=>refreshTier(sql,record.player_id,wallet,basePower,now));
+  if(changedClan&&!reset){
+   // A tier change affects every card, even after a one-print edit.
+   if(singlePrint||!records)records=await inventory(db,record.player_id);
+   power=collectionPower(records,wallet,changes);
+  }
   const opening=wallet.lastPull?.id!==priorOpening?wallet.lastPull:undefined;
   const editions=await editionDraft?.resolve(db,changes,opening,
    action==='card.merge'?wallet.lastMerge:null);
@@ -520,7 +530,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(action==='difficulty.finish')arcadeScore={mode:'training',course:difficultyMergeCourse,score:result.score};
   if(['remix.finish','remix.checkpoint'].includes(action)&&priorRemix?.mode==='endless')
    arcadeScore={mode:'endless',course:String(priorRemix.id),score:result.survivedSeconds};
-  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore,contribution,announcementAdmin:administrator})){
+  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,basePower,rep,admin,reset,editions,opening,mergeGroups,arcadeScore,contribution,announcementAdmin:administrator})){
    if(changedClan)db.immediate(sql=>syncMembers(sql,changedClan,now));
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward,opening};
   }
@@ -551,8 +561,8 @@ async function transferSave(db,session,body,getPool){
   updateAchievements(wallet,{records,changes,train:true},now);
   wallet.legacyTransfer={id:transferId,...result};
   if(JSON.stringify(wallet).length>1700000)reject('This browser save is too large to transfer.',413);
-  const power=collectionPower(records,wallet,changes);
-  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId:crypto.randomUUID(),result,now,power,rep:updatedCollectionRep(records,changes,null),transferId})){
+  const {power,basePower}=collectionPowers(records,wallet,changes);
+  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId:crypto.randomUUID(),result,now,power,basePower,rep:updatedCollectionRep(records,changes,null),transferId})){
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result:wallet.legacyTransfer};
   }
  }
@@ -576,6 +586,26 @@ export function gameRoutes(readJson,hasArt){
    return ids;
   }).catch(error=>{collectibleIds=undefined;throw error;});
   return collectibleIds;
+ }
+ async function discoveries(db,params){
+  const player=params.get('player'),category=params.get('category'),query=(params.get('q')||'').trim().toLowerCase().slice(0,80);
+  if(player!==null&&!isUuid(player))reject('Choose a player from Manage players.');
+  if(category&&!cardCategories.includes(category))reject('Choose a valid difficulty.');
+  // Keep consumed prints in a player's index. Do not return owner IDs, copies or serials.
+  const {results}=player?await db.prepare(`SELECT d.* FROM game_cards c JOIN game_discovered_levels d USING(level_id)
+   WHERE c.player_id=?`).bind(player).all():await db.prepare('SELECT * FROM game_discovered_levels').bind().all();
+  const {levels}=await demonCatalogue(getPool),matches=[];
+  for(const item of results){
+   const id=item.level_id,current=levels.get(id),difficulty=current?.[6]||item.difficulty||'Unrated';
+   if(category&&category!==difficulty)continue;
+   const name=current?.[1]||item.title||'Level '+id;
+   if(query&&!name.toLowerCase().includes(query)&&String(id)!==query)continue;
+   const rank=current?current[10]||0:item.list_rank||0;
+   matches.push({id,name,difficulty,rank,rarity:cardRarity({difficulty},rank).index});
+  }
+  matches.sort((a,b)=>b.rarity-a.rarity||(a.rank||Infinity)-(b.rank||Infinity)||a.name.localeCompare(b.name)||a.id-b.id);
+  const pages=Math.max(1,Math.ceil(matches.length/40)),page=Math.min(pages,Math.max(1,Math.trunc(Number(params.get('page')))||1));
+  return {total:results.length,matched:matches.length,page,pages,rows:matches.slice((page-1)*40,page*40)};
  }
  async function profileCards(records,wallet){
   return Promise.all(showcaseCards(records,wallet).map(async card=>({...card,...(hasArt(card.id)?{art:'/assets/shots/'+card.id+'.webp'}:{}),basePercent:await standardCardBaseOdds(getPool,card.id)})));
@@ -904,6 +934,10 @@ export function gameRoutes(readJson,hasArt){
     query:url.searchParams.get('q')||'',category:url.searchParams.get('category'),page:Number(url.searchParams.get('page')),
     playerLevel:playerProgress(JSON.parse(record.wallet).playerXp).level
    }));
+   if(view==='admin-discoveries'){
+    if(!admin)reject('Admin tools are unavailable for this account.',403);
+    return json(await discoveries(db,url.searchParams));
+   }
    if(view==='admin-gacha-levels'){
     if(!admin)reject('Admin tools are unavailable for this account.',403);
     return json(await browseDemonTargets(getPool,{query:url.searchParams.get('q')||'',

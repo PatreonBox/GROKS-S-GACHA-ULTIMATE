@@ -1,4 +1,4 @@
-import {levelRules,tidalChart,waveRevision,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
+import {rhythmAccuracy,rhythmGrade,levelRules,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
 import {oceanStage,makeCargo,breaker,oceanCamera} from './ocean.js';
 import {gdText} from '../../gd-text.js';
 import {studio} from '.././plaza-store.js';
@@ -8,11 +8,11 @@ export function openStudio(booth,parent,cube=starterCube){
 
  const base='/plaza/rhythm/';
  const chart=[4.048,4.549,5.05,5.549,8.3,8.551,9.3,9.55,12.049,12.55,12.715,12.882,13.298,13.798,16.049,16.215,16.382,16.548,17.049,17.171,17.296,17.423,17.546,17.924,18.049,20.3,20.422,20.548,20.673,21.048,21.381,21.715,24.05,24.382,24.715,25.048,25.298,25.547,25.795,26.049,26.55,27.049,27.382,27.715,30.173,30.423,30.547,30.673,30.924,31.05,31.146,31.247,31.348,31.447,31.546,31.631,31.713,31.799,31.88,31.963,33.048,33.298,33.548,33.798,37.882,40.338,40.674,41.007,41.34,41.423,41.507,41.59,41.673,41.757,41.84,41.923,42.007,42.09,42.173,42.257,42.34,42.423,42.507,42.59,42.673,42.757,42.84,42.923,43.007,43.09,43.173,43.257,43.34,43.423,43.507],doc=document,el=doc.createElement('dialog'),lifetime=new AbortController(),signal=lifetime.signal;
- const $=s=>el.querySelector(s),on=(node,type,fn)=>node.addEventListener(type,fn,{signal});
+ const $=s=>el.querySelector(s),on=(node,type,fn,capture=false)=>node.addEventListener(type,fn,{signal,capture});
  let earned=0,paid=0,limit=1800,reset=0,practice=false,drillReady=false;
  const number=new Intl.NumberFormat('en-US');
  const fmt=n=>number.format(n);
- const accuracyOf=a=>Math.floor((a.perfect*1000+720*(a.good-a.perfect))/Math.max(1,a.good+a.miss+a.extra))/10;
+ const accuracyOf=a=>Math.floor(rhythmAccuracy(a)*10)/10;
  const boxing=()=>mode==='punch'||mode==='tidal';
  const timed=()=>!!levelRules[mode];
  const learnKey=()=>boxing()?'learned4-punch':'learned3-hammer';
@@ -134,9 +134,9 @@ export function openStudio(booth,parent,cube=starterCube){
   stopSong();held.clear();charging=null;setTraining(false);view('lobby');hit=judge=null;ashes=[];burst=[];lesson=null;
   const punch=boxing(),endless=mode==='endless',wave=mode==='tidal',hell=mode==='hell';
   backdrop=null;
-  const info=wave?'Tap when an object reaches your glove. Hold on the spark and release when the gold shard lands.':
-   hell?'Listen to the call. Hammer the same rhythm back, one tap for each nail. Reach 80% to clear.':
-   mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold on the spark and release on the gold shard.':
+  const info=wave?'Tap when an object reaches your glove. Hold on the low tone. Release on the high chime as the shard lands.':
+   hell?'Listen, then echo each note with a tap. Alternate F and J for fast rolls. Reach 80% to clear.':
+   mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold on the low tone and release when the shard lands.':
    endless?'Ashley Wave Trials · 164 BPM · 5 hearts. Tap as each nail reaches the hammer.':
    'Tap at the hammer face. Finish all 95 nails and hit 80% accuracy to earn tokens.';
   overlay.innerHTML=`<section class="hs-card hs-selection">
@@ -245,15 +245,39 @@ export function openStudio(booth,parent,cube=starterCube){
   if(charging){resumeTime=Math.max(0,charging.n.t-charging.n.hold-.48);charging=null}
   held.clear();stopSong();paused();
  }
+ // Download after the stage starts. Decode only the earned result and
+ // balance all six clips to approximately the same perceived loudness.
+ const resultLevels={'grade-s':.71,'grade-a':1,'grade-b':.48,'grade-c':1.35,'grade-d':1.9,'grade-f':1.02};
+ const resultData=new Map();
+ function fetchResult(key){
+  if(!resultData.has(key)){
+   const request=fetch(base+key+'.mp3',{signal,priority:'low'}).then(r=>{
+    if(!r.ok)throw Error('Result audio unavailable.');
+    return r.arrayBuffer();
+   }).catch(()=>{resultData.delete(key);return null});
+   resultData.set(key,request);
+  }
+  return resultData.get(key);
+ }
+ async function playResult(key,id){
+  if(!fxLevel||!gain)return;
+  const bytes=await fetchResult(key);
+  if(!bytes||signal.aborted||id!==runId||page!=='done')return;
+  const buffer=await ac.decodeAudioData(bytes.slice(0)).catch(()=>null);
+  if(!buffer||signal.aborted||id!==runId||page!=='done')return;
+  const src=ac.createBufferSource();src.buffer=buffer;
+  voice(src,ac.currentTime+.045,resultLevels[key]);
+ }
  function finish(){
   if(settled)return;settled=true;
   stopSong();held.clear();charging=null;resumeTime=timed()?Math.min(chartEnd,clock()):clock();
   const accuracy=accuracyOf(tally);
   const cleared=timed()&&accuracy>=levelRules[mode].pass&&tally.good+tally.miss===notes.length;
-  const rank=accuracy>=96?'S':accuracy>=86?'A':accuracy>=70?'B':accuracy>=50?'C':'D';
+  const {rank,sound}=rhythmGrade(accuracy);
   view('done');
+  void playResult(sound,runId);
   overlay.innerHTML=`<section class="hs-card"><h2>${title(!timed()?'Run over':cleared?'Stage clear':'Try again')}</h2>
-  <div class="hs-totals"><strong>${rank}</strong><div>${tally.score.toLocaleString('en-US')} points<br><span>${accuracy}% accuracy</span></div></div>
+  <div class="hs-totals"><strong data-grade="${rank[0]}" aria-label="Grade ${rank}">${rank}</strong><div>${tally.score.toLocaleString('en-US')} points<br><span>${accuracy}% accuracy</span></div></div>
   <div class="hs-wood"><span>Perfect <b>${tally.perfect}</b></span><span>Good <b>${tally.good-tally.perfect}</b></span><span>Missed <b>${tally.miss}</b></span><span>Best streak <b>${tally.best}</b></span></div>
   <p>${tally.good} ${boxing()?'objects smashed':'nails driven'}${tally.extra?' · '+tally.extra+(tally.extra===1?' extra tap':' extra taps'):''}</p>${action('restart','Play again','hs-go')}${action('lobby','Main menu')}</section>`;
   if(timed()&&!cleared)$('[data-act=restart]').insertAdjacentHTML('beforebegin','<p>Reach '+levelRules[mode].pass+'% accuracy to clear '+titles[mode]+'.</p>');
@@ -285,7 +309,7 @@ export function openStudio(booth,parent,cube=starterCube){
  const scheduled=new Set();
  function cacheTrack(name){
   if(!trackData.has(name))trackData.set(name,(async()=>{
-   const r=await fetch(base+name+'.mp3',{signal,cache:'default'});
+   const r=await fetch(base+name+'.mp3'+(name==='hell'?'?mix='+hellRevision:''),{signal,cache:'default'});
    if(!r.ok)throw Error('Audio '+name+' unavailable');
    return r.arrayBuffer();
   })().catch(e=>{trackData.delete(name);throw e}));
@@ -353,7 +377,7 @@ export function openStudio(booth,parent,cube=starterCube){
   for(let i=0;i<a.length;i++)a[i]*=.38/max;
   clips.set('air',air);
   // Short, pitch-stable calls. A low rising chord is reserved for charge notes.
-  for(const [name,hz0,hz1,life,volume] of [['drop',960,740,.11,.37],['pair',1210,1020,.09,.33],['pull',290,640,.28,.32],['snap',1450,1180,.12,.34]]){
+  for(const [name,hz0,hz1,life,volume] of [['drop',960,740,.11,.37],['pair',1210,1020,.09,.33],['pull',375,475,.14,.39],['grip',310,218,.18,.57],['snap',1530,1320,.145,.45]]){
    const out=ac.createBuffer(1,Math.round(hz*life),hz),pcm=out.getChannelData(0);
    for(let i=0;i<pcm.length;i++){
     const u=i/pcm.length,r=tau*life*(u*hz0+.5*u*u*(hz1-hz0));
@@ -499,8 +523,9 @@ export function openStudio(booth,parent,cube=starterCube){
   const press=t-hold,lead=2*dt;
   const n={t,hold,dt,lead:lead+hold,order,type:'core',stage,count:1,index:0,finish:true};
   cues.push({t:press-lead,at:press,count:1,gap:0,clip:'pull'},
-    {t:press,at:press,count:1,gap:0,clip:'snap'},
-    {t,at:t,count:1,gap:0,clip:'snap',rate:1.28});
+    {t:press-dt,at:press,count:1,gap:0,clip:'pull',rate:1.24},
+    {t:press,at:press,count:1,gap:0,clip:'grip'},
+    {t,at:t,count:1,gap:0,clip:'snap'});
   notes.push(n);return n;
  }
  function waveNotes(){
@@ -694,7 +719,7 @@ export function openStudio(booth,parent,cube=starterCube){
    hammer:'Fit three even taps into two beats. Repeat for the next plank.',
    punch:'Three cues mean three punches. Space them evenly over two beats.'},
   {title:'Charge punch',groups:[[4,[0]],[7,[0]]],charge:true,
-   punch:'Hold when the spark lands. Release on the high chime as the gold shard reaches your glove.'}
+   punch:'When the countdown says HOLD, press and keep holding. Release on the high chime as the gold shard lands.'}
  ];
  let lesson=null;
  function stageLesson(index,base,retry=false,tooMany=false){
@@ -837,8 +862,8 @@ export function openStudio(booth,parent,cube=starterCube){
   else if(timed()){
    const timeline=mode==='hell'?hellChart:chart;
    timeline.forEach((t,i)=>{
-    const dense=t-timeline[i-1]<.19||timeline[i+1]-t<.19;
-    notes.push({t,drop:t-2,wood:2,dense});
+    const gap=Math.min(t-(timeline[i-1]??-10),(timeline[i+1]??Infinity)-t);
+    notes.push({t,drop:t-2,wood:2,dense:gap<.19,roll:gap<.09});
    });
    // All boards share the same wood in the song chart. Long runs get one strip.
    let first=-1,prev=0;
@@ -873,7 +898,7 @@ export function openStudio(booth,parent,cube=starterCube){
    if(mode==='punch')for(let i=0;i<4;i++)scene(i);
    if(practice||mode!=='fixed')await loadDeck();
    if(id!==runId||signal.aborted)return;
-   if(!resume)runKey=practice?null:(await studio({op:'start',mode,difficulty,waveRevision:mode==='tidal'?waveRevision:undefined},signal)).id;
+   if(!resume)runKey=practice?null:(await studio({op:'start',mode,difficulty,hellRevision:mode==='hell'?hellRevision:undefined,waveRevision:mode==='tidal'?waveRevision:undefined},signal)).id;
    if(signal.aborted||id!==runId)return;
    stopSong();held.clear();
    if(!resume)prepare();
@@ -887,6 +912,7 @@ export function openStudio(booth,parent,cube=starterCube){
    }else launchDeck(pos);
    if(resume)for(const dt of [1,.5])noise(1.28,.22,when-dt);
    view('play');lastPaint=-1;
+   if(!practice&&fxLevel&&gain)Object.keys(resultLevels).forEach(fetchResult);
    if(practice)showLesson();
   }catch(err){
    if(signal.aborted||id!==runId)return;
@@ -894,6 +920,24 @@ export function openStudio(booth,parent,cube=starterCube){
   }
  }
  const transport=()=>page==='play'?Math.max(clock(),resumeTime):resumeTime;
+ // Give rapid rolls a clean attack without piling up half-second tails.
+ let lastKnock;
+ function driveNail(n){
+  const at=ac.currentTime,rate=wood[n.wood][3]*(1+Math.sin(n.t*38)*.018);
+  if(mode!=='hell'||practice){soundAt(knock,at,rate);return}
+  if(lastKnock&&lastKnock.until>at){
+   const gain=lastKnock.gain;
+   gain.cancelScheduledValues(at);gain.setTargetAtTime(0,at,.002);
+  }
+  const src=ac.createBufferSource(),vol=ac.createGain(),gain=vol.gain;
+  const end=at+(n.roll?.084:n.dense?.123:.196);
+  src.buffer=knock;src.playbackRate.value=rate;
+  gain.setValueAtTime(n.roll?.81:.95,at);
+  gain.setTargetAtTime(0,at+.033,(end-at-.033)/5);
+  src.connect(vol).connect(effects);voices.add(src);
+  src.onended=()=>{voices.delete(src);src.disconnect();vol.disconnect()};
+  src.start(at);src.stop(end);lastKnock={gain,until:end};
+ }
  function judgeHit(n,t,dt){
   if(n.done)return;
   n.done=true;n.ok=true;n.hit=t;
@@ -906,7 +950,7 @@ export function openStudio(booth,parent,cube=starterCube){
   if(!boxing()){
    const fast=n.dense||mode==='endless'&&n.wood!==0;
    hit={t,fast,n,lift:fast?.48:.76};swingTime=t;
-   soundAt(knock,ac.currentTime,wood[n.wood][3]*(1+Math.sin(n.t*38)*.018));
+   driveNail(n);
    if(!quiet)for(let i=0;i<(fast?4:7);i++)ashes.push({t:t+.022,vx:(Math.random()-.5)*420,vy:-65-Math.random()*285,a:i+Math.random()*3});
    if(ashes.length>25)ashes.splice(0,ashes.length-25);
   }else{hit={t,n};impact(n,t)}
@@ -925,37 +969,50 @@ export function openStudio(booth,parent,cube=starterCube){
   tally.combo=0;
   loseHealth(5);
   judge={t,label:extra?'Off beat':'Miss',color:'#ff9689'};scoreboard();
-  if(tally.hp===0)finish();
-  if(mode!=='hell'&&(t-lastBuzz>.21||settled)){
+  if(tally.hp===0)return finish();
+  if(mode!=='hell'&&t-lastBuzz>.21){
    soundAt(wrong,ac.currentTime,1.12);
    lastBuzz=t;
   }
  }
- function windowFor(n){return practice?.19:mode==='tidal'?(difficulty==='easy'?.16:difficulty==='hard'?.107:.124):mode==='punch'?.124:n.dense?.078:mode==='endless'&&n.wood>=1?.11:.148}
+ function windowFor(n){
+  if(practice)return .19;
+  if(boxing())return (mode==='tidal'?(difficulty==='easy'?.16:difficulty==='hard'?.107:.124):.124)+(n.hold?.026:0);
+  return n.roll?.074:n.dense?.097:mode==='endless'&&n.wood>=1?.11:.148;
+ }
+ // Judge against the physical down/up time on the same clock as the audio.
+ // Give the browser one short queue allowance before marking a frame miss.
+ const queueSlack=.105;
+ function eventClock(now,stamp){
+  const age=(performance.now()-stamp)/1000;
+  return now-(stamp&&age>0&&age<1?Math.min(age,queueSlack):0);
+ }
  function strike(key,stamp){
   if(page!=='play'||clock()<resumeTime||held.has(key)||drillReady)return;
   held.add(key);
   // Use the input timestamp if a delayed paint queued this event.
-  const t=clock()-offset*.001,eventTime=clock()-(stamp?clamp((performance.now()-stamp)*.001,0,.08):0);
+  const now=clock(),t=now-offset*.001,eventTime=eventClock(now,stamp);
   const target=eventTime-offset*.001;
-  update(eventTime);
+  update(eventTime,true);
   if(page!=='play')return;
   // Each independent down event consumes at most one note. Never score in the frame loop.
   let n=null,best=Infinity;
   for(const item of notes){
-   if(item.done||charging?.n===item)continue;
+   if(item.done||charging?.n===item||item.hold&&charging)continue;
    const dt=Math.abs(item.t-(item.hold||0)-target);
-   if(dt<=windowFor(item)&&dt<best){n=item;best=dt}
+   // Prefer the earlier nail if a slightly late tap straddles two fast hits.
+   if(dt<=windowFor(item)&&dt+(n?.dense?.018:0)<best){n=item;best=dt}
   }
   if(!n){
+   if(charging)return;
    if(boxing())hit={t,n:null};
-   else{hit={t,fast:false,n:null,lift:.65};noise(.78,.24,ac.currentTime+.025)}
+   else{hit={t,fast:false,n:null,lift:.65};if(mode!=='hell')noise(.78,.24,ac.currentTime+.025)}
    if(t>(notes[0]?.t??0)-.38&&notes.some(k=>!k.done))miss(null,t,true);
    return;
   }
   if(n.hold){
    charging={n,key,error:target-(n.t-n.hold)};
-   sample('air',ac.currentTime,.68);return;
+   return;
   }
   judgeHit(n,t,target-n.t);
  }
@@ -964,11 +1021,11 @@ export function openStudio(booth,parent,cube=starterCube){
   if(key==='Space')skipAt=0;
   if(page!=='play'||!charging||charging.key!==key)return;
   const {n,error}=charging;charging=null;
-  const t=clock()-offset*.001,dt=t-n.t-(stamp?clamp((performance.now()-stamp)*.001,0,.08):0);
+  const now=clock(),t=now-offset*.001,dt=eventClock(now,stamp)-offset*.001-n.t;
   if(cancelled||Math.abs(dt)>windowFor(n))miss(n,t);
   else judgeHit(n,t,Math.abs(error)>Math.abs(dt)?error:dt);
  }
- function update(t){
+ function update(t,fromInput=false){
   if(settled||page!=='play'||t<resumeTime)return;
   if(practice){
    if(drillReady){if(t>=drillReady)learned();return}
@@ -979,7 +1036,7 @@ export function openStudio(booth,parent,cube=starterCube){
    if(n.done)continue;
    const target=charging?.n===n?n.t:n.t-(n.hold||0);
    if(target>Math.max(t+.015,corrected))break;
-   if(corrected>target+windowFor(n)){
+   if(corrected>target+windowFor(n)+(fromInput?0:queueSlack)){
     if(charging?.n===n)charging=null;
     miss(n,corrected);if(settled)return
    }
@@ -1039,12 +1096,20 @@ export function openStudio(booth,parent,cube=starterCube){
   }
  });
  on(el,'pointerdown',e=>{
-  if(page!=='play'||e.button!==0||e.target.closest('.hs-top,[data-act]'))return;
-  e.preventDefault();el.setPointerCapture(e.pointerId);strike('p'+e.pointerId,e.timeStamp);
- });
- for(const k of ['lostpointercapture','pointerup','pointercancel'])on(el,k,e=>releaseKey('p'+e.pointerId,e.timeStamp,e.type!=='pointerup'));
- on(el,'keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(page!=='play'||e.button!==0||e.target.closest('[data-act]'))return;
+  e.preventDefault();
+  // Capture may already have ended when a delayed touch reaches the main thread.
+  try{el.setPointerCapture(e.pointerId)}catch{}
+  const key='p'+e.pointerId;
+  if(held.has(key))releaseKey(key,e.timeStamp,true);
+  strike(key,e.timeStamp);
+ },true);
+ // A child losing implicit capture isn't a release. Observe the actual end
+ // even if the finger leaves the canvas or the strike label changes.
+ for(const k of ['pointerup','pointercancel'])on(window,k,e=>releaseKey('p'+e.pointerId,e.timeStamp,k==='pointercancel'),true);
+ on(window,'keydown',e=>{
+  if(!el.open||page!=='play'&&!el.contains(e.target))return;
+  if(e.ctrlKey||e.altKey||e.metaKey||!e.target?.closest)return;
   const k=e.code;
   if(k==='Escape'){
    e.preventDefault();e.stopPropagation();if(!e.repeat)back();return;
@@ -1058,11 +1123,15 @@ export function openStudio(booth,parent,cube=starterCube){
   if(k==='KeyP'){e.preventDefault();if(!e.repeat)pause();return}
   const pad=['KeyD','KeyF','KeyJ','KeyK'].indexOf(k);
   if(pad<0&&k!=='Space'&&k!=='Enter')return;
-  if(e.target.closest('[data-act]')&&k==='Enter')return;
+  if(e.target.closest?.('[data-act]')&&k==='Enter')return;
   e.preventDefault();e.stopPropagation();
-  if(!e.repeat){if(practice&&k==='Space')skipAt=performance.now();strike(k,e.timeStamp)}
- });
- on(window,'keyup',e=>releaseKey(e.code,e.timeStamp));
+  if(!e.repeat){
+   if(held.has(k))releaseKey(k,e.timeStamp,true);
+   if(practice&&k==='Space')skipAt=performance.now();
+   strike(k,e.timeStamp);
+  }
+ },true);
+ on(window,'keyup',e=>releaseKey(e.code,e.timeStamp),true);
  on(window,'blur',pause);on(doc,'visibilitychange',()=>{if(doc.hidden)pause()});
 
 
@@ -1379,7 +1448,7 @@ export function openStudio(booth,parent,cube=starterCube){
   c.restore();rect(x,y,w,77,'#0000',11,'#381b20',3);
  }
  function nail(x,y,cap=false,missed=false,dense=false){
-  const w=dense?17:28,h=Math.min(146,431-y);
+  const w=dense==='roll'?(small?10:13):dense?17:28,h=Math.min(146,431-y);
   if(pics.shaft&&h>0)c.drawImage(pics.shaft,0,0,54,289*h/146,x-w/2,y,w,h);
   rect(x-w/2+1,y,w-2,6,missed?'#fa4a4d':cap?'#ffe333':'#f4feff',3,'#102845',1.85);
  }
@@ -1632,14 +1701,6 @@ export function openStudio(booth,parent,cube=starterCube){
    stroke(px+side*56,py+49,armX-14,py+74-extending*60,armX,armY,23,ink);
    if(extending>.55&&age<.1)decal('p70',gx-78,gy,139,42,.54,.63);
    const draw=side===1?power:0;
-   if(draw){
-    const diameter=140+draw*113;
-    decal('p159',gx,gy,diameter,diameter,phase,.88);
-    if(!quiet)for(let i=0;i<5;i++){
-     const r=phase*2+i*tau/5;
-     decal('flashStar',gx+Math.cos(r)*76,gy+Math.sin(r)*76,25+draw*23);
-    }
-   }
    paintGear(true,gx,gy,63+extending*(n?.hold?40:10)+draw*35,angle,side===-1,extending);
   }
  }
@@ -1667,22 +1728,32 @@ export function openStudio(booth,parent,cube=starterCube){
    decal(a.icon,x+age*a.vx,y+age*a.vy+622*age*age,a.size,a.size,a.r+age*10,1-v*v);
   }
  }
- // Both the little star and the gold shard arrive at the same strike point.
- function powerCue(n,t,x,y,xx,yy,range){
-  const before=n.t-n.hold-t,travel=n.lead-n.hold;
-  const pct=clamp(-before/n.hold),waiting=charging?.n!==n;
-  if(waiting&&before>=-.06){
-   const f=clamp(before/travel);
-   const sx=x+range*f,sy=y-4*88*f*(1-f);
-   c.save();c.lineCap='round';c.setLineDash([6,10]);
-   stroke(sx,sy,(sx+xx)*.5,(sy+yy)*.5,xx,yy,5,'#ffd84c');c.restore();
-   decal('flashStar',sx,sy,96,96,0,clamp((1-f)*6));
+ // The shard is the only incoming object. Two count-in tones precede the
+ // press, then a gold dial fills through the hold to the high release tone.
+ function holdPrompt(n,t){
+  const left=n.t-t,until=left-n.hold,active=charging?.n===n;
+  if(active)return left<=.052?'Release':'Holding';
+  if(until<=.052)return 'Hold';
+  return 'Ready';
+ }
+ function powerCue(n,t,x,y){
+  const left=n.t-t,until=left-n.hold,active=charging?.n===n;
+  const state=holdPrompt(n,t),now=state==='Hold'||state==='Release';
+  const progress=active?clamp(1-left/n.hold):clamp(1-until/(2*n.dt));
+  const dialY=y+85,ink='#081333',color=state==='Release'?'#74ffcb':active?'#ffcd39':'#fff597';
+  const label=state==='Ready'?'HOLD IN '+(until>n.dt?2:1):state.toUpperCase();
+  c.save();
+  c.translate(x,dialY);
+  const scale=now&&!quiet?1.08:1;c.scale(scale,scale);
+  rect(-110,-26,220,52,ink,15,color,3);
+  circle(-79,0,16,ink,'#505472',5);
+  if(progress>0){
+   c.beginPath();c.arc(-79,0,16,-Math.PI/2,tau*progress-Math.PI/2);
+   c.strokeStyle=color;c.lineCap='round';c.lineWidth=5;c.stroke();
   }
-  if(before>travel*.8)return;
-  const w=181,barY=y+83;
-  rect(x-w/2-7,barY-4,w+14,49,'#081333e8',13,'#fff09b',3);
-  if(!waiting&&pct>.02)rect(x-w/2,barY+28,w*pct,10,'#ffcd39',5);
-  print(waiting?'HOLD':pct>.76?'RELEASE':'CHARGING',x,barY+(waiting?20:13),22,waiting||pct>.76?'#ffed79':'white');
+  if(now)circle(-79,0,8,color);
+  print(label,21,1,23,color);
+  c.restore();
  }
  // Continue from the incoming arc with the same velocity. An unbroken
  // shard skips along the floor, clear of the next target and its prompts.
@@ -1741,8 +1812,7 @@ export function openStudio(booth,parent,cube=starterCube){
     const rot=quiet?0:(progress-1)*tau*.75;
     const alpha=clamp(progress*8)*clamp(1+d/.34);
     const image=n.type==='wood'?'block':n.type;
-    if(n.hold&&!n.done)powerCue(n,t,target,cy,xx,yy,range);
-    if(!quiet){
+    if(!quiet&&!n.hold){
      c.save();
      decal('p159',xx,yy,size*1.85,size*1.85,rot,.34*alpha);c.restore();
     }
@@ -1759,7 +1829,7 @@ export function openStudio(booth,parent,cube=starterCube){
    const delta=next?next.t-t-early:4;
    const aim=next?clamp(delta/(next.lead-early)):1;
    const ringColor=next?.finish?'#ffae55':'#fff9ba';
-   if(practice){
+   if(practice&&!next?.hold){
    c.save();c.lineCap='round';
    circle(target,cy,51,'#06134d18','#0319588c',6);
    c.setLineDash([11,10]);circle(target,cy,51,'#fff0','#dbfbff',3);c.restore();
@@ -1770,6 +1840,7 @@ export function openStudio(booth,parent,cube=starterCube){
    }
    }
    burstArt(t,target,cy);
+   if(next?.hold&&t>=next.t-next.lead)powerCue(next,t,target,cy);
   }
   c.restore();
   if(live){
@@ -1783,7 +1854,8 @@ export function openStudio(booth,parent,cube=starterCube){
     if(!small)post(topText,'Tidal Wave · '+(waveZones.findLast(([bar])=>phase>=bar*4)?.[1]||'The depths'));
     post(hudNodes.tip,tally.good+tally.miss+tally.extra?accuracyOf(tally)+'% · '+tally.good+' hits':'Aim for 70%');
    }else if(!practice)post(hudNodes.tip,tally.good+(tally.good===1?' hit':' hits'));
-   const state=charging?'Release':notes.find(n=>!n.done&&n.t-n.lead<=t)?.hold?'Hold':'Punch';
+   const pending=notes.find(n=>!n.done);
+   const state=pending?.hold&&t>=pending.t-pending.lead?holdPrompt(pending,t):'Punch';
    if(hudNodes.strike?.dataset.label!==state&&page==='play'){
     hudNodes.strike.dataset.label=state;hudNodes.strike.innerHTML=gdText(state)+' <kbd>Space</kbd>';
    }
@@ -1805,7 +1877,7 @@ export function openStudio(booth,parent,cube=starterCube){
   }
   belt(t,speed);
   const at=s=>x+(s-t)*speed;
-  const beat=quiet?0:Math.pow(.5+.5*Math.cos(tau*(practice||endless?phaseAt(t):(t-(mode==='hell'?.258:.048))*2)),3);
+  const beat=quiet?0:Math.pow(.5+.5*Math.cos(tau*(practice||endless?phaseAt(t):(t-(mode==='hell'?hellStart:.048))*2)),3);
   const since=hit?t-hit.t:10,fast=!!hit?.fast;
   const next=notes.find(n=>!n.done);
   const active=next?.t??t+10;
@@ -1862,7 +1934,7 @@ export function openStudio(booth,parent,cube=starterCube){
     c.fillStyle='#40232788';c.beginPath();c.ellipse(nx,430,11,2.7,0,0,tau);c.fill();
    }
    if(carried)c.globalAlpha=clamp((span*.6-until)/(.12*span));
-   nail(nx,ny,false,n.missed,n.dense);
+   nail(nx,ny,!n.done&&!carried&&n===next&&d<=.065,n.missed,n.roll?'roll':n.dense);
    if(carried)c.globalAlpha=1;
   }
   feeder(grabX,topY-riseBy,open);
@@ -1890,8 +1962,12 @@ export function openStudio(booth,parent,cube=starterCube){
   const wait=practice?0:endless?ashley.phase+4*ashDt:notes[0].t;
   const opening=!endless||segments[0].i===0;
   if(mode==='hell'&&!practice&&t<42.78){
-   const call=(t-2.758)%4;
-   print(t<2.758?'Get ready':call<2?'Listen':'Hammer!',small?686:911,172,26,call<2?'#8afaff':'#ffd658');
+   const call=(t-hellStart)%4,listen=t<hellStart||call<2;
+   const cx=small?686:911;
+   const color=listen?'#8afaff':'#ffd658';
+   rect(cx-99,139,198,62,'#071833db',12,color,2);
+   print(t<hellStart?'Get ready':listen?'Listen':'Hammer!',cx,164,25,color);
+   for(let i=0;i<4;i++)circle(cx-33+i*22,188,4.5,i===Math.floor((call%2)*2)?color:'#536f93');
    showJudge(t,x+58,205);
   }else if(opening&&t<wait-.23){
    const count=Math.ceil((wait-t)/dt);

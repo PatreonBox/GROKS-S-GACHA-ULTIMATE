@@ -1,4 +1,4 @@
-import {curtains,tidalChart,waveRevision,waveStep,hellChart,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
+import {rhythmGrade,rhythmAccuracy,curtains,tidalChart,waveRevision,waveStep,hellChart,hellCalls,hellRevision,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
 import {plazaRoster} from '../web/plaza/plaza-store.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {plazaRequest} from '../server/plaza.mjs';
@@ -158,7 +158,7 @@ test('Each clan tier uses three permanent totals, grants once per UTC day and re
  const print={id:12345,row:[12345,'Test','Tester',0,0,0,'Easy',2],copies:1};
  const base=ownedPrintStats(print,{},'standard'),boosted=ownedPrintStats(print,w,'standard');
  assert.equal(boosted.maxHp,Math.round(base.maxHp*1.26));assert.equal(boosted.attack,Math.round(base.attack*1.26));
- assert.equal(collectionPower([print],w),collectionPower([print],{}));
+ assert.equal(collectionPower([print],w),boosted.maxHp+3*boosted.attack);
  w.mine={machines:{cursor:10},collectedAt:start,productionVersion:5};
  assert.ok(Math.abs(mineEarnings(w,start+220000).coins-220*mineWalletRate(w))<.11);
  d.cmd('leave',{clan});assert.equal(a.wallet().clanBonus.tier,2);
@@ -961,14 +961,22 @@ test('Rhythm Hell unlocks on finishing Boarding and pays independent tiers for t
  const boarded=submitRun(p,'fixed',start,1);
  assert.equal(boarded.award,0);assert.equal(boarded.boarded,true);
  const mode='hell',count=hellChart.length;
- const {id}=p('start',{mode},start+61_000);
+ assert.deepEqual(hellCalls.map(c=>c.length),[4,5,6,10,9,8,9,5,19,1]);
+ assert.equal(count,76);
+ for(const t of [34.25,37.6875,38.5625,38.6875,42.625])assert.ok(hellChart.includes(t));
+ for(const t of [25.25,40.75,41.25,41.75,42.25])assert.ok(!hellChart.includes(t));
+ assert.equal(Math.min(...hellChart.slice(1).map((t,i)=>t-hellChart[i])),.0625);
+ const {id}=p('start',{mode,hellRevision},start+61_000);
  const data={id,mode,perfect:count,good:count,miss:0,extra:0,combo:count,score:count*160-930,playedMs:43580};
  assert.ok(hellChart.at(-1)<levelRules.hell.duration);
  assert.throws(()=>p('finish',{...data,miss:1},start+105_000));
  const clear=p('finish',data,start+105_000);
+ const earlier=p('start',{mode},start+106_000);
+ const old={...data,id:earlier.id,perfect:77,good:77,combo:77,score:77*160-930};
+ assert.equal(p('finish',old,start+150_000).award,0);
  assert.equal(clear.hellPaid,700);assert.equal(clear.paid,0);assert.equal(clear.award,700);
- assert.equal(p('finish',data,start+106_000).balance,700);
- assert.equal(submitRun(p,'fixed',start+108_000).award,700);
+ assert.equal(p('finish',data,start+151_000).balance,700);
+ assert.equal(submitRun(p,'fixed',start+152_000).award,700);
  const legacy=add('Legacy');
  s.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(legacy.id,JSON.stringify({paid:200,balance:0,receipts:[]}));
  assert.ok(plazaPlayer(s,legacy)('start',{mode}).id);
@@ -1100,4 +1108,79 @@ test('Market sorts the full catalog by demand or price before splitting 40-card 
  const second=await read({page:1}),last=await read({page:2});
  assert.deepEqual([hot.cards.length,second.cards.length,last.cards.length,last.more,hot.pages],[40,40,1,false,3]);
  assert.equal(new Set([...hot.cards,...second.cards,...last.cards].map(c=>c.id)).size,81);
+});
+
+test('Every rhythm mode uses the same accuracy and one result sound per grade family',()=>{
+ const accuracy=(perfect,good,miss=0,extra=0)=>rhythmAccuracy({perfect,good,miss,extra});
+ assert.equal(accuracy(0,0),0);
+ assert.equal(accuracy(0,12),72);
+ assert.equal(accuracy(95,95),100);
+ assert.equal(accuracy(7,7,2,1),70);
+ assert.equal(accuracy(1,2,1,1),43);
+ const bands=[
+  [99,'S+'],[97,'S'],[95,'S-'],[92,'A+'],[89,'A'],[85,'A-'],
+  [82,'B+'],[77,'B'],[70,'B-'],[65,'C+'],[60,'C'],[50,'C-'],
+  [45,'D+'],[40,'D'],[30,'D-'],[20,'F+'],[10,'F'],[0,'F-']
+ ];
+ for(const [i,[minimum,rank]] of bands.entries()){
+  assert.deepEqual(rhythmGrade(minimum),{rank,sound:'grade-'+rank[0].toLowerCase()});
+  if(minimum)assert.equal(rhythmGrade(minimum-.1).rank,bands[i+1][1]);
+ }
+ assert.equal(rhythmGrade(100).rank,'S+');
+});
+
+test('Collection Power sums per-print combat stats, including sparse stock, new pulls and all applicable perks',async()=>{
+ const {maxOwnedCopyLevels,copyAt,finishCount}=await import('../web/card-copies.js');
+ const {collectionPowers}=await import('../server/player-rankings.mjs');
+ const {xpAt}=await import('../web/card-growth.js');
+ const w={starHealth:91,starAttack:177,clanBonus:{power:18,attack:6,health:11},training:{42:{xp:xpAt(14),endurance:18,drillsVersion:1}}};
+ const card={id:42,row:[42,'Vista','Tester',0,0,0,'Easy',2],copies:10,holoCopies:4,antimatterCopies:2,
+  leadCopy:'holo:s20',serials:{holo:[20,21]},paperStock:{standard:{last:9,runs:[[1,2],[8,9]]}},
+  prints:{'standard:u2':{condition:3},'standard:u3':{condition:2},'holo:s21':{training:{xp:xpAt(7)}},'antimatter:u1':{condition:1,training:{spike:8,drillsVersion:1}}}};
+ function direct(wallet){
+  let sum=0;
+  for(const finish of ['standard','holo','antimatter'])for(let i=0;i<finishCount(card,finish);i++){
+   const stats=ownedPrintStats(card,wallet,copyAt(card,finish,i));
+   sum+=stats.maxHp+3*stats.attack;
+  }
+  return sum;
+ }
+ const verify=()=>{
+  const expected={power:direct(w),basePower:direct({...w,clanBonus:null})};
+  assert.deepEqual(collectionPowers([card],w),expected);
+  assert.equal(collectionPower([{...card,copies:0}],w,new Map([[42,card]])),expected.power);
+  assert.equal(collectionPower([card],w,new Map([[42,{...card,copies:0}]])),0);
+ };
+ verify();
+ maxOwnedCopyLevels(card,w);
+ card.copies+=4;card.holoCopies++;card.serials.holo.push(34);
+ verify();
+ const plain={id:42,row:card.row,copies:1};
+ assert.equal(collectionPower([{...plain,copies:1000000}],{}),1000000*collectionPower([plain],{}));
+});
+
+test('Upgraded duplicate cards earn a clan tier without compounding its bonus and lose only the bonus on exit',async t=>{
+ const {add,s}=world(t),a=add('Owner',34,600),b=add('Player',16,100);
+ const card={id:42,row:[42,'Paradise','Tester',0,0,0,'Extreme Demon',10,'Classic',0,50],copies:1};
+ const w={...b.wallet(),starAttack:161,starHealth:112};
+ card.copies=Math.ceil(1e9/collectionPower([card],w));
+ assert.ok(card.copies>1);
+ s.prepare('UPDATE game_profiles SET wallet=? WHERE player_id=?').run(JSON.stringify(w),b.id);
+ s.prepare('INSERT INTO game_cards VALUES(?,?,?)').run(b.id,42,JSON.stringify(card));
+ const clan=a.cmd('create',{name:'Aeon',visibility:'public'}).clan.id;
+ const joined=b.cmd('join',{clan}).clan;
+ const value=()=>s.prepare('SELECT collection_power,base_power FROM game_profiles WHERE player_id=?').get(b.id);
+ const base=collectionPower([card],w),boosted=collectionPower([card],b.wallet());
+ assert.ok(boosted>base);
+ assert.equal(joined.tier,1);
+ assert.equal(joined.total.power,boosted);
+ assert.equal(joined.total.basePower,base);
+ assert.equal(value().collection_power,boosted);
+ assert.equal(a.cmd('read').clan.members.find(m=>m.id===b.id).power,boosted);
+ const profile=(await b.post('/api/game?view=profile')).profile;
+ assert.equal(profile.power,boosted);
+ b.cmd('leave',{clan});
+ assert.equal(value().collection_power,base);
+ assert.equal(value().base_power,base);
+ assert.equal(a.wallet().clanBonus.tier,0);
 });

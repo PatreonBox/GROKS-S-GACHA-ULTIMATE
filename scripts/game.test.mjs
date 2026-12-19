@@ -7,7 +7,7 @@ import {Group,Texture} from 'three';
 import {makeLandscape} from '../client/kingdom-model.js';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
-import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,upgradePercent,rollPacks,packOddsVersion} from '../web/pack-engine.js';
+import {inventoryOdds,extremeReferenceTickets,extremeGroupShares,createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,upgradePercent,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {allFeedLines,feedingOptions,feedPlanKey,feedQuote,feedValue,planFeeding,topFeedKey} from '../web/card-feeding.js';
 import {xpAt,addCardXP,cardGrowth,cardLevelCap} from '../web/card-growth.js';
 import {cashLimit,requiredFlow,laneCard,laneGroups,makeLane,laneOrder,stepLane,recoverLane,flowCost,laneTier} from '../web/lane-battle.js';
@@ -1659,7 +1659,7 @@ test('pack XP shares a rolling 50-opening cap without stopping card pulls',async
  assert.equal(packXpAllowance(await f.wallet(player)).remaining,40);
 });
 
-test('power rankings backfill distinct owned cards and sort by trained card stats',async()=>{
+test('power rankings backfill both copies and train only the selected print',async()=>{
  const f=fixture(),weak=await f.open('rank-weak'),strong=await f.open('rank-strong');
  const alpha=(await pool('Easy'))[0],beta=(await pool('Extreme Demon')).find(row=>row[10]===100);
  f.addCards(weak.id,[alpha]);
@@ -1667,10 +1667,10 @@ test('power rankings backfill distinct owned cards and sort by trained card stat
  f.store(strong.id,w=>{w.playerXp=120;w.training={[beta[0]]:{endurance:20,drillsVersion:1}}});
  const {rows}=await f.call('/api/players',strong).then(r=>r.json());
  const score=stats=>stats.maxHp+3*stats.attack;
- assert.equal(rows[0].power,score(statsFor(alpha))+score(statsFor(beta,{endurance:20,drillsVersion:1})));
+ assert.equal(rows[0].power,2*score(statsFor(alpha))+score(statsFor(beta))+score(statsFor(beta,{endurance:20,drillsVersion:1})));
  assert.equal(rows[0].level,1);
  assert.equal(rows[0].mine,true);
- assert.equal(rows[1].power,score(statsFor(alpha)));
+ assert.equal(rows[1].power,2*score(statsFor(alpha)));
  const privateStats=await f.call('/api/game?view=profile',weak).then(r=>r.json());
  assert.equal(privateStats.profile.rank,2);
  assert.equal(privateStats.profile.privateRank,false);
@@ -1726,9 +1726,8 @@ test('public showcases honor independent sharing settings and expose the saved p
  assert.equal(bestCard.power,stats.maxHp+3*stats.attack);
  assert.equal(bestCard.maxHp,300_000_000);
  assert.equal(bestCard.stars,strong[7]);
- const apexCount=extremes.filter(row=>row[10]>=1&&row[10]<=3).length;
  const rawApex=bannerOdds('standard',0,{base:true,allRarities:true})[11].percent;
- assert.ok(Math.abs(bestCard.basePercent-rawApex/apexCount)<1e-12);
+ assert.ok(Math.abs(bestCard.basePercent-rawApex)<1e-12);
  assert.ok(bestCard.basic.name&&bestCard.signature.name&&bestCard.signature.detail);
  assert.equal((await f.command(owner,'profile.privacy',{shareKingdom:'off',shareBestCard:false})).status,400);
  assert.deepEqual(await summary(),{kingdom:true,bestCard:true});
@@ -2359,7 +2358,7 @@ test('arena scores use server-owned turns and reject client-only records',async(
   const {maxHp,attack}=statsFor(row);
   return sum+maxHp+3*attack;
  },0);
- assert.equal(posted[0].power,power);
+ assert.equal(posted[0].power,2*power);
  const finalWallet=await f.wallet(player);
  assert.equal(posted[0].level,playerProgress(finalWallet.playerXp).level);
  assert.equal(nonAchievementXp(finalWallet)-playerXpAt(8),49);
@@ -7807,4 +7806,60 @@ test('Prism RGB is embedded at the front of the desk and animates with the tower
  animateKingdomComputer(station,null,7,0,true);
  assert.deepEqual(colors(strip),a);assert.deepEqual(colors(fans),b);
  assert.equal(makeKingdomComputer(2).getObjectByName('computer-rgb'),undefined);
+});
+
+test('Only the owner can see unique discoveries across players and after spending the final copy',async()=>{
+ const path='/api/game?view=admin-discoveries',regular=fixture(),user=await regular.open();
+ assert.equal((await regular.call(path,user)).status,403);
+ const discord='123456789012345678',f=fixture({discordUser:discord,adminDiscordId:discord}),owner=await f.open();
+ const read=async query=>{const res=await f.call(path+query,owner);assert.equal(res.status,200);assert.match(res.headers.get('cache-control'),/no-store/);return res.json()};
+ const second=crypto.randomUUID();
+ f.sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)').run(second,'discord:123456789012345679','{}',0);
+ const levels=(await pool('Easy')).slice(0,44),rare=(await pool('Impossible'))[1];
+ f.addCards(owner.id,[...levels,rare]);f.addCards(second,levels.slice(0,2));
+ f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',0) WHERE level_id=?").run(rare[0]);
+ const first=await read(''),next=await read('&page=2');
+ assert.deepEqual([first.total,first.matched,first.rows.length,next.rows.length],[45,45,40,5]);
+ assert.equal(new Set(first.rows.concat(next.rows).map(r=>r.id)).size,45);
+ assert.deepEqual(Object.keys(first.rows[0]).sort(),['difficulty','id','name','rank','rarity']);
+ assert.equal(first.rows[0].id,rare[0]);
+ assert.equal((await read('&q='+rare[0])).rows[0].name,rare[1]);
+ assert.equal((await read('&q='+encodeURIComponent(rare[1].toLowerCase())+'&category=Impossible')).matched,1);
+ assert.equal((await read('&player='+second)).total,2);
+ assert.equal((await read('&player='+owner.id+'&category=Impossible')).matched,1);
+ assert.equal((await f.call(path+'&player=invalid',owner)).status,400);
+ f.sqlite.prepare('DELETE FROM game_cards WHERE player_id=?').run(owner.id);
+ assert.equal((await read('')).total,45);
+});
+
+test('Coin pack receipt, inventory and reveal agree on rank band, including the top ticket and one finish roll',async()=>{
+ const pools=await Promise.all([...difficulties,'Impossible'].map(pool)),ranks=pools[10],pack=packs.at(-1);
+ const level=30,luck=250,quote=inventoryOdds(ranks,pack.id,luck,level),table=extremeTable(ranks,undefined,level);
+ const groups=extremeGroupShares(table);
+ assert.ok(Math.abs(Object.values(groups).reduce((a,b)=>a+b,0)-1)<1e-9);
+ const run=rollPacks(pack,1,{playerXp:playerXpAt(level),luck,bonus:0},pools,n=>n===9_000_000?8_995_000:n===10_000?9999:0);
+ assert.ok(run.extremeShares);
+ const draw=orderedPull(JSON.parse(JSON.stringify(run)))[0],row=draw.row;
+ assert.equal(row[6],'Extreme Demon');
+ assert.equal(row[10],1);
+ const base=oddsFor(pack,0,{playerLevel:level})[10].percent;
+ const adjusted=oddsFor(pack,luck,{playerLevel:level})[10].percent;
+ for(const n of [1,5,57,150,305,465,1111,1505]){
+  const row=ranks.find(r=>r[10]===n),group=cardRarity(row,row[10]).index;
+  const chance=ranks.filter(r=>cardRarity(r,r[10]||0).index===group)
+   .reduce((sum,r)=>sum+extremeOdds(r[10],table,1,extremeReferenceTickets()),0);
+  const card=quote({id:row[0],row});
+  assert.ok(Math.abs(card.rollPercent-adjusted*chance)<1e-9);
+  assert.ok(Math.abs(card.basePercent-base*chance)<1e-9);
+  assert.ok(card.rollPercent>card.adjustedCardPercent);
+  const foil=quote({id:row[0],row,holoCopies:1});
+  assert.ok(Math.abs(foil.rollPercent-card.rollPercent*.02)<1e-12);
+ }
+ assert.equal(draw.rollPercent,quote({id:row[0],row}).rollPercent);
+ assert.equal(draw.basePercent,quote({id:row[0],row}).basePercent);
+ assert.equal(draw.groupLabel,'Extreme Demon #1–3');
+ assert.ok(draw.rollPercent>draw.adjustedCardPercent);
+ const vault=pools[11][1],impossible=quote({id:vault[0],row:vault});
+ assert.equal(impossible.basePercent,oddsFor(pack,0,{playerLevel:level})[11].percent);
+ assert.equal(impossible.rollPercent,oddsFor(pack,luck,{playerLevel:level})[11].percent);
 });

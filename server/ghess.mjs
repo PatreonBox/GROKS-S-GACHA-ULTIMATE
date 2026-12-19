@@ -2,7 +2,7 @@ import {finishReports} from './player-reports.mjs';
 import {canPlayChess,chessLevel} from './ghess-access.mjs';
 import {Worker} from 'node:worker_threads';
 import {Chess} from 'chess.js';
-import {clocks,rivals,orbGoal,bonusSeconds,placeOrbs} from '../web/ghess/rules.js';
+import {botTempo,clocks,rivals,orbGoal,bonusSeconds,placeOrbs} from '../web/ghess/rules.js';
 import {equippedLook} from '../web/profile-cosmetics.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {isUuid,reject} from './game-http.mjs';
@@ -83,14 +83,14 @@ function snapshot(state,now){
   board.moves({verbose:true}).map(({from,to,promotion})=>from+to+(promotion||'')):[]};
 }
 const searches=new Map();
-function think(g,rating){
+function think(g,rating,budget){
  const key=g.id+'/'+g.moves.length;
  if(searches.has(key))return searches.get(key);
  const {fen,difficulty,orbs,score}=g;
  // Bound concurrent bot searches across the public game server.
  if(searches.size>=4)reject('The bots are busy. Sync the board to resume.',503);
  const task=new Promise((resolve,rejectTask)=>{
-  const thread=new Worker(new URL('./ghess-ai.mjs',import.meta.url),{workerData:{ghess:{fen,difficulty,orbs,score,rating}},execArgv:[]});
+  const thread=new Worker(new URL('./ghess-ai.mjs',import.meta.url),{workerData:{ghess:{fen,difficulty,orbs,score,rating,budget}},execArgv:[]});
   const max=setTimeout(()=>{thread.terminate();rejectTask(Error('Search timed out'))},4000);
   thread.once('message',resolve);
   thread.once('error',rejectTask);
@@ -261,7 +261,8 @@ export async function boardRequest(db,owner,input,auth){
  if(g?.opponent&&(input.op==='move'||g.end))notify(g.id);
  if(!g||g.opponent||g.end||g.turn===g.side)return current;
  const thinkTime=g.ms[g.turn]-(current.now-g.since);
- const pause=thinkTime<6000?0:clocks[g.clock][1]<=120?425:850;
- const [move]=await Promise.all([think(g,current.bots[g.difficulty]),new Promise(resolve=>setTimeout(resolve,pause))]);
+ const pause=botTempo(g,thinkTime);
+ const budget=thinkTime<12000?Math.max(15,pause-50):undefined;
+ const [move]=await Promise.all([think(g,current.bots[g.difficulty],budget),new Promise(resolve=>setTimeout(resolve,pause))]);
  return transition(db,owner,input,auth,{id:g.id,ply:g.moves.length,move});
 }

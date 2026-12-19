@@ -11,7 +11,7 @@ import {gdText} from './gd-text.js';
 const number=value=>Math.abs(value)>=1000?compactStat(value):value.toLocaleString('en-US',{maximumFractionDigits:2});
 const button=(action,label)=>'<button type="button" class="outline" data-furnish="'+action+'">'+label+'</button>';
 const iconButton=(action,icon,label)=>'<button type="button" data-furnish="'+action+'" title="'+label+'" aria-label="'+label+'">'+ico(icon)+'</button>';
-const monitor='<svg class="desk-icon" viewBox="0 0 44 38" aria-hidden="true" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round">'+
+export const monitor='<svg class="desk-icon" viewBox="0 0 44 38" aria-hidden="true" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round">'+
  '<path fill="#fff5d5" d="M17 22h10v9h8v5H9v-5h8z"/><rect x="2" y="2" width="40" height="27" rx="4" fill="#e5f8ff"/>'+
  '<rect x="6" y="6" width="32" height="19" rx="2" fill="#00a2eb"/><path fill="#52eeff" stroke="none" d="M8 8h24L8 18z"/>'+
  '<path fill="#a6ff23" d="M15 9h14v14H15z"/><path d="M19 12v3m6-3v3m-7 4h8"/></svg>';

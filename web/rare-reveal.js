@@ -17,7 +17,7 @@ function loadWorld(){
 }
 export function prepareRareReveal(items,sound,minimum){
  const rare=items.flatMap(item=>{
-  const tier=revealTier(item.percent,minimum);
+  const tier=revealTier(item.rollPercent??item.percent,minimum);
   return tier&&!tier.buildup?[{tier,levelId:item.row[0]}]:[];
  });
  if(!rare.length)return;

@@ -1,3 +1,4 @@
+import {collectionPowers,rankingVersion} from './player-rankings.mjs';
 import {earnGems} from '../web/card-economy.js';
 import {deposit,safeBalance,safeBonuses,settleSafeKeys} from './clan-safe.mjs';
 import {safeTier} from '../web/clan-safe.js';
@@ -24,7 +25,7 @@ export const tiers=[
 const roles=['member','trusted','moderator','coowner','owner'];
 const stats=['level','elo','power','tower'];
 const pass=(p,min)=>stats.every(k=>p[k]>=(min[k]||0));
-const threshold=(min)=>tiers.findLastIndex(t=>pass({...min,tower:0},t));
+const threshold=min=>tiers.findLastIndex(t=>pass({...min,power:min.basePower,tower:0},t));
 export function expansion(capacity){
  if(capacity>=150)return null;
  return capacity<50?{slots:10,gems:[1000,2000,3000,5000][capacity/10-1]}:{slots:1,gems:7000};
@@ -37,18 +38,31 @@ const clean=(s,max,min=0)=>{
 };
 const permit=ok=>{if(!ok)reject('You do not have permission for that clan action.',403);};
 const memberSql=`SELECT p.player_id id,coalesce(nullif(d.display_name,''),d.username,s.alias,'Player') name,
- coalesce(v.elo,0) elo,p.ranking_xp xp,coalesce(p.collection_power,0) power,
+ coalesce(v.elo,0) elo,p.ranking_xp xp,coalesce(p.collection_power,0) power,coalesce(p.base_power,p.collection_power,0) basePower,p.power_version,
  coalesce(json_extract(p.wallet,'$.kingdom.towerLevel'),1) tower,m.role,m.joined_at joined
  FROM game_clan_members m JOIN game_profiles p ON p.player_id=m.player
  LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
  LEFT JOIN game_scores s ON s.player_id=m.player
  LEFT JOIN game_pvp_players v ON v.player_id=m.player WHERE m.clan=? ORDER BY m.joined_at`;
+// Membership changes run inside the community transaction. Refresh affected
+// inventories there, so other players never see yesterday's combat boosts.
+function refreshPower(sql,id,w){
+ const rows=sql.prepare('SELECT card FROM game_cards WHERE player_id=?').all(id);
+ if(!rows.length)return;
+ w??=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(id).wallet);
+ const totals=collectionPowers(rows.map(r=>JSON.parse(r.card)),w);
+ sql.prepare('UPDATE game_profiles SET collection_power=?,base_power=?,power_version=? WHERE player_id=?')
+  .run(totals.power,totals.basePower,rankingVersion,id);
+ return totals;
+}
 function roster(sql,id){
- return sql.prepare(memberSql).all(id).map(({xp,...member})=>({...member,level:playerProgress(xp).level}))
-  .sort((a,b)=>roles.indexOf(b.role)-roles.indexOf(a.role));
+ return sql.prepare(memberSql).all(id).map(({xp,power_version,...member})=>{
+  if(power_version!==rankingVersion)Object.assign(member,refreshPower(sql,member.id));
+  return {...member,level:playerProgress(xp).level};
+ }).sort((a,b)=>roles.indexOf(b.role)-roles.indexOf(a.role));
 }
 function totals(members){
- const total={level:0,elo:0,power:0};
+ const total={level:0,elo:0,power:0,basePower:0};
  for(const m of members)for(const k in total)total[k]+=m[k];
  return total;
 }
@@ -65,7 +79,7 @@ export function refreshTier(sql,id,w,power,now){
  const clan=sql.prepare('SELECT clan FROM game_clan_members WHERE player=?').get(id)?.clan;
  if(!clan)return applyTier(w,-1,now);
  const members=roster(sql,clan);
- Object.assign(members.find(m=>m.id===id),{level:playerProgress(w.playerXp).level,power:power||0});
+ Object.assign(members.find(m=>m.id===id),{level:playerProgress(w.playerXp).level,basePower:power||0});
  const tier=threshold(totals(members)),safe=safeTier(safeBalance(sql,clan));
  const changed=w.clanBonus?.tier!==tier||(w.clanBonus?.safe||0)!==safe;
  applyTier(w,tier,now,safe);
@@ -96,7 +110,7 @@ export function syncMembers(sql,clan,now){
  for(const m of members){
   const w=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(m.id).wallet);
   if(w.clanBonus?.tier===tier&&(w.clanBonus?.safe||0)===safe)continue;
-  applyTier(w,tier,now,safe);save(sql,m.id,w,now);
+  applyTier(w,tier,now,safe);save(sql,m.id,w,now);refreshPower(sql,m.id,w);
  }
 }
 function settings(body,level){
@@ -154,7 +168,7 @@ const current=(sql,id)=>sql.prepare('SELECT c.*,m.role FROM game_clan_members m 
 // Requires community access and a signed-in player, inside BEGIN IMMEDIATE.
 export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
  const {panel,op='read'}=body;
- const row=sql.prepare('SELECT player_id,revision,wallet,collection_power FROM game_profiles WHERE owner=?').get(owner);
+ const row=sql.prepare('SELECT player_id,revision,wallet,collection_power,base_power,power_version FROM game_profiles WHERE owner=?').get(owner);
  if(!row)reject('Sign in to your game save first.',401);
  const id=row.player_id,day=Math.floor(now/dayMs);
  const mine=current(sql,id);
@@ -174,20 +188,23 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
  }
  const w=normalizeWallet(JSON.parse(row.wallet));
  if(w.pending)reject('Finish your pack opening first.',409);
+ if(row.power_version!==rankingVersion){
+  const totals=refreshPower(sql,id,w);
+  if(totals){row.collection_power=totals.power;row.base_power=totals.basePower}
+ }
  if(mine&&settleSafeKeys(w,now))save(sql,id,w,now);
  const level=playerProgress(w.playerXp).level;
  let view,claim;
  if(panel==='quests'){
   const before=JSON.stringify(w.questBook);
   const state=syncQuests(w,id,now);
-  const priorTier=w.clanBonus?.tier;
   if(op==='claim')claim=claimQuest(w,body.quest,now);
   else if(op==='refresh')refreshQuest(w,body.quest,now);
   else if(op!=='read')reject('Unknown quest action.');
   if(before!==JSON.stringify(state)){
-   if(mine)refreshTier(sql,id,w,row.collection_power,now);
+   const changed=mine&&refreshTier(sql,id,w,row.base_power??row.collection_power,now);
    save(sql,id,w,now);
-   if(mine&&priorTier!==w.clanBonus?.tier)syncMembers(sql,mine.id,now);
+   if(changed){refreshPower(sql,id,w);syncMembers(sql,mine.id,now)}
   }
   view={quests:questView(state),serverNow:now};
  }else if(panel==='clans'){
@@ -346,8 +363,11 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
    if(op==='leave'||op==='kick'||op==='ban')syncMembers(sql,clan,now);
   }
   const joined=current(sql,id);
-  const clan=joined?describe(sql,joined,id,now,true):null;
-  if(clan&&op==='read'&&w.clanBonus?.tier!==clan.tier)syncMembers(sql,clan.id,now);
+  let clan=joined?describe(sql,joined,id,now,true):null;
+  if(clan&&op==='read'&&w.clanBonus?.tier!==clan.tier){
+   syncMembers(sql,clan.id,now);
+   clan=describe(sql,joined,id,now,true);
+  }
   const search=clean(body.q??'',40);
   const list=sql.prepare(`SELECT c.* FROM game_clans c LEFT JOIN game_clan_invites i ON c.id=i.clan AND i.player=? AND i.expires>?
    WHERE (json_extract(c.settings,'$.visibility')!='private' OR i.player IS NOT NULL OR c.id=?)

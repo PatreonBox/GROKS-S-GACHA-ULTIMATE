@@ -1,8 +1,8 @@
 import {replay,parseLine,gradeMove} from './move-grades.js';
 
-export function stockfish(signal,deep,{source,variations=2,elo}={}){
+export function stockfish(signal,deep,{source,variations=2,elo,hash}={}){
  const worker=new Worker(source||(deep?'/ghess/analysis/stockfish-18-single.js':'/ghess/analysis/stockfish-18-lite-single.js'));
- let waiting=null,stopped=false;
+ let waiting=null,stopped=false,width=variations;
  function close(){
   if(stopped)return;
   stopped=true;
@@ -35,7 +35,7 @@ export function stockfish(signal,deep,{source,variations=2,elo}={}){
  return {close,
   async ready(){
    await command('uci',line=>line==='uciok'?true:undefined,deep?120000:45000);
-   worker.postMessage('setoption name Hash value '+(deep?64:16));
+   worker.postMessage('setoption name Hash value '+(hash??(deep?64:16)));
    worker.postMessage('setoption name MultiPV value '+variations);
    if(elo){
     worker.postMessage('setoption name UCI_LimitStrength value true');
@@ -46,17 +46,33 @@ export function stockfish(signal,deep,{source,variations=2,elo}={}){
   },
   async search(prefix,allowed,position){
    const byDepth=new Map();
-   worker.postMessage(position?'position fen '+position.fen:'position startpos'+(prefix.length?' moves '+prefix.join(' '):''));
+   const count=position?.variations??variations;
+   if(count!==width){
+    worker.postMessage('setoption name MultiPV value '+count);
+    width=count;
+   }
+   // Supply the full line in games for repetition detection. A study can
+   // start from an arbitrary FEN and has no previous moves.
+   const history=position?.moves;
+   if(history)prefix=history.map(m=>m.from+m.to+(m.promotion||''));
+   if(!prefix.every(m=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))throw Error('Invalid move list.');
+   worker.postMessage(position&&!history?'position fen '+position.fen:'position startpos'+(prefix.length?' moves '+prefix.join(' '):''));
    const limit=allowed.length?(deep?'200000 movetime 1300':'24000 movetime 230')+' searchmoves '+allowed.join(' '):
     deep?'450000 movetime 2400':'46000 movetime 360';
-   const go=position?'go depth 20 movetime '+position.ms:'go depth '+(deep?18:12)+' nodes '+limit;
+   const go=position?'go depth 28 movetime '+Math.max(1,Math.round(position.ms)):'go depth '+(deep?18:12)+' nodes '+limit;
    return command(go,line=>{
     if(line.startsWith('bestmove ')){
-     const best=line.split(' ')[1],rows=[...byDepth.values()].reverse();
+     const best=line.split(' ')[1],rows=[...byDepth.keys()].sort((a,b)=>b-a).map(k=>byDepth.get(k));
      if(elo&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best))return [{pv:[best]}];
      const matching=rows.filter(row=>row[0]?.pv[0]===best);
-     const complete=matching.find(row=>row[1]&&row[0].pv[0]!==row[1].pv[0]);
-     return (complete||matching[0]||rows.find(row=>row[0])||[]).filter(Boolean);
+     // Ignore interrupted depths and duplicated root moves. A partial
+     // third line must not be compared to a completed first line.
+     const valid=row=>row.filter((v,i)=>v&&row.findIndex(x=>x?.pv[0]===v.pv[0])===i);
+     const complete=matching.find(row=>valid(row).length===count);
+     if(complete)return complete;
+     if(matching.length)return valid(matching[0]);
+     if(position&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best))return [{pv:[best]}];
+     return valid(rows.find(row=>row[0])||[]);
     }
     const pv=parseLine(line);
     if(!pv)return;

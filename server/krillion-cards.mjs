@@ -4,7 +4,7 @@ import {editionOf} from '../web/card-copies.js';
 import {activeBan} from './ban-status.mjs';
 import {reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
-import {collectionPower,updatedCollectionRep,rankingVersion} from './player-rankings.mjs';
+import {collectionPowers,updatedCollectionRep,rankingVersion} from './player-rankings.mjs';
 import {browseCollection,snapshotBundle,readBundle,exchangeCards,verifyTradeSerials} from './trade-cards.mjs';
 import {normalizeWallet} from '../web/pack-engine.js';
 import {tradeLevel,tradePreferences,tradeUnits,copiesByFinish} from '../web/trade-rules.js';
@@ -107,8 +107,8 @@ export function awardMatch(db,room,winner,now){
    const owned=new Map(records.map(c=>[c.id,c]));
    const changes=exchangeCards(wallet,owned,won||!winner&&!p.out?[]:[p.stake],transfers.get(p.id)||[],now);
    wallet.cardsRevision=version;
-   const rep=updatedCollectionRep(records,changes,null),power=collectionPower(records,wallet,changes);
-   db.prepare('UPDATE game_profiles SET collection_rep=?,collection_power=?,power_version=? WHERE player_id=?').run(rep,power,rankingVersion,p.id);
+   const rep=updatedCollectionRep(records,changes,null),{power,basePower}=collectionPowers(records,wallet,changes);
+   db.prepare('UPDATE game_profiles SET collection_rep=?,collection_power=?,base_power=?,power_version=? WHERE player_id=?').run(rep,power,basePower,rankingVersion,p.id);
    const put=db.prepare('INSERT INTO game_cards(player_id,level_id,card) VALUES(?,?,?) ON CONFLICT(player_id,level_id) DO UPDATE SET card=excluded.card');
    for(const c of changes.values())put.run(p.id,c.id,JSON.stringify(c));
   }

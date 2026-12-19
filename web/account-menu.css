@@ -319,3 +319,34 @@ html:is([data-quality=low],[data-quality=ultra]) dialog::backdrop{backdrop-filte
 html:is([data-quality=low],[data-quality=ultra]) :is(.reward-particles,.pack-ambience,.kingdomMotes){display:none!important}
 html[data-quality=ultra] :is(.gd-ui-icon,.gd-text-art,.gd-text-art img,.demon-key-icon){filter:none!important}
 html[data-quality=ultra] :is(.arc-nav button,.arc-heading,.pack-card,.club-form,.benefit-grid article){transition:none!important}
+
+#adminTools :is(.discovery-heading,.discovery-paging){
+ display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;color:#ffe684;overflow-wrap:anywhere
+}
+#adminTools .discovery-paging span{color:#cbe4ff;font-size:14px;text-align:center}
+#adminTools :is(.discovery-heading,.discovery-paging) button{
+ flex:none;min-width:0;white-space:nowrap;overflow-wrap:normal;font-size:14px;padding-inline:12px
+}
+#adminTools .discovery-paging button:disabled{opacity:.6}
+#adminTools .discovery-heading{flex-wrap:wrap}
+#adminTools .discovery-paging span{font-variant-numeric:tabular-nums}
+#adminTools [data-admin-pane=discoveries] ul{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:6px;
+ max-height:clamp(215px,39dvh,470px);overflow-y:auto;list-style:none;padding:0 3px 0 0;margin:0
+}
+#adminTools [data-admin-pane=discoveries] li{
+ display:grid;align-items:center;grid-template-columns:34px minmax(0,1fr) auto;gap:3px 8px;
+ padding:9px;background:#111e34;border:1px solid #3e5779;border-radius:8px;overflow-wrap:anywhere;text-align:left
+}
+#adminTools [data-admin-pane=discoveries] li img{grid-row:1/3;object-fit:contain}
+#adminTools [data-admin-pane=discoveries] li strong{font-size:15px;line-height:1.2}
+#adminTools [data-admin-pane=discoveries] li b{font-size:13px}
+#adminTools [data-admin-pane=discoveries] li small{grid-column:2/-1;color:#b9cde5;font-size:12px}
+@media(max-width:520px){
+ #adminTools [data-admin-pane=discoveries] .admin-form{grid-template-columns:minmax(0,1fr) auto}
+ #adminTools .discovery-paging span{font-size:12px}
+ #adminTools .discovery-paging button{padding-inline:8px}
+ #adminTools [data-admin-pane=discoveries] .admin-form select{font-size:13px}
+ #adminTools [data-admin-pane=discoveries] li{padding-inline:6px;gap:3px 6px}
+ #adminTools [data-admin-pane=discoveries] .admin-form label:first-child{grid-column:1/-1}
+}

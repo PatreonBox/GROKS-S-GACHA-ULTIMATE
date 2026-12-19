@@ -94,10 +94,42 @@ export function copyProgress(card,w,key){
 }
 // Combat snapshots can carry a temporary bonus. Never write it to a print or trade.
 export function combatProgress(card,w,key){
- const progress=copyProgress(card,w,key);
+ return combatBonuses(copyProgress(card,w,key),w);
+}
+export function combatBonuses(progress,w){
  if(!w.clanBonus?.power&&!w.clanBonus?.attack&&!w.clanBonus?.health&&!w.starHealth&&!w.starAttack)return progress;
  return {...progress,clanPower:w.clanBonus?.power||0,clanAttack:w.clanBonus?.attack||0,clanHealth:w.clanBonus?.health||0,
   starHealth:w.starHealth||0,starAttack:w.starAttack||0};
+}
+// A stock range can represent millions of identical prints. Group mint
+// copies by finish and XP floor, then count each marked or trained copy once.
+export function* printGroups(card,w){
+ const lead=leadCopy(card);
+ if(card.copies===1){
+  yield {count:1,finish:finishOf(lead),condition:copyCondition(card,lead),progress:copyProgress(card,w,lead)};
+  return;
+ }
+ const special=new Set(Object.keys(card.prints||{}));
+ if(w.training?.[card.id])special.add(lead);
+ for(const finish of Object.keys(finishLabels)){
+  const count=finishCount(card,finish);
+  if(!count)continue;
+  const floor=card.maxedCopies?.[finish];
+  let maxed=0;
+  if(floor){
+   const serials=new Set(floor.serials);
+   for(const n of numbers(card,finish))if(serials.has(n))maxed++;
+   for(const [lo,hi] of shelf(card,finish).runs)maxed+=Math.max(0,Math.min(hi,floor.through)-lo+1);
+  }
+  let plain=count-maxed;
+  for(const key of special){
+   if(finishOf(key)!==finish||!hasCopy(card,key))continue;
+   if(copyXpFloor(card,key,undefined))maxed--;else plain--;
+   yield {count:1,finish,condition:copyCondition(card,key),progress:copyProgress(card,w,key)};
+  }
+  if(plain>0)yield {count:plain,finish};
+  if(maxed>0)yield {count:maxed,finish,progress:{xp:card.maxedCopies.xp}};
+ }
 }
 export function maxOwnedCopyLevels(card,w){
  const xp=xpAt(cardLevelCap(card.row[6])),progress=w.training?.[card.id];

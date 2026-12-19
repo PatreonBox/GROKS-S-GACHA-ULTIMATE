@@ -26,17 +26,20 @@ export async function arcadeRankings(db,viewer,params,options){
  const score=timed?"CAST(json_extract(p.wallet,'$.minefieldBestMs') AS INTEGER)":mines?"CAST(json_extract(p.wallet,'$.arcadeWins.minesweeper') AS INTEGER)":'s.score';
  const filter=mines?score+'>0':'s.mode=? AND s.course=?';
  const keys=mines?[]:[mode,course];
- const {results}=await db.prepare(`WITH ranked AS (SELECT ${score} AS score,p.player_id,${mines?'0':'s.recorded_at'} AS recorded_at,
+ // Old clears predate timestamps. Keep their original ordering ahead of
+ // new ties. A subsequent slower clear never changes the speed record.
+ const reached=mines?`COALESCE(json_extract(p.wallet,'$.${timed?'minefieldBestAt':'minefieldWinsAt'}'),0)`:'s.recorded_at';
+ const {results}=await db.prepare(`WITH scores AS (SELECT ${score} AS score,p.player_id,${reached} AS recorded_at,
   COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),l.alias,'Player ' || substr(p.player_id,-4)) AS name,
-  d.discord_id,d.avatar_hash,d.default_avatar_index,
-  RANK() OVER (ORDER BY ${score} ${order}) AS rank
+  d.discord_id,d.avatar_hash,d.default_avatar_index
   FROM ${source}
   LEFT JOIN game_discord_profiles d ON p.owner='discord:' || d.discord_id
   LEFT JOIN game_scores l ON l.player_id=p.player_id
   WHERE ${filter} AND ${scope.where}
    AND (COALESCE(json_extract(p.wallet,'$.profileHidden'),0)=0 OR p.player_id=?)
-  ), leaders AS (SELECT * FROM ranked ORDER BY score ${order},recorded_at,player_id LIMIT 25)
-  SELECT * FROM leaders UNION SELECT * FROM ranked WHERE player_id=? ORDER BY score ${order},recorded_at,player_id`)
+  ), ranked AS (
+   SELECT *,ROW_NUMBER() OVER (ORDER BY score ${order},recorded_at,player_id) AS rank FROM scores
+  ) SELECT * FROM ranked WHERE rank<=25 OR player_id=? ORDER BY rank`)
   .bind(...keys,...scope.args,viewer.player_id,viewer.player_id).all();
  return {myRank:results.find(row=>row.player_id===viewer.player_id)?.rank||null,rows:results.slice(0,25).map(row=>({id:row.player_id,rank:row.rank,name:row.name,avatar:discordAvatar(row),score:row.score,mine:row.player_id===viewer.player_id}))};
 }

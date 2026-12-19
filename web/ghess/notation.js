@@ -173,7 +173,7 @@ export function annotations(dialog,shared=null){
     if(name==='Book')text=reviewed.book+' · '+insight;
     else if(['Excellent','Best','Good'].includes(name))text=insight+' '+text;
    }
-   const best=grade?.alternative?' <strong>Try '+grade.alternative+' instead.</strong>':'';
+   const best=grade?.alternative?(grade.label==='Tricky'?' <strong>Top move was '+grade.alternative+'.</strong>':' <strong>Try '+grade.alternative+' instead.</strong>'):'';
    const value=score?'<em title="Stockfish evaluation · positive favors White">'+score+'</em>':'';
    explanation.innerHTML=`<div>${icon}<b>${name}</b><span>${colorOf(n)} · ${move.san}</span>${value}</div><p>${text}${best}</p>`;
    if(frame){

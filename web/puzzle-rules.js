@@ -42,7 +42,12 @@ export function finishPuzzle({w,args:{token,answer},now}){
  if(!won)throw Error('The puzzle is not complete.');
  // Only replay-verified boards with a server-issued start time qualify.
  const clearMs=game==='minesweeper'&&Number.isSafeInteger(run.openedAt)?now-run.openedAt:0;
- if(clearMs>0&&(!w.minefieldBestMs||clearMs<w.minefieldBestMs))w.minefieldBestMs=clearMs;
+ if(game==='minesweeper'){
+  w.minefieldWinsAt=now;
+  if(clearMs>0&&(!w.minefieldBestMs||clearMs<w.minefieldBestMs)){
+   w.minefieldBestMs=clearMs;w.minefieldBestAt=now;
+  }
+ }
  delete w.puzzleRun;
  w.arcadeWins??={};w.arcadeWins[game]=(w.arcadeWins[game]||0)+1;
  const demonKeys=creditArcadeKeys(w,game,puzzlePayout[difficulty],now);

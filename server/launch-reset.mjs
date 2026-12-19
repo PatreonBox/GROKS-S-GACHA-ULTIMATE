@@ -46,7 +46,7 @@ function clearPlaytestProgress(sql,now,openingNow=false){
  const keep=['profileHidden','shareKingdom','shareBestCard','shareBadges','shareArcade','shareArmy',
   'shareInvest','shareEconomy','social','rareRevealMinimum','shareGachaPulls'];
  const update=sql.prepare(`UPDATE game_profiles SET revision=revision+1, wallet=?,
-   last_request=NULL, updated_at=?, collection_power=NULL, power_version=0,
+   last_request=NULL, updated_at=?, collection_power=NULL, base_power=NULL, power_version=0,
    ranking_xp=0, collection_rep=NULL WHERE player_id=?`);
  const select=sql.prepare('SELECT player_id,revision,wallet FROM game_profiles WHERE player_id>? ORDER BY player_id LIMIT 100');
  let cursor='';

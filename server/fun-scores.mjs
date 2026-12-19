@@ -2,26 +2,36 @@ import {rankScope,discordAvatar} from './player-rankings.mjs';
 const utcDay=now=>Math.floor(now/86400000);
 export function recordScore(sql,id,height,guesses,now){
  if(!height&&!guesses)return;
- sql.prepare(`INSERT INTO fun_scores(day,player_id,height,guesses) VALUES(?,?,?,?)
- ON CONFLICT(day,player_id) DO UPDATE SET height=max(height,excluded.height),guesses=guesses+excluded.guesses`)
- .run(utcDay(now),id,height,guesses);
+ sql.prepare(`INSERT INTO fun_scores(day,player_id,height,guesses,height_at,guesses_at) VALUES(?,?,?,?,?,?)
+ ON CONFLICT(day,player_id) DO UPDATE SET
+  height_at=CASE WHEN excluded.height>height THEN excluded.height_at ELSE height_at END,
+  guesses_at=CASE WHEN excluded.guesses>0 THEN excluded.guesses_at ELSE guesses_at END,
+  height=max(height,excluded.height),guesses=guesses+excluded.guesses`)
+ .run(utcDay(now),id,height,guesses,height?now:0,guesses?now:0);
 }
 
 export function standings(sql,id,kind,weekly,now=Date.now(),options={adminOwner:'',discordOnly:0}){
  const scope=rankScope(options);
  const day=utcDay(now),first=weekly?day-7:day,last=weekly?day-1:day;
- const list=sql.prepare(`SELECT s.player_id, ${kind==='guess'?'sum(s.guesses)':'max(s.height)'} score,
-  coalesce(nullif(d.display_name,''),d.username,'Player') name,d.discord_id,d.avatar_hash,d.default_avatar_index FROM fun_scores s
-  JOIN game_profiles p USING(player_id) LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
-  WHERE s.day BETWEEN ? AND ? AND ${scope.where}
-  GROUP BY s.player_id HAVING score>0 ORDER BY score DESC,s.player_id`).all(first,last,...scope.args);
- let rank=0;
- const rows=list.slice(0,30).map((r,i)=>{
-  if(i===0||list[i-1].score>r.score)rank=i+1;
-  return {rank,id:r.player_id,name:r.name,avatar:discordAvatar(r),score:r.score,self:r.player_id===id};
- });
- const best=list.find(p=>p.player_id===id)?.score||0;
- return {rows,total:list.length,best,weekly,rank:best?1+list.filter(r=>r.score>best).length:null};
+ const guess=kind==='guess';
+ // A weekly total is reached on the last contributing guess. A best
+ // height is reached on the first day it was recorded, even after repeats.
+ const list=sql.prepare(`WITH results AS (
+  SELECT player_id,${guess?'sum(guesses)':'height'} score,
+    ${guess?'max(CASE WHEN guesses>0 THEN coalesce(nullif(guesses_at,0),day*86400000) END)':'coalesce(nullif(height_at,0),day*86400000)'} reached
+  FROM fun_scores WHERE day BETWEEN ? AND ?
+  ${guess?'GROUP BY player_id':'AND height>0'}
+ ), places AS (
+  SELECT *,row_number() OVER (PARTITION BY player_id ORDER BY score DESC,reached) AS best FROM results WHERE score>0
+ )
+ SELECT s.player_id,s.score,coalesce(nullif(d.display_name,''),d.username,'Player') name,d.discord_id,d.avatar_hash,d.default_avatar_index
+ FROM places s JOIN game_profiles p USING(player_id) LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
+ WHERE s.best=1 AND ${scope.where} ORDER BY score DESC,s.reached,s.player_id`).all(first,last,...scope.args);
+ const rows=list.slice(0,30).map((r,i)=>({
+  rank:i+1,id:r.player_id,name:r.name,avatar:discordAvatar(r),score:r.score,self:r.player_id===id
+ }));
+ const index=list.findIndex(p=>p.player_id===id);
+ return {rows,total:list.length,best:list[index]?.score||0,weekly,rank:index<0?null:index+1};
 }
 
 export function comparison(sql,id,score,now){

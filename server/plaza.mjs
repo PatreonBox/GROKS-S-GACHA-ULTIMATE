@@ -6,7 +6,7 @@ import {equippedCube} from '../web/cube-catalog.js';
 import {playerProgress} from '../web/player-progression.js';
 import {catalog,weights,byId,dayMs} from '../web/plaza/catalog.js';
 
-import {levelRules,levelCount,waveRevision,difficulties,boardingDone,tierPayout} from '../web/plaza/rhythm/levels.js';
+import {rhythmAccuracy,levelRules,levelCount,waveRevision,hellRevision,difficulties,boardingDone,tierPayout} from '../web/plaza/rhythm/levels.js';
 const people=new Map();
 const invalidRequest=()=>reject('Invalid Plaza action.',400);
 const validSeat=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
@@ -126,14 +126,14 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
    if(entry&&owner!==adminOwner&&!row.leaderboard_excluded&&!wallet.legacyTransfer){
     sql.prepare(`INSERT INTO game_rhythm_best(player,mode,score,good,combo,accuracy,at) VALUES(?,?,?,?,?,?,?)
       ON CONFLICT(player,mode) DO UPDATE SET score=excluded.score,good=excluded.good,combo=excluded.combo,accuracy=excluded.accuracy,at=excluded.at
-      WHERE excluded.score>score OR (excluded.score=score AND excluded.accuracy>accuracy)`)
+      WHERE excluded.score>score`)
      .run(user.id,mode,entry.score,entry.good,entry.combo,entry.accuracy,now);
    }
    const top=sql.prepare(`SELECT b.player id,b.mode,b.score,b.good,b.combo,b.accuracy,b.at,d.discord_id,d.avatar_hash,d.default_avatar_index,
      coalesce(nullif(d.display_name,''),d.username,'Player') name
      FROM game_rhythm_best b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
      WHERE b.mode=? AND p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
-     ORDER BY b.score DESC,b.accuracy DESC,b.at LIMIT 10`);
+     ORDER BY b.score DESC,b.at,b.player LIMIT 10`);
    const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now))
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
@@ -154,6 +154,11 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     const difficulty=mode==='tidal'?data.difficulty??'normal':null;
     if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();
     account.active={id,mode,at:now,clan:user.clubId,difficulty};
+    if(mode==='hell'){
+     if(data.hellRevision!==undefined&&data.hellRevision!==hellRevision)return invalidRequest();
+     // An already open game can finish on the earlier 77-note arrangement.
+     account.active.targets=data.hellRevision===hellRevision?levelCount(mode):77;
+    }
     if(mode==='tidal'){
      if(data.waveRevision!==undefined&&data.waveRevision!==waveRevision)return invalidRequest();
      account.active.targets=data.waveRevision===undefined?originalWaveCounts[difficulty]:levelCount(mode,difficulty);
@@ -171,10 +176,10 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     ||combo>perfect||perfect>good||(perfect>0&&!combo)||score>perfect*(100+2*Math.min(30,Math.max(0,combo-1)))+65*(good-perfect)
     ||score<perfect*100+65*(good-perfect)||good+miss>seconds*13+5||extra>seconds*25+50
     ||!Number.isSafeInteger(data.playedMs)||data.playedMs<0||data.playedMs>now-run.at+2000||seconds>86400)return reject('Invalid result.',400);
-   const accuracy=(perfect*100+(good-perfect)*72)/Math.max(1,good+miss+extra);
+   const accuracy=rhythmAccuracy({perfect,good,miss,extra});
    const damage=good-perfect+5*(miss+extra);
    const rules=levelRules[mode];
-   const expected=mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):rules&&levelCount(mode,run.difficulty);
+   const expected=mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):mode==='hell'?(run.targets??77):rules&&levelCount(mode,run.difficulty);
    const complete=rules?good+miss===expected&&
     (mode==='fixed'?seconds>=43&&data.playedMs>=41000:
      seconds>=rules.duration-.15&&data.playedMs>=1000*(rules.duration-.15)&&data.playedMs<=1000*(rules.duration+4)):

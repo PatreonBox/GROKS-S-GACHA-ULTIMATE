@@ -9,12 +9,26 @@ export const studies=[
  'r4r1k/ppp3pp/1q5N/8/2Q5/8/PPP2PPP/6K1 w - - 0 23'
 ];
 export function practiceEngine(signal){
- const worker=stockfish(signal,false,{source:'/owner/stockfish-18-lite-single.js',variations:3});
+ const worker=stockfish(signal,false,{source:'/owner/stockfish-18-lite-single.js',variations:3,hash:48});
  const ready=worker.ready();
- return async(fen,ms,film=false)=>{
+ return async(fen,ms,film=false,moves)=>{
   const board=new Chess(fen);
   await ready;
-  const lines=await worker.search([],[],{fen:board.fen(),ms});
+  const position={fen:board.fen(),moves,ms};
+  // Reserve a second, focused search for close decisions. Search one
+  // principal variation on a short clock, or when no sound offer exists.
+  const inspect=!film&&ms>=600;
+  const start=performance.now();
+  let lines=await worker.search([],[],{...position,ms:inspect?ms*.45:ms,variations:film?3:inspect?3:1});
+  if(inspect&&lines.length&&!lines[0].mate){
+   const candidate=await chooseLine(board,lines,false);
+   const remaining=Math.floor(ms-(performance.now()-start));
+   if(remaining>90){
+    const compare=candidate.uci!==lines[0].pv[0]||offeredMaterial({fen:candidate.after},candidate);
+    const focused=await worker.search([],[],{...position,ms:remaining,variations:compare?2:1});
+    if(focused.length)lines=focused;
+   }
+  }
   if(!lines.length)throw Error('No legal move returned');
   return chooseLine(board,lines,film);
  };
@@ -23,7 +37,7 @@ export async function chooseLine(board,lines,film){
  const before=board.fen(),best=lines[0];
  // For creator practice, prefer an uncompensated capture offer only if the
  // evaluation stays within a tenth of a pawn. Never step away from a mate.
- let chosen;
+ let chosen,largest=0;
  for(const option of lines){
   const uci=option.pv[0];
   if(option!==best&&(film||best.mate||option.mate||option.cp<Math.max(-50,best.cp-10)))continue;
@@ -32,7 +46,11 @@ export async function chooseLine(board,lines,film){
   board.undo();
   if(!chosen)chosen={move,after};
   if(film||best.mate)break;
-  if(option.cp>=-50&&offeredMaterial(after,move)){chosen={move,after};break}
+  if(best.cp<300&&option.cp>=-50&&offeredMaterial(after,move)){
+   const values={q:9,r:5,b:3,n:3,p:1};
+   const offer=values[m.piece]-(values[m.captured]||0);
+   if(offer>largest){largest=offer;chosen={move,after}}
+  }
  }
  const {move,after}=chosen;
  if(!film)return move;
