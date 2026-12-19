@@ -14,7 +14,19 @@ const roleNames={
  'vip-plus':['VIP+','VIP Plus','GDK VIP+','GDK VIP Plus','GD Kingdom VIP+','GD Kingdom VIP Plus'],
  vip:['VIP','GDK VIP'],
  booster:['booster','GDK booster','server booster'],
- supporter:['supporter','early supporter']
+ supporter:['supporter','early supporter'],
+ 'liker-minesweeper':['Minesweeper Liker'],
+ 'liker-chess':['Chess Liker'],
+ 'liker-wordle':['Wordle Liker'],
+ 'liker-pixel-art':['Pixel Art Liker'],
+ 'liker-gdkrillion':['GDKrillion Liker'],
+ 'liker-orb-roulette':['Orb Roulette Liker'],
+ 'liker-harder-easier':['Harder or Easier Liker'],
+ 'liker-arcade':['Arcade Liker'],
+ 'liker-army':['Army Liker'],
+ 'liker-pvp':['PvP Liker'],
+ 'liker-kingdom':['Kingdom Liker'],
+ 'liker-rhythm':['Rhythm Liker']
 };
 const normalize=name=>name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9+]/g,'');
 const badgeByName=new Map(Object.entries(roleNames).flatMap(([key,names])=>names.map(name=>[normalize(name),key])));
