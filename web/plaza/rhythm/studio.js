@@ -276,21 +276,45 @@ export function openStudio(booth,parent,cube=starterCube){
   const {rank,sound}=rhythmGrade(accuracy);
   view('done');
   void playResult(sound,runId);
-  overlay.innerHTML=`<section class="hs-card"><h2>${title(!timed()?'Run over':cleared?'Stage clear':'Try again')}</h2>
-  <div class="hs-totals"><strong data-grade="${rank[0]}" aria-label="Grade ${rank}">${rank}</strong><div>${tally.score.toLocaleString('en-US')} points<br><span>${accuracy}% accuracy</span></div></div>
-  <div class="hs-wood"><span>Perfect <b>${tally.perfect}</b></span><span>Good <b>${tally.good-tally.perfect}</b></span><span>Missed <b>${tally.miss}</b></span><span>Best streak <b>${tally.best}</b></span></div>
-  <p>${tally.good} ${boxing()?'objects smashed':'nails driven'}${tally.extra?' · '+tally.extra+(tally.extra===1?' extra tap':' extra taps'):''}</p>${action('restart','Play again','hs-go')}${action('lobby','Main menu')}</section>`;
-  if(timed()&&!cleared)$('[data-act=restart]').insertAdjacentHTML('beforebegin','<p>Reach '+levelRules[mode].pass+'% accuracy to clear '+titles[mode]+'.</p>');
-  const note=document.createElement('div');note.className='hs-payment';note.textContent='Saving run…';
-  $('.hs-card').insertBefore(note,$('[data-act=restart]'));
+  const headline=!timed()?'Run over':cleared?'Stage clear!':'Try again';
+  const meter='<i class="hs-meter" aria-hidden="true">'+[2,4,3,6,8,4,7,3,5,2].map((n,i)=>
+   '<i style="--h:'+n+';--delay:-'+((i*7)%13)*.06+'s"></i>').join('')+'</i>';
+  const record='<div class="hs-vinyl"><i class="hs-grooves"></i>'+
+   '<span class="hs-stamp"><strong data-grade="'+rank[0]+'" data-label="'+rank+'" class="hs-ink hs-glint" aria-label="Grade '+rank+'">'+rank+'</strong></span>'+
+   '<i class="hs-glimmer"></i><i class="hs-glimmer"></i><i class="hs-glimmer"></i></div>';
+  const stat=(name,value,tone)=>'<div class="hs-line '+tone+'"><span class="hs-ink" data-label="'+name+'">'+name+'</span><b>'+fmt(value)+'</b></div>';
+  const score=fmt(tally.score),detail=tally.good+(boxing()?' objects smashed':' nails driven')+
+   (tally.extra?' · '+tally.extra+(tally.extra===1?' extra tap':' extra taps'):'');
+  overlay.innerHTML=`<section class="hs-card hs-result" data-rank="${rank[0]}" data-steady="${quiet}" aria-label="Run results">
+   <h2>${meter}<span class="hs-ink hs-glint" data-label="${headline}">${headline}</span>${meter}</h2>
+   <div class="hs-totals">
+    ${record}
+    <div class="hs-numbers">
+     <div class="hs-points${score.length>7?' is-long':''}"><b class="hs-ink" data-label="${score}">${score}</b> <small>points</small></div>
+     <div class="hs-precision"><b class="hs-ink" data-label="${accuracy}%">${accuracy}%</b> <small>accuracy</small></div>
+    </div>
+    <div class="hs-breakdown">
+     ${stat('Perfect',tally.perfect,'is-perfect')}${stat('Good',tally.good-tally.perfect,'is-good')}
+     ${stat('Missed',tally.miss,'is-missed')}${stat('Best streak',tally.best,'is-streak')}
+    </div>
+   </div>
+   <div class="hs-recap">${detail}</div>
+   ${timed()&&!cleared?'<p class="hs-goal">Reach '+levelRules[mode].pass+'% accuracy to clear '+titles[mode]+'.</p>':''}
+   <div class="hs-payment" role="status">Saving run…</div>
+   <div class="hs-again">${action('lobby','Main menu')}${action('restart','Play again','hs-go')}</div>
+  </section>`;
+  overlay.scrollTop=0;
+  const note=$('.hs-payment');
   const result={op:'finish',playedMs:Math.max(0,Math.round(resumeTime*1000)),id:runKey,mode,score:tally.score,good:tally.good,miss:tally.miss,extra:tally.extra,perfect:tally.perfect,combo:tally.best};
   const sendResult=async()=>{
    try{
     const d=await studio(result);dataRequest++;updateBalance(d);
     const quest=d.quest;
     const bonus=quest?.played&&!quest.claimed&&d.earned<d.limit?'<small class="hs-ready">Plaza soundcheck is ready to claim in Daily Quests.</small>':'';
-    const detail=mode==='tidal'?(d.award?'First clear · Outside daily limit':cleared?'First clear already paid':''):d.eligible>d.award?'Daily limit reached':cleared&&!d.award?'Tier already paid':'';
-    note.innerHTML=`<div class="hs-pocket"><span>${rewardIcon} <b>+${fmt(d.award)}</b> · ${fmt(d.balance)} total</span>${detail?'<small>'+detail+'</small>':''}</div>${timed()&&mode!=='tidal'?tiers():''}${daily()}${bonus}${result.mode==='fixed'&&d.boarded?action('hell','Next · Rhythm Hell'):''}`;
+    if(!note.isConnected)return;
+    const detail=result.mode==='tidal'?(d.award?'First clear · Outside daily limit':cleared?'First clear already paid':''):d.eligible>d.award?'Daily limit reached':cleared&&!d.award?'Tier already paid':'';
+    note.innerHTML=`<div class="hs-payout"><div class="hs-pocket"><span>${rewardIcon} <b>+${fmt(d.award)}</b> · ${fmt(d.balance)} total</span>${detail?'<small>'+detail+'</small>':''}</div>${daily()}</div>${timed()&&mode!=='tidal'?tiers():''}${bonus}`;
+    if(result.mode==='fixed'&&d.boarded)note.nextElementSibling.insertAdjacentHTML('beforeend',action('hell','Next level','hs-next'));
    }catch{note.innerHTML='<button type="button">Retry saving run</button>';note.firstChild.onclick=sendResult}
   };
   sendResult();
@@ -1135,54 +1159,74 @@ export function openStudio(booth,parent,cube=starterCube){
  on(window,'blur',pause);on(doc,'visibilitychange',()=>{if(doc.hidden)pause()});
 
 
- // Make the word once from the same bitmap letters as the rest of the game.
+ // Bake the GD lettering once. Only the bright pass moves during the hit.
  function wordStamps(){
   const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!';
   const widths=[85,80,84,79,76,75,84,85,51,61,82,72,89,77,85,83,85,83,79,81,82,85,90,84,84,76,78,65,77,77,85,75,78,77,72,79,50];
-  const ids=Array.from('PERFECT!',k=>letters.indexOf(k));
-  const width=ids.reduce((w,i)=>w+widths[i]-5,6);
-  const gold=bitmap(width,92,g=>{
-   let x=0;
-   for(const i of ids){
-    g.drawImage(pics.gdGold,i%8*94,Math.floor(i/8)*92,widths[i],92,x,0,widths[i],92);
-    x+=widths[i]-5;
-   }
-  });
-  pics.perfect=Array.from({length:13},(_,i)=>bitmap(width,92,g=>{
-   g.drawImage(gold,0,0);
-   if(!i)return;
-   const x=(i-1)*(width+168)/11-84;
-   const band=g.createLinearGradient(x-52,22,x+54,52);
-   band.addColorStop(0,'#fff0');band.addColorStop(.5,'#ffffe5ef');band.addColorStop(1,'#fff0');
-   g.globalCompositeOperation='source-atop';g.fillStyle=band;g.fillRect(0,0,width,92);
-  }));
+  pics.feedback={};
+  const word=(label,light,mid,shade)=>{
+   const ids=Array.from(label,k=>letters.indexOf(k));
+   const width=ids.reduce((w,i)=>w+(i<0?34:widths[i]-5),6);
+   const stamp=bitmap(width,96,g=>{
+    let x=0;
+    for(const i of ids){
+     if(i<0){x+=34;continue}
+     g.drawImage(pics.gdGold,i%8*94,Math.floor(i/8)*92,widths[i],92,x,0,widths[i],92);
+     x+=widths[i]-5;
+    }
+    const mask=g.getImageData(0,0,width,96),pixels=mask.data;
+    for(let i=0;i<pixels.length;i+=4)pixels[i+3]*=clamp((pixels[i]-55)/155);
+    const ink=bitmap(width,96,h=>{
+     h.putImageData(mask,0,0);h.globalCompositeOperation='source-in';
+     const fill=h.createLinearGradient(0,10,0,84);
+     for(const [p,color] of [[0,'white'],[.26,light],[.51,light],[.52,mid],[.87,shade],[1,light]])fill.addColorStop(p,color);
+     h.fillStyle=fill;h.fillRect(0,0,width,96);
+    });
+    g.drawImage(ink,0,0);
+    g.globalCompositeOperation='destination-over';g.drawImage(g.canvas,0,4);
+   });
+   pics.feedback[label]=stamp;
+  };
+  word('PERFECT!','#fffda0','#ffdf27','#ff8a12');
+  word('NICE!','#fff6ff','#ffb3ff','#ec61ff');
+  word('GOOD!','#baffef','#47ffd2','#0dc8f4');
+  word('MISS','#ffd8b7','#ff817b','#ff335c');
+  word('OFF BEAT','#ffc6e4','#ff7396','#ef335d');
+  pics.sweep=bitmap(384,100,()=>{});
  }
  function showJudge(t,x,y){
   if(!judge)return;
   const age=t-judge.t;
-  if(age<0||age>.486)return;
-  const a=clamp(age/.486),shine=quiet?0:Math.min(12,1+Math.floor(age*38));
-  const scaleUp=quiet?1:1+.18*Math.sin(Math.PI*clamp(age/.175));
-  const combo=judge.combo;
-  c.save();c.translate(x,y-(quiet?0:a*15));c.scale(scaleUp,scaleUp);
-  c.globalAlpha=1-ease((a-.73)/.27);
+  if(age<0||age>.48)return;
+  const a=age/.48,combo=judge.combo;
+  const good=judge.label==='Early'||judge.label==='Late',milestone=combo>0&&combo%10===0;
+  const glyph=pics.feedback[combo?'PERFECT!':good?'GOOD!':judge.label.toUpperCase()];
+  const w=(combo?251:good?172:judge.label==='Miss'?138:220)*(small?.87:1),h=w*glyph.height/glyph.width;
+  const pop=quiet?1:1+.16*Math.sin(Math.PI*clamp(age/.147));
+  c.save();c.translate(x,y-(quiet?0:a*14));c.scale(pop,pop);
+  c.globalAlpha=1-ease((a-.70)/.30);
+  if(!quiet&&age<.29){
+   const layer=pics.sweep,g=layer.getContext('2d'),dx=-50+(w+100)*age/.29;
+   g.clearRect(0,0,layer.width,layer.height);g.drawImage(glyph,0,0,w,h);
+   const band=g.createLinearGradient(dx-27,0,dx+28,h*.58);
+   band.addColorStop(0,'#fff0');band.addColorStop(.5,'#fffffac4');band.addColorStop(1,'#fff0');
+   g.globalCompositeOperation='source-atop';g.fillStyle=band;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over';
+   c.drawImage(layer,0,0,w,h,-w/2,-h/2,w,h);
+  }else c.drawImage(glyph,-w/2,-h/2,w,h);
   if(combo){
-   const width=small?158:177,h=width*92/pics.perfect[0].width;
-   c.drawImage(pics.perfect[shine],-width*.5,-h*.5,width,h);
-   const count=combo+'×',cw=22*count.length+48;
-   const milestone=combo%10===0;
-   const center=-cw/2+15;
-   rect(center-1,-46,30,30,'#082959',6,milestone?'#57fff1':'#ffda56',2);
-   c.drawImage(pics.cube,center+2,-43,24,24);
-   print(count,center+35,-32,30,milestone?'#76fffb':'#fffacd','#121837','left');
+   const count=combo+'×',width=22*count.length+39,center=-width/2+(milestone?44:0);
+   if(milestone)c.drawImage(pics.feedback['NICE!'],center-85,-61,78,23);
+   rect(center,-63,30,30,'#082959',6,milestone?'#57fff1':'#ffda56',2);
+   c.drawImage(pics.cube,center+3,-60,24,24);
+   print(count,center+36,-48,30,milestone?'#76fffb':'#fffacd','#121837','left');
    if(!quiet){
-    const star=1+16*Math.sin(Math.PI*clamp(age/.38));
-    for(const side of [-1,1])decal('p27',side*(width/2+5+a*20),side*8-10*a,star,star*1.55,age*3);
-    if(milestone)decal('p87',-3,-22,156,84,0,.4*(1-a));
+    const star=1+17*Math.sin(Math.PI*clamp(age/.38));
+    for(const side of [-1,1])decal('p27',side*(w/2+6+a*14),side*8-10*a,star,star*1.55,age*3);
+    if(milestone)decal('p87',-3,-28,156,84,0,.4*(1-a));
    }
   }else{
-   print(judge.label,0,0,31,judge.color);
-   if(tally.hp!==null)print(judge.label==='Early'||judge.label==='Late'?'−0.1':'−0.5',0,-30,20,'#ffb09f');
+   const timing=good?judge.label:'',loss=tally.hp===null?'':good?'−0.1':'−0.5';
+   if(timing||loss)print([timing,loss].filter(Boolean).join('  '),0,-43,23,good?'#dbfffe':'#ffb09f');
   }
   c.restore();
  }
