@@ -53,7 +53,8 @@ export async function mountPlaza(dialog,sound){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  stage=createScene(canvas,q('.pz-labels'),reduce);
  const self=first.self,collected=new Set(),down=new Set();
- let peers=[],path=[],last=now(),hintUntil=0,nextChat=0,chatUntil=0,queuedChat,queuedJump=false,nearest=null;
+ let peers=[],path=[],last=now(),hintUntil=0,nextChat=0,chatUntil=0,queuedChat,queuedJump=false;
+ let autoStall=-1,arrivedAt=0;
  let correctionX=0,correctionZ=0;
  let stickX=0,stickY=0,pointer=null,rejoin=false,connected=true,zone=-1;
  let musicOpen=false;
@@ -102,7 +103,7 @@ export async function mountPlaza(dialog,sound){
   }
   if(!signal.aborted)settingsUI();
  }
- on(q('.pz-tune'),'click',()=>{release();toggleChat(false);settings.showModal()});
+ on(q('.pz-tune'),'click',()=>{release();cancelWalk();toggleChat(false);settings.showModal()});
  on(q('[data-radio-close]'),'click',()=>settings.close());
  on(q('[data-radio-done]'),'click',()=>settings.close());
  on(settings,'keydown',e=>e.stopPropagation());
@@ -122,7 +123,7 @@ export async function mountPlaza(dialog,sound){
  void radioSync();
  async function playBooth(mode){
   if(musicOpen||!dialog.open)return;
-  musicOpen=true;radio.pause();toggleChat(false);release();path=[];
+  musicOpen=true;radio.pause();toggleChat(false);release();cancelWalk();
   hint.hidden=true;
   try{
    const {openStudio}=await import('./rhythm/studio.js');
@@ -133,7 +134,7 @@ export async function mountPlaza(dialog,sound){
  }
  async function visitStore(){
   if(musicOpen||!dialog.open)return;
-  release();toggleChat(false);path=[];
+  release();toggleChat(false);cancelWalk();
   try{
    const {openShop}=await import('./portal.js');
    if(dialog.open)await openShop('plaza');
@@ -168,7 +169,7 @@ export async function mountPlaza(dialog,sound){
  const status=()=>{const str=connected?(peers.length+1)+' in plaza':'Reconnecting…';if(label.textContent!==str)label.textContent=str};
  const message=(text,duration=2.5)=>{hint.textContent=text;hint.hidden=false;hintUntil=now()+duration};
  function toggleChat(open){
-  if(open){down.clear();path=[]}
+  if(open){down.clear();cancelWalk()}
   chat.hidden=!open;
   if(open)chat.elements.line.focus();else chat.elements.line.blur();
   q('[data-say]').setAttribute('aria-expanded',String(open));
@@ -178,12 +179,30 @@ export async function mountPlaza(dialog,sound){
   self.lift=now();queuedJump=true;
   sound.playGameReady('portalBloop1',{level:.32,rate:1.45});
  }
- const goTo=(x,z)=>{down.clear();path=pathTo(self,{x,z})};
+ function cancelWalk(){
+  path=[];
+  if(autoStall===-1)return;
+  autoStall=-1;arrivedAt=0;hint.hidden=true;
+ }
+ function goTo(x,z){
+  cancelWalk();down.clear();path=pathTo(self,{x,z});
+ }
+ function interact(){
+  if(zone===2)return visitStore();
+  return playBooth(zone===1?'punch':'hammer');
+ }
+ // Walk to the counter on the street side, outside the stall's collision box.
+ function walkToStall(index){
+  const [x,z]=stalls[index];
+  goTo(x,z+2);
+  autoStall=index;
+  message('Walking to '+['Hammer Showdown','Cube Break','Rhythm Shop'][index]+'…',8);
+ }
  const radar=miniMap(q('.pz-map'),goTo,signal);
  let trading=null;
  async function useTrade(){
   if(!connected||trading)return;
-  release();path=[];toggleChat(false);
+  release();cancelWalk();toggleChat(false);
   try{
    const {createTrading}=await import('./plaza-trades.js');
    if(signal.aborted||trading)return;
@@ -214,8 +233,9 @@ export async function mountPlaza(dialog,sound){
    connected=true;rejoin=false;
    // Reconcile against the position sent, preserving input since the request.
    const gap=distance(result.self,data.x,data.z);
-   if(entered||gap>3.5){
-    self.x=result.self.x;self.z=result.self.z;path=[];correctionX=correctionZ=0;
+   if(gap>3.5){
+    self.x=result.self.x;self.z=result.self.z;correctionX=correctionZ=0;
+    if(autoStall>=0)walkToStall(autoStall);else path=[];
    }else if(gap>.045){
     correctionX=result.self.x-data.x;correctionZ=result.self.z-data.z;
    }
@@ -240,7 +260,7 @@ export async function mountPlaza(dialog,sound){
  }
  on(stick,'pointerdown',e=>{
   if(pointer!==null)return;
-  pointer=e.pointerId;stick.setPointerCapture(pointer);path=[];drag(e);
+  pointer=e.pointerId;stick.setPointerCapture(pointer);cancelWalk();drag(e);
  });
  on(stick,'pointermove',drag);
  on(stick,'lostpointercapture',e=>{if(e.pointerId===pointer)release()});
@@ -259,10 +279,10 @@ export async function mountPlaza(dialog,sound){
   if(e.code==='Enter'&&!musicOpen&&!e.target.closest('button')){e.preventDefault();toggleChat(true);return}
   if(musicOpen||e.altKey||e.metaKey||e.ctrlKey||!keys.has(e.code))return;
   e.preventDefault();e.stopPropagation();
-  if(e.code==='KeyR'){if(!e.repeat)zone===2?visitStore():playBooth(zone===1?'punch':'hammer');return}
+  if(e.code==='KeyR'){if(!e.repeat&&(autoStall<0||autoStall===zone))void interact();return}
   if(e.code==='Space'){if(!e.repeat)jump();return}
   if(e.code==='KeyE'){if(!e.repeat)toggleChat(chat.hidden);return}
-  down.add(e.code);path=[];
+  down.add(e.code);cancelWalk();
  });
  on(dialog,'keyup',e=>down.delete(e.code));
  on(dialog,'cancel',e=>{if(!chat.hidden){e.preventDefault();toggleChat(false)}});
@@ -309,9 +329,16 @@ export async function mountPlaza(dialog,sound){
   const near=stalls.findIndex(([sx,sz])=>distance(self,sx,sz)<2.68);
   if(near!==zone){
    zone=near;
-   if(zone===0)message('Hammer Showdown · Tap the sign or press R');
-   if(zone===2)message('Rhythm Shop · Press R to spend tokens');
-   if(zone===1)message('Cube Break · Tap the sign or press R');
+   if(zone>=0&&autoStall===-1)message(['Hammer Showdown','Cube Break','Rhythm Shop'][zone]+' · Tap the sign or press R');
+  }
+  // Keep the last approach frame visible, then use the same action as R exactly once.
+  if(autoStall>=0&&!path.length){
+   if(zone!==autoStall){
+    cancelWalk();message('Tap a stall sign to open it.');
+   }else if(!arrivedAt)arrivedAt=t;
+   else if(t-arrivedAt>=.18){
+    cancelWalk();void interact();
+   }
   }
   const count=new Set(peers.filter(p=>p.username!==self.username).map(p=>p.username)).size;
   const caption=count?'Trade ('+count+')':'Trade';
@@ -320,7 +347,9 @@ export async function mountPlaza(dialog,sound){
   stage.draw(t,dt,self,peers,path,collected);radar(t,self,path,collected);
  }
  for(const name of ['gdUnlocked','portalBloop1','portalBloop2'])sound.prepareGame(name);
- if(dialog.dataset.launch)void playBooth(dialog.dataset.launch);
- message(matchMedia('(pointer: coarse)').matches?'Tap Rhythm games or walk across the piano keys.':'R for rhythm games  ·  Walk on the piano keys',4);
+ const launch=['hammer','punch','shop'].indexOf(dialog.dataset.launch);
+ delete dialog.dataset.launch;
+ if(launch>=0)walkToStall(launch);
+ else message(matchMedia('(pointer: coarse)').matches?'Tap Rhythm games or walk across the piano keys.':'R for rhythm games  ·  Walk on the piano keys',4);
  frame();sync();
 }

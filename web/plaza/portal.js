@@ -2,8 +2,6 @@ import {studio} from './plaza-store.js';
 import {gdText} from '../gd-text.js';
 import {byId,catalog,grades,prices,stock,weights,duration} from './catalog.js';
 import {art} from './icons.js';
-import {arenaRanks,trophyIcon} from '../pvp-ranks.js';
-import {seasonOne,seasonPrize,seasonStatus} from '../arena-season.js';
 import {gameRead} from '../game-client.js';
 art.clover='/reward-media/gacha-luck.webp';
 const num=n=>n.toLocaleString('en-US');
@@ -39,7 +37,6 @@ function tick(){
  for(const el of document.querySelectorAll('[data-until]')){
   const v=ticking(+el.dataset.until);if(el.textContent!==v)el.textContent=v;
  }
- for(const el of document.querySelectorAll('[data-v13-season]'))el.textContent=seasonStatus(time());
 }
 function sync(data,notify=false){
  if(snapshot&&snapshot.now>data.now)return;
@@ -51,26 +48,16 @@ function sync(data,notify=false){
  tick();
 }
 const refresh=()=>studio({op:'effects'}).then(data=>sync(data)).catch(()=>{});
-function modal(title,cls){
+function shopDialog(){
  const d=document.createElement('dialog');
- d.className='v13-dialog '+cls;d.setAttribute('aria-label',title);
- d.innerHTML=`<div class="v13-body"><header>${sprite(cls==='v13-ranks'?'GJ_bigStar':'GJ_musicIcon')}<h2>${golden(title)}</h2>${cls==='v13-ranks'?'':bank()}<button type="button" class="v13-x" aria-label="Close">×</button></header><div class="v13-content"></div></div>`;
+ d.className='v13-dialog v13-shop';d.setAttribute('aria-label','Rhythm Shop');
+ d.innerHTML=`<div class="v13-body"><header>${sprite('GJ_musicIcon')}<h2>${golden('Rhythm Shop')}</h2>${bank()}<button type="button" class="v13-x" aria-label="Close">×</button></header><div class="v13-content"></div></div>`;
  document.body.append(d);
  d.querySelector('.v13-x').onclick=()=>d.close();
  d.addEventListener('close',()=>{d.remove();void refresh()},{once:true});
  d.addEventListener('keydown',e=>e.stopPropagation());
  d.showModal();
  return [d,d.querySelector('.v13-content')];
-}
-function season(){
- const [d,body]=modal('Season 1','v13-ranks');
- if(time()>=seasonOne.end)void import('../game-client.js').then(m=>m.arenaRankDistribution()).catch(()=>{});
- body.innerHTML=`<p class="v13-line">14 days · Dec 14 – 28 <strong data-v13-season>${seasonStatus(time())}</strong></p>
- <p>Finish 3 placements to qualify.</p>
- <div class="v13-scroll"><table><thead><tr><th>Rank</th><th>Elo</th><th>Keys</th><th>Diamonds</th></tr></thead><tbody>${arenaRanks.map(r=>{
-  const {keys,gems}=seasonPrize(r);
-  return `<tr><td>${trophyIcon(r)}${r.name}</td><td>${num(r.start)}</td><td>${keys?sprite('GJ_bigGoldKey')+num(keys):'—'}</td><td>${gems?sprite('GJ_bigDiamond')+num(gems):'—'}</td></tr>`;
- }).join('')}</tbody></table></div>`;
 }
 function guide(){
  return `<div class="v13-guide"><p>Boosts start when bought. Buy the same one again to add time. The strongest coin bonus applies to each activity. Timers run offline.</p>
@@ -80,7 +67,7 @@ function guide(){
 export function openShop(initial='plaza'){
  installPortal();
  if(document.querySelector('.v13-shop[open]'))return;
- const [d,body]=modal('Rhythm Shop','v13-shop');
+ const [d,body]=shopDialog();
  body.innerHTML=`<nav aria-label="Shop pages">${['plaza','clan','guide'].map((k,i)=>`<button type="button" data-shelf="${k}">${gdText(['Plaza','Clan','Boosts'][i])}</button>`).join('')}</nav><div class="v13-market"></div>`;
  const market=body.querySelector('.v13-market');
  let scope,seq=0,stockData,confirm=-1,locked=false,request;
@@ -163,13 +150,10 @@ export function paintPortal(view,enter){
  <div class="v13-links">
   <button data-launch="hammer"><svg viewBox="191 84 340 580" aria-hidden="true"><clipPath id="v13-hammer"><path d="M221 206Q240 164 257 145Q290 104 349 102L397 101Q405 102 415 111Q432 123 457 115L472 107L503 107Q509 115 507 149Q507 162 502 163L470 163Q443 151 422 158Q407 160 401 186L403 246L401 290Q402 320 404 347Q407 389 406 426Q404 514 410 625Q411 640 374 641Q339 641 331 630L335 409Q337 318 341 271L339 187Q325 136 303 142Q274 145 230 205Z"/></clipPath><image width="740" height="740" clip-path="url(#v13-hammer)" href="/plaza/rhythm/hammer.webp"/></svg><span>${gdText('Hammer Showdown')}<small>Boarding &amp; Endless</small></span></button>
   <button data-launch="punch"><svg viewBox="48 115 470 812" aria-hidden="true"><image width="1536" height="1024" href="/plaza/rhythm/gear.webp"/></svg><span>${gdText('Cube Break')}<small>Lo-fi &amp; Funk Pop</small></span></button>
-  <button data-v13-market>${token}<span>${golden('Rhythm Shop')}<small>Daily power-ups</small></span></button>
-  <button data-v13-ranks>${sprite('GJ_bigStar')}<span>${gdText('Season 1')}<small>14 days · PvP rewards</small></span></button>
+  <button data-launch="shop">${token}<span>${golden('Rhythm Shop')}<small>Daily power-ups</small></span></button>
  </div>
  </section>`;
  for(const b of view.querySelectorAll('[data-launch]'))b.onclick=()=>enter(b.dataset.launch);
- view.querySelector('[data-v13-market]').onclick=()=>openShop();
- view.querySelector('[data-v13-ranks]').onclick=season;
  void refresh();
 }
 export function installPortal(){
