@@ -107,6 +107,13 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const playtestForm=document.getElementById('adminPlaytestInvite'),testerList=panel.querySelector('.admin-playtest-list');
  const playtestMode=panel.querySelector('[data-admin-playtest-mode]');
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
+ const stockfish=panel.querySelector('#adminStockfish');
+ if(stockfish)stockfish.onclick=async()=>{
+  if(!canOpen())return;
+  const {toggleEngine}=await import('./owner/engine.js');
+  const {gameSession}=await import('./game-client.js');
+  if(canOpen())toggleEngine(stockfish,panel.querySelector('#stockfishState'),await gameSession(),canOpen);
+ };
  const infinite=document.getElementById('adminInfiniteCharge');
  document.getElementById('adminArmyComplete').onclick=async()=>{
   if(busy||!currentWallet)return;

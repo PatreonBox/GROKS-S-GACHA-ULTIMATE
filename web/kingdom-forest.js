@@ -20,7 +20,7 @@ export const treeWithin=(tree,box)=>tree.x>=box.left&&tree.x<=box.right&&tree.z>
 
 // The same size bands drive the inspector and the server's construction clock.
 export function treePlan(tree){
- if(tree.price<=200)return {name:'Small tree',duration:10_000};
- if(tree.price>=500)return {name:'Large tree',duration:20_000};
- return {name:'Medium tree',duration:15_000};
+ if(tree.price<=200)return {name:'Small tree',duration:100_000};
+ if(tree.price>=500)return {name:'Large tree',duration:200_000};
+ return {name:'Medium tree',duration:150_000};
 }

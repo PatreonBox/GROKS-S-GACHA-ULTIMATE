@@ -16,23 +16,23 @@ export const housePrice=coinPrice(5_000);
 export const {size:houseSize,height:houseHeight,entry:houseEntry}=houseGeometry(1);
 export const manorHeight=houseGeometry(3).height;
 export const forgePrice=coinPrice(12_000),forgeWelcomeMana=100,forgeMinimum=5;
-export const gemMine={towerLevel:2,coins:coinPrice(15_000),mana:800,interval:300_000,capacity:20};
-export const visitorWelcomeMs=20_000;
-export const houseUpgrades=[{mana:30,buildMs:10_000,stars:.02},
- {coins:coinPrice(100_000),mana:200,buildMs:30_000,stars:.03,towerLevel:2},
-  {coins:coinPrice(200_000),mana:400,buildMs:60_000,stars:.09,towerLevel:4},
- {coins:coinPrice(400_000),mana:800,buildMs:120_000,stars:.20,towerLevel:5}];
+export const gemMine={towerLevel:2,coins:coinPrice(15_000),mana:800,interval:3_000_000,capacity:20};
+export const visitorWelcomeMs=200_000;
+export const houseUpgrades=[{mana:30,buildMs:100_000,stars:.02},
+ {coins:coinPrice(100_000),mana:200,buildMs:300_000,stars:.03,towerLevel:2},
+  {coins:coinPrice(200_000),mana:400,buildMs:600_000,stars:.09,towerLevel:4},
+ {coins:coinPrice(400_000),mana:800,buildMs:1_200_000,stars:.20,towerLevel:5}];
 const houseHp=[150,220,310,430,580];
 export const houseStars=level=>(30+houseUpgrades.slice(0,level-1).reduce((sum,tier)=>sum+Math.round(tier.stars*100),0))/100;
-export const forgeUpgrade={coins:coinPrice(100_000),mana:300,buildMs:30_000,towerLevel:2};
+export const forgeUpgrade={coins:coinPrice(100_000),mana:300,buildMs:300_000,towerLevel:2};
 export const towerUpgradeMana=550;
 const forgeTiers=[{rate:1,capacity:300},{rate:3,capacity:1200}];
 export const manaIcon='/assets/kingdom/mana-orbs.webp';
 export const campfireKind='campfire',campfirePrice=2500;
 export const campfireUpgrades=[
- {towerLevel:2,coins:5000,mana:35,buildMs:10_000},
- {towerLevel:3,coins:12_500,mana:80,buildMs:20_000},
- {towerLevel:4,coins:25_000,mana:160,buildMs:40_000}
+ {towerLevel:2,coins:5000,mana:35,buildMs:100_000},
+ {towerLevel:3,coins:12_500,mana:80,buildMs:200_000},
+ {towerLevel:4,coins:25_000,mana:160,buildMs:400_000}
 ];
 export const campfireLimit=level=>level>=5?2:level>=2?1:0;
 export const forgeLimit=level=>level>=4?2:1;
@@ -113,10 +113,10 @@ export function updateKingdomTrail(wallet,{points,follow}){
 }
 export const maxTowerLevel=5;
 const towerTiers=[
- {limit:2,price:0,hp:1000},{limit:3,price:coinPrice(60_000),mana:towerUpgradeMana,buildMs:90_000,xp:150,hp:1500},
- {limit:3,price:coinPrice(120_000),mana:2900,buildMs:240_000,xp:600,hp:2200},
- {limit:4,price:coinPrice(1_120_000),mana:5900,buildMs:420_000,xp:1000,hp:3000},
- {limit:5,price:coinPrice(2_240_000),mana:11_800,buildMs:840_000,xp:1600,hp:4000}
+ {limit:2,price:0,hp:1000},{limit:3,price:coinPrice(60_000),mana:towerUpgradeMana,buildMs:900_000,xp:150,hp:1500},
+ {limit:3,price:coinPrice(120_000),mana:2900,buildMs:2_400_000,xp:600,hp:2200},
+ {limit:4,price:coinPrice(1_120_000),mana:5900,buildMs:4_200_000,xp:1000,hp:3000},
+ {limit:5,price:coinPrice(2_240_000),mana:11_800,buildMs:8_400_000,xp:1600,hp:4000}
 ];
 const historicalTowerPrices=[0,50_000,100_000,1_000_000,7_500_000];
 export const towerExperience=level=>towerTiers[level-1]?.xp||0;
@@ -301,7 +301,7 @@ export function settleKingdomHouseLife(wallet,now){
  return {computers,stored,trees:settleForest(wallet.kingdom,now)};
 }
 
-const skipSeconds=10,skipGems=2;
+const skipSeconds=100,skipGems=2;
 export const skipRateLabel=skipGems+' gems per '+skipSeconds+'s';
 export const towerSkipCost=(site,now=Date.now())=>site?skipGems*Math.ceil(Math.max(0,site.endsAt-now)/(skipSeconds*1000)):0;
 export function skipTower(wallet,maxGems,now){
@@ -480,7 +480,7 @@ export function upgradeSpikeShooter(wallet,id,expectedLevel,now){
  return {id,level:level+1,construction:defence.upgrade};
 }
 function elapsedForgeSeconds(forge,now){
- return Math.max(0,Math.floor((now-(forge.collectedAt??now))/1000));
+ return Math.max(0,Math.floor((now-(forge.collectedAt??now))/10000));
 }
 export const forgeStored=(forge,now=Date.now())=>forgePlan(forge,now).stored;
 export function upgradeForge(wallet,id,expectedLevel,now){
@@ -503,7 +503,7 @@ export function collectForge(wallet,id,now){
  }
  const {stored,capacity}=forgePlan(forge,now);
  if(stored<forgeMinimum)throw Error('Collect when this forge has at least '+forgeMinimum+' mana.');
- forge.collectedAt=stored===capacity?now:(forge.collectedAt??now)+elapsedForgeSeconds(forge,now)*1000;
+ forge.collectedAt=stored===capacity?now:(forge.collectedAt??now)+elapsedForgeSeconds(forge,now)*10000;
  delete forge.storedMana;
  const bonusBp=Math.round(achievementBoost(wallet,'mana')*100);
  const bonus=stored*bonusBp+(wallet.kingdom.achievementManaRemainder||0);

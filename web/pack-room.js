@@ -1,3 +1,4 @@
+import {luckForRoll} from './luck-setting.js';
 import {ultraPerformance} from './render-quality.js';
 import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
@@ -75,7 +76,7 @@ const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
 const colors=p=>'--foil:'+p.color+';--ink:'+p.dark;
 const setText=(sel,text)=>{const el=byId(sel);if(el)el.textContent=text};
-const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Upgrades','Upgrades','spark'],['cubes','Cube shop','Cubes','box'],['soon','Coming soon','Soon','clock']];
+const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Upgrades','Upgrades','spark'],['cubes','Cube shop','Cubes','box'],['soon','Kingdom Plaza','Plaza','clock']];
 const tabArt={banners:'/assets/faces/demon-hard.webp',collection:'/assets/ui/my-cards-backpack.webp',index:'/assets/ui/card-index-book.webp'};
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
@@ -208,7 +209,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   coinMine.setWallet(w);afkRewards.setWallet(w);
   banners.setWallet(w);history.setWallet(w);
   const keys=w.demonKeys||0;
-  keyLink.title=exactAmount(keys)+' Demon Keys';
+  const special=Math.min(w.specialKeys||0,keys);
+  const keyArt=keyLink.querySelector('.demon-key-icon');
+  if(keyArt)keyArt.src=special?'/plaza/gold-key.webp':'/assets/ui/demon-key.svg';
+  keyLink.title=exactAmount(keys)+' Demon Keys'+(special?' · '+exactAmount(special)+' Special Keys included, spent first':'');
   keyLink.setAttribute('aria-label',keyLink.title+'. Open Key Shop');
   refreshCoins(true,pans);
   byId('gemLink').title=exactAmount(w.gems)+' gems'+(locked('upgrades')?' · Upgrades at Level '+featureLevel('upgrades'):'');
@@ -419,7 +423,13 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    shop();
   }
   if(view==='mine'){coinMine.show(byId('arcBody'),wallet);if(wallet)coinMine.setCoins(displayedCoins,0,mineInitialized)}
-  if(view==='soon')byId('arcBody').innerHTML='<section class="gd-list-board economy-soon">'+ico('clock')+gdText('Coming soon','gold')+'</section>';
+  if(view==='soon'){
+   const stage=document.createElement('section');
+   stage.className='economy-soon';stage.textContent='Opening Kingdom Plaza…';
+   byId('arcBody').replaceChildren(stage);
+   import('./plaza/economy.js').then(m=>{if(stage.isConnected)m.showPlaza(stage,sound)})
+    .catch(()=>{stage.textContent='Could not load the Plaza. Reopen this tab to try again.'});
+  }
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
   if(view==='upgrades'){sound.prepareGame('gdUpgrade');renderUpgrades()}
   if(view==='collection'){
@@ -791,7 +801,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      .finally(()=>{rarityLoading=null;if(view==='collection')binder()});
     return;
    }
-   const chance=inventoryOdds(rankedPool,rarityPack,effectiveLuckLevel(wallet),playerLevel,wallet.luckOverride);
+   const chance=inventoryOdds(rankedPool,rarityPack,effectiveLuckLevel(wallet),playerLevel,luckForRoll(wallet));
    for(const c of sorted)chances.set(c.id,{...chance(c),rarityIndex:cardRarity(c).index});
   }
   sorted.sort((a,b)=>(rarity?comparePullRarity(chances.get(a.id),chances.get(b.id)):collectionSort==='copies'?b.copies-a.copies:collectionSort==='difficulty'?compareMergeStrength(a.row,b.row,cardCategories):0)||b.last-a.last||a.id-b.id);

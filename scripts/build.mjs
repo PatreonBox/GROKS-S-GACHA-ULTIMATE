@@ -31,7 +31,7 @@ if(process.argv.includes('--refresh-aredl')){
 }
 await prepareDiscoveryIndex(source);
 await buildGuessIndex();
-const types={'.jpg':'image/jpeg','.glb':'model/gltf-binary','.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.svg':'image/svg+xml'};
+const types={'.bin':'application/octet-stream','.jpg':'image/jpeg','.glb':'model/gltf-binary','.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.svg':'image/svg+xml'};
 // Only the route index goes into the JS bundle. A single read-only file lets
 // Node serve ranges without parsing, retaining or decoding the asset library.
 fs.mkdirSync('dist/server',{recursive:true});
@@ -81,7 +81,7 @@ function collect(dir){
   const file=path.join(dir,item.name);if(item.isDirectory()){collect(file);continue}
   let route='/'+path.relative('web',file).split(path.sep).join('/');
   // Full songs stay on disk. The server opens just the requested range.
-  if((route.startsWith('/arcade-audio/music/')&&route.endsWith('.mp3'))||['/title/background.mp4','/title/opening-victory.mp3','/title/dominating-boss.mp3','/title/launch-trailer.mp4','/title/launch-mobile.mp4'].includes(route)){
+  if(((route.startsWith('/arcade-audio/music/')||route.startsWith('/plaza/rhythm/'))&&route.endsWith('.mp3'))||['/title/background.mp4','/title/opening-victory.mp3','/title/dominating-boss.mp3','/title/launch-trailer.mp4','/title/launch-mobile.mp4'].includes(route)){
    fs.copyFileSync(file,path.join('dist/music',item.name));
    musicFile(route,types[path.extname(route)],item.name);
    continue;
@@ -226,6 +226,7 @@ export default {async fetch(request,env){
  const chess=key.startsWith('/ghess/');
  if(chess&&!chessAssetAllowed(env,key))return unavailable();
  const personalized=chess||ownerRoute(key)||key==='/index.html';
+ if(canManage&&(key==='/owner/stockfish-18-lite-single.js'||key==='/owner/stockfish-18-lite-single.wasm'))key='/ghess/analysis/'+key.slice(7);
  const data=Object.prototype.hasOwnProperty.call(assets,key)?assets[key]:null;
  if(!data)return new Response('Page not found',{status:404});
  const media=/\\.(mp3|ogg|mp4)$/.test(key);

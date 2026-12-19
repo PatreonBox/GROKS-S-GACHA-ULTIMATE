@@ -1,3 +1,4 @@
+import {boost} from './plaza/rates.js';
 import {earnGems} from './card-economy.js';
 import {orderLook} from './profile-cosmetics.js';
 import {beginPuzzle,finishPuzzle} from './puzzle-rules.js';
@@ -37,7 +38,7 @@ import {validTradeMinimum} from './trade-rules.js';
 import {earnedProfileBadges,cardShowcaseLimit,badgeShowcaseLimit,saveShowcaseIds} from './profile-showcase-rules.js';
 import {achievementBoost} from './achievement-boosts.js';
 import {bannerDrawLimit,bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTest,rollDemonBanner} from './demon-banner.js';
-import {buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
+import {spendKeys,buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
 import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from './pack-stock.js';
 import {validRevealMinimum} from './rare-reveal-tiers.js';
 import {disclaimerVersion,hasAcceptedDisclaimer} from './disclaimer-rules.js';
@@ -127,7 +128,7 @@ function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mi
  if(starter)requireRule(banner==='standard'&&(quantity===1||quantity===tutorialDraws-wallet.tutorial.draws)&&quantity<=tutorialDraws-wallet.tutorial.draws,'Choose one Standard draw or finish your starter draws.');
  else if(quantity!==1&&quantity!==10)requireLevel(wallet,featureLevel('bulk'),'Custom draws');
  const pull=rollDemonBanner(banner,quantity,wallet,{...prepared,starter});
- wallet.demonKeys-=keyCost;
+ spendKeys(wallet,keyCost);
  saveDemonOpening(wallet,records,changes,pull,now,mintSerial);
  tutorialPull(wallet,banner,quantity);
 }
@@ -467,7 +468,7 @@ const rules={
   }
   if(!count&&all)return {gems:0,count:0};
   requireRule(count,'There are no unclaimed gems for those levels.');
-  tenths=earnGems(w,tenths);
+  tenths=earnGems(w,tenths*boost(w,'gems'));
   awardPlayerXp(w,count);
   return {gems:tenths/10,count};
  }},

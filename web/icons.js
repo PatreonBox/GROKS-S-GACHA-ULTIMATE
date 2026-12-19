@@ -108,6 +108,7 @@ export function ico(k){
  if(k==='manaOrbs')return '<img class="gd-ui-icon" src="/assets/kingdom/mana-orbs.webp" alt="" aria-hidden="true">';
  if(k==='coin')return '<img class="gd-ui-icon" src="/assets/packs/coin.png" alt="" aria-hidden="true">';
  if(k==='star')return ratingIcon();
+ if(k==='specialKey')return '<img class="demon-key-icon" src="/plaza/gold-key.webp" alt="Special Key">';
  if(k==='demonKey')return '<img class="demon-key-icon" src="/assets/ui/demon-key.svg" alt="" aria-hidden="true">';
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[k]||'')+'</svg>';
 }

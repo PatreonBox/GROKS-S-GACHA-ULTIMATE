@@ -7,10 +7,10 @@ export const spikePrice=coinPrice(8_000);
 export const spikeDamage=[10,15,22,28,36];
 const spikeHp=[200,250,320,410,520];
 const spikeUpgrades=[
- {towerLevel:1,coins:0,mana:30,buildMs:10_000},
- {towerLevel:2,coins:coinPrice(12_000),mana:100,buildMs:20_000},
- {towerLevel:3,coins:coinPrice(30_000),mana:200,buildMs:30_000},
- {towerLevel:4,coins:coinPrice(80_000),mana:450,buildMs:45_000}
+ {towerLevel:1,coins:0,mana:30,buildMs:100_000},
+ {towerLevel:2,coins:coinPrice(12_000),mana:100,buildMs:200_000},
+ {towerLevel:3,coins:coinPrice(30_000),mana:200,buildMs:300_000},
+ {towerLevel:4,coins:coinPrice(80_000),mana:450,buildMs:450_000}
 ];
 
 export function spikePlan(building,now=Date.now()){

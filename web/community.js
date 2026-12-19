@@ -201,9 +201,10 @@ function benefitSheet(c,tiers,own,day){
 }
 function missions(c){
  return `<p class="clan-hint">Play together to fill each goal. Everyone in the clan gets the reward automatically, even offline.</p>
- ${c.missions.map(m=>`<section class="club-form clan-mission"><div><h3>${gdText(m.title,'gold')}</h3>${reward(m.reward)}</div>
- <b>${m.locked?'Complete Go viral to unlock':m.completedAt?'Complete · Rewards sent':'In progress'}</b>
- ${m.goals.map(g=>bar(g.label,g.value,g.target)).join('')}</section>`).join('')}
+ ${c.missions.every(m=>m.completedAt)?'<p>All clan relays complete!</p>':''}
+ ${c.missions.filter(m=>!m.completedAt).map(m=>`<section class="club-form clan-mission"><div><h3>${gdText(m.title,'gold')}</h3>${reward(m.reward)}</div>
+ <b>${m.locked?'Complete '+esc(m.requires)+' to unlock':'In progress'}</b>
+ ${m.goals.map(g=>g.label==='Time in rhythm games'?bar('Minutes in rhythm games',Math.floor(g.value/60000),180):bar(g.label,g.value,g.target)).join('')}</section>`).join('')}
  <p>Only play while you’re in this clan counts. Each quest pays once.</p>`;
 }
 function clanForm(c,level){
@@ -276,7 +277,7 @@ export function openCommunity(panel,call,sound){
   release?.();release=null;
   const c=data.clan;
   const tabs=quests?[['daily','Daily','clock'],['weekly','Weekly','achievements']]:
-   [...(c?[['home','My clan','shield'],['missions','Quests','achievements'],['chat','Chat','mail'],['benefits','Benefits','star'],['safe','Clan Safe','safe'],['settings','Settings','settingsCog']]:[]),
+   [...(c?[['home','My clan','shield'],['missions','Quests','achievements'],['chat','Chat','mail'],['benefits','Benefits','star'],['shop','Clan Shop','musicOn'],['safe','Clan Safe','safe'],['settings','Settings','settingsCog']]:[]),
     ['browse','Search','search'],...(!c?[['create','Create','addCopy']]:[]),...(data.reports?.length?[['reports','Reports','info']]:[])];
   if(!tabs.some(([key])=>key===page)&&!['manage','detail'].includes(page)&&!(page==='style'&&c&&rank(c.role)>=3))page=tabs[0][0];
   $('nav').innerHTML=tabs.map(([id,title,art])=>tab(id,title,art,page===id||page==='style'&&id==='settings')).join('');
@@ -294,6 +295,14 @@ export function openCommunity(panel,call,sound){
   else if(page==='detail')content.innerHTML=benefitSheet(target,data.tiers,false);
   else if(!c){page='browse';paint();return;}
   else if(page==='style')release=designer(content,c,hero,confirmAction,v=>run('customize',v,'home','Clan style saved.'),fail);
+  else if(page==='shop'){
+   const access=data.level>=features.soon.level;
+   content.innerHTML=`<section class="club-form clan-stores"><h3>${gdText('Clan Shop','gold')}</h3>
+    <button class="outline" data-act="rhythm-store" ${access?'':'disabled'}>
+    <img src="/interface-art/music-note.png" alt=""><span>${gdText('Rhythm Shop')}
+    <small>${access?'3 shared offers · Restocks every 3 days':'Unlocks at level 15'}</small></span>${icon('right')}</button>
+    <p>Spend your own Rhythm Tokens. Everyone in ${esc(c.name)} sees the same offers and remaining stock.</p></section>`;
+  }
   else if(page==='missions'){content.innerHTML=missions(c);missionPoll=Date.now()+20000;}
   else if(page==='home')content.innerHTML=hero(c)+
     (rank(c.role)>=3?action('style','Customize clan','paintbrush',true):flag(c))+
@@ -445,6 +454,9 @@ export function openCommunity(panel,call,sound){
    const r=data.reports.find(row=>row.image===id),ban=act==='ban-clan';
    if(r&&await confirmAction(ban?'Permanently disband '+r.name+' and block its name? All members will have a 48-hour wait.':'Dismiss the reports for this image?',{required:ban?r.name:'',art:'roomFlag',accept:ban?'Ban':'Dismiss'}))run(act,{image:id,confirm:r.name},'reports','Report resolved.');
    return;
+  }
+  if(act==='rhythm-store'&&c&&data.level>=features.soon.level){
+   const shop=await import('./plaza/portal.js');if(box.open)shop.openShop('clan');return;
   }
   if(section==='missions')return run('read',{},section);
   if(act==='fill-safe'){$('#safeCoins').value=button.dataset.amount;return;}

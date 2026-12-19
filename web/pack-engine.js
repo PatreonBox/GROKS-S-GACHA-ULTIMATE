@@ -1,3 +1,4 @@
+import {luckForRoll} from './luck-setting.js';
 import {earnGems} from './card-economy.js';
 import {coinPackNames} from './coin-pack-tiers.js';
 export {applyFeeding} from './card-feeding.js';
@@ -353,7 +354,7 @@ export function randomBelow(limit){
 export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
  if(!packs.includes(pack)||!Number.isSafeInteger(quantity)||quantity<1||quantity>packStockLimit)throw Error('Choose a valid pack quantity.');
  const playerLevel=playerProgress(wallet.playerXp).level;
- const luck=effectiveLuckLevel(wallet),odds=oddsFor(pack,luck,{playerLevel,luckOverride:wallet.luckOverride}),bonus=Math.round(bonusChance(wallet.bonus)*100);
+ const luck=effectiveLuckLevel(wallet),odds=oddsFor(pack,luck,{playerLevel,luckOverride:luckForRoll(wallet)}),bonus=Math.round(bonusChance(wallet.bonus)*100);
  const referenceTickets=extremeReferenceTickets();
  const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[];
  for(let i=0;i<quantity;i++){
@@ -374,7 +375,7 @@ export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
   }
  }
  return {packId:pack.id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,luckAtPurchase:luck,
-  luckOverrideAtPurchase:wallet.luckOverride,playerLevelAtPurchase:playerLevel,
+  luckOverrideAtPurchase:luckForRoll(wallet),playerLevelAtPurchase:playerLevel,
   finishVersion,packOddsVersion,oddsVersion:rankOddsVersion};
 }
 

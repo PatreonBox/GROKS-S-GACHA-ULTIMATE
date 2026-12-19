@@ -42,7 +42,10 @@ const finishOptions=(empty=false)=>(empty?'<option value="">All finishes</option
  Object.entries(finishLabels).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('');
 const difficultyOptions=(mode,hasSecrets)=>'<option value="'+(mode==='setting'?'0':'')+'">Any difficulty</option>'+
  cardCategories.map((name,i)=>mode==='setting'&&!i||i===cardCategories.length-1&&!hasSecrets?'':'<option value="'+i+'">'+(mode==='setting'?threshold(i):name)+'</option>').join('');
-const pagination=(page,more)=>page||more?'<div class="trade-pagination"><button type="button" class="outline" data-trade-page="-1" '+(page?'':'disabled')+'>'+ico('left')+' Previous</button><span>Page '+(page+1)+'</span><button type="button" class="outline" data-trade-page="1" '+(more?'':'disabled')+'>Next '+ico('right')+'</button></div>':'';
+const pagination=(page,more,pages)=>page||more||pages?`<nav class="trade-pagination" aria-label="Card pages">
+ <button type="button" class="outline" data-trade-page="-1" ${page?'':'disabled'}>${ico('left')} Back</button>
+ <span aria-live="polite">Page ${page+1}${pages?' / '+pages:''}</span>
+ <button type="button" class="primary" data-trade-page="1" ${more?'':'disabled'}>Next ${ico('right')}</button></nav>`:'';
 const pointComparison=(give=0,get=0)=>'<div class="trade-point-comparison" role="group" aria-label="Trade points">'+
  '<div>'+ico('tradeOutgoing')+'<span>'+gdText('Your side')+'</span><strong data-side-value="give" title="'+exactPoints(give)+'">'+tradePoints(give)+'</strong></div>'+
  '<span class="trade-point-versus">'+gdText('VS','gold')+'</span>'+
@@ -60,7 +63,7 @@ export function createTrading(root,{coverSource,syncWallet}){
   root.innerHTML='<dialog class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">'+gdText('Trading')+'</h1><p>'+tradeLevelNotice+'</p></div><div class="trade-window-tools">'+
    '<button class="outline trade-settings-button" type="button" data-trade-settings aria-label="Trade settings" title="Trade settings">'+ico('settingsCog')+' '+gdText('Trade settings')+'</button><button class="iconbtn" type="button" data-leave-trading aria-label="Close trading">'+ico('x')+'</button></div></div>'+
    '<nav class="trade-tabs" aria-label="Trading sections">'+tabs.map(([key,title,icon])=>'<button type="button" data-trade-tab="'+key+'" aria-pressed="false">'+
-    ico(icon)+gdText(title)+(key==='incoming'||key==='outgoing'?'<span class="notice-count" data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+
+    ico(icon)+'<span class="trade-tab-long">'+gdText(title)+'</span><span class="trade-tab-short">'+gdText(({find:'Find',incoming:'Inbox',outgoing:'Sent'})[key]||title)+'</span>'+(key==='incoming'||key==='outgoing'?'<span class="notice-count" data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+
     '<div class="trade-content" data-trade-content></div><dialog class="player-dialog trade-dialog" aria-labelledby="tradeDialogTitle">'+
     '<div class="player-dialog-head"><h2 id="tradeDialogTitle"></h2><button class="iconbtn" data-close-trade type="button" aria-label="Close">'+ico('x')+'</button></div><div class="player-dialog-body" data-trade-dialog></div></dialog></dialog>';
   const room=root.querySelector('.trade-room');
@@ -75,7 +78,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  const counts=Object.fromEntries(['incoming','outgoing'].map(key=>[key,room.querySelector('[data-trade-count="'+key+'"]')]));
  let section='find',isOpen=true,readVersion=0,modalVersion=0,refreshing=false;
  let settings=tradePreferences(),settingsVersion=0,recentCounts='',busy=false,viewPage=0,dialogState,nextExpiry=Infinity;
- let query='',found=null,searchVersion=0,marketTerm='',marketTier='',marketFinish='standard';
+ let query='',found=null,searchVersion=0,marketTerm='',marketTier='',marketFinish='standard',marketSort='demand';
  let partner,draft,available=[],hasSecrets=false;
  let filterTimer=0,overlapPrompt;
  const current=request=>isOpen&&request===readVersion;
@@ -471,23 +474,23 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   }
  }
  function drawMarket(){
-  content.innerHTML='<section class="trade-panel"><div class="trade-panel-heading"><h2>'+gdText('Card market')+'</h2></div>'+
-   '<p class="trade-market-note">Market values use completed exchanges in the last '+marketDays+' days and appear after '+marketMinPairs+' different trading pairs. Offers use base strength, finish and card condition.</p>'+
+  content.innerHTML='<section class="trade-panel"><div class="trade-panel-heading"><h2>'+gdText('Card market')+'</h2>'+
+   '<p class="trade-market-note">Values appear after '+marketMinPairs+' different pairs trade in '+marketDays+' days. Offers use strength, finish and condition.</p></div>'+
    '<form class="trade-search trade-market-search" data-market-filter><label>Find a card<input type="search" name="query" placeholder="Name or level ID" maxlength="80" value="'+esc(marketTerm)+'"></label>'+
-   '<label>Difficulty<select name="tier">'+difficultyOptions('market',hasSecrets)+'</select></label><label>Finish<select name="finish">'+finishOptions()+'</select></label><button type="submit" class="primary">Search</button></form>'+
+   '<label>Difficulty<select name="tier">'+difficultyOptions('market',hasSecrets)+'</select></label><label>Finish<select name="finish">'+finishOptions()+'</select></label><label>Sort by<select name="sort"><option value="demand">Most demand</option><option value="value">Most value</option><option value="rank">Highest rank</option><option value="name">Name A–Z</option></select></label><button type="submit" class="primary">Search</button></form>'+
    '<div data-trade-results></div></section>';
   const filters=content.querySelector('form').elements;
-  filters.tier.value=marketTier;filters.finish.value=marketFinish;
+  filters.tier.value=marketTier;filters.finish.value=marketFinish;filters.sort.value=marketSort;
   loadMarket();
  }
  async function loadMarket(){
   const request=++readVersion,output=content.querySelector('[data-trade-results]');
   output.innerHTML=loadingMarkup('Loading market…');
   try{
-   const data=await tradeRead('market',{q:marketTerm,finish:marketFinish,page:viewPage,...(marketTier?{tier:marketTier}:{})});
+   const data=await tradeRead('market',{q:marketTerm,sort:marketSort,finish:marketFinish,page:viewPage,...(marketTier?{tier:marketTier}:{})});
    if(current(request)){
     setSecretAccess(data.hasSecrets);
-    output.innerHTML=(data.cards.length?drawCards(data.cards,()=>'',false,true):textStatus('No matching cards.'))+pagination(viewPage,data.more);
+    output.innerHTML=(data.cards.length?drawCards(data.cards,()=>'',false,true):textStatus('No matching cards.'))+pagination(viewPage,data.more,data.pages);
    }
   }catch(error){if(current(request))output.innerHTML=textStatus(error.message);}
  }
@@ -542,7 +545,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  }
  function marketFilter(form){
   clearTimeout(filterTimer);
-  marketTerm=form.elements.query.value.trim();marketTier=form.elements.tier.value;marketFinish=form.elements.finish.value;viewPage=0;loadMarket();
+  marketTerm=form.elements.query.value.trim();marketTier=form.elements.tier.value;marketFinish=form.elements.finish.value;marketSort=form.elements.sort.value;viewPage=0;loadMarket();
  }
  function pickerFilter(form){
   clearTimeout(filterTimer);

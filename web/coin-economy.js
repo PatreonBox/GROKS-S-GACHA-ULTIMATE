@@ -1,3 +1,4 @@
+import {boost} from './plaza/rates.js';
 import {currencyLimit} from './display-numbers.js';
 export const coinEconomyVersion=1;
 export const coinDivisor=10;
@@ -10,7 +11,8 @@ export const validCoinAmount=value=>Number.isFinite(value)&&value>=0&&value<=coi
 export {compactStat as formatCoins} from './display-numbers.js';
 
 // Rewards only. Trades, refunds, admin grants and stored AFK balances are exact.
-export function earnCoins(wallet,amount){
+export function earnCoins(wallet,amount,category='coins'){
+ if(amount>0)amount*=boost(wallet,category);
  if(wallet.clanBonus?.coins&&amount>0){
   const extra=Math.round(amount*coinDivisor)*wallet.clanBonus.coins+(wallet.clanCoinCarry||0);
   wallet.clanCoinCarry=extra%100;

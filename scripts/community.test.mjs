@@ -1,3 +1,10 @@
+import {plazaRequest} from '../server/plaza.mjs';
+import {byId,catalog} from '../web/plaza/catalog.js';
+import {boost,weighted} from '../web/plaza/rates.js';
+import {luckForRoll} from '../web/luck-setting.js';
+import {arenaRanks} from '../web/pvp-ranks.js';
+import {seasonPrize} from '../web/arena-season.js';
+import {spendKeys} from '../web/demon-keys.js';
 import {unlockedBetween} from '../web/level-access.js';
 import {contribute} from '../server/clan-quests.mjs';
 import {roomChat} from '../server/krillion.mjs';
@@ -859,4 +866,113 @@ test('Clan Safe deposits are exact, shared, capped and scoped to membership',asy
  assert.equal(b.wallet().clanBonus,undefined);
  b.cmd('read',{},at+safeKeyMs);
  assert.equal(b.wallet().demonKeys,w.demonKeys+2);
+});
+
+function plazaPlayer(sql,player){
+ const owner=sql.prepare('SELECT owner FROM game_profiles WHERE player_id=?').get(player.id).owner;
+ return (op,input={},at=start)=>plazaRequest(sql,owner,{op,...input},at,'discord:'+admin);
+}
+function submitRun(p,mode,at,perfect=95,good=perfect){
+ const {id}=p('start',{mode},at);
+ const miss=mode==='fixed'?95-good:10;
+ const result={id,mode,perfect,good,miss,extra:0,combo:perfect,playedMs:60_000,score:perfect*100+65*(good-perfect)+Math.max(0,perfect-30)*60+Math.min(30,perfect)*(Math.min(30,perfect)-1)};
+ const view=p('finish',result,at+60_000);
+ assert.equal(p('finish',result,at+60_100).balance,view.balance);
+ return view;
+}
+
+test('Kingdom Plaza authorizes level, isolates seats, caps tokens and excludes owner scores',async t=>{
+ const {add,s}=world(t),a=add('Owner'),b=add('Star'),c=add('Guest',14);
+ await c.post('/api/game?view=plaza',{op:'scores'},403);
+ await b.post('/api/game?view=plaza',{op:'start',mode:'unknown'},400);
+ const owner=plazaPlayer(s,a),p=plazaPlayer(s,b),seat=crypto.randomUUID();
+ p('enter',{seat});
+ assert.throws(()=>owner('sync',{seat}));
+ const view=owner('enter',{seat:crypto.randomUUID()});
+ assert.equal(view.others[0].name,'Star');
+ assert.equal(submitRun(p,'fixed',start,91).award,300);
+ const first=submitRun(p,'fixed',start+61_000,94);
+ assert.equal(first.award,400);
+ assert.equal(p('plaza-claim',{day:first.quest.day},start+122_000).award,75);
+ assert.equal(p('plaza-claim',{day:first.quest.day},start+122_001).award,0);
+ assert.equal(submitRun(owner,'punch',start).runs.length,0);
+ for(let i=0;i<6;i++)submitRun(p,'punch',start+130_000+61_000*i);
+ const scores=p('scores',{},start+500_000);
+ assert.equal(scores.earned,1800);assert.equal(scores.balance,1800);
+ assert.deepEqual(scores.runs.map(r=>r.id),[b.id]);
+ const after=p('scores',{},start+dayMs);
+ assert.equal(after.earned,0);assert.equal(after.balance,1800);
+ assert.equal(after.paid,700);
+});
+
+test('Rhythm Clan tracks only member runs and spending, issues one payout and shares one three-day shelf',t=>{
+ const {s,add}=world(t),a=add('Captain'),b=add('Alto'),c=add('Elsewhere');
+ const clan=createClan(a);
+ b.cmd('join',{clan});
+ const p=plazaPlayer(s,a),q=plazaPlayer(s,b),r=plazaPlayer(s,c);
+ assert.throws(()=>r('shop',{scope:'clan'}));
+ const shared=p('shop',{scope:'clan'}),solo=p('shop',{scope:'plaza'});
+ assert.equal(solo.slots.length,3);assert.equal(shared.slots.length,3);
+ assert.deepEqual(shared.slots,q('shop',{scope:'clan'}).slots);
+ assert.notEqual(q('shop',{scope:'plaza'}).edition,solo.edition);
+ assert.equal(p('shop',{scope:'clan'},shared.reset-1).edition,shared.edition);
+ assert.notEqual(p('shop',{scope:'plaza'},solo.reset).edition,solo.edition);
+ s.prepare('UPDATE game_clan_progress SET viral_at=?,relay_at=? WHERE clan=?').run(start,start,clan);
+ const info=()=>s.prepare('SELECT * FROM game_clan_progress WHERE clan=?').get(clan);
+ const result=submitRun(q,'endless',start);
+ assert.equal(info().rhythm_ms,60_000);
+ assert.equal(info().rhythm_points,result.runs[0].score);
+ const item=byId[shared.slots[0].id],order={id:item.id,slot:0,scope:'clan',order:crypto.randomUUID(),edition:shared.edition};
+ assert.equal(p('buy',order,start+61000).bought,null);
+ const saved={balance:3000,paid:0,receipts:[]};
+ s.prepare('INSERT OR REPLACE INTO game_rhythm VALUES(?,?)').run(a.id,JSON.stringify(saved));
+ s.prepare('UPDATE game_clan_progress SET rhythm_ms=10800000,rhythm_points=50000,rhythm_spent=? WHERE clan=?').run(20000-item.price,clan);
+ const before=[a,b,c].map(x=>x.wallet());
+ for(let i=0;i<2;i++)assert.equal(p('buy',order,start+62000+i).balance,3000-item.price);
+ assert.equal(q('shop',{scope:'clan'},start+63000).slots[0].left,item.stock-1);
+ assert.equal(info().rhythm_at,start+62000);
+ for(const [i,x] of [a,b,c].entries()){
+  assert.equal(x.wallet().gems,before[i].gems+(i<2?500:0));
+  assert.equal(x.wallet().demonKeys,before[i].demonKeys+(i<2?100:0));
+ }
+ assert.equal(boost(a.wallet(),item.effect,start+63000),item.mult);
+ assert.equal(boost(a.wallet(),item.effect,start+62000+item.minutes*60000),1);
+ assert.notEqual(p('shop',{scope:'clan'},shared.reset).edition,shared.edition);
+});
+
+test('Rhythm bonuses expire offline, scale base luck and preserve the Season 1 key amounts',()=>{
+ assert.deepEqual(catalog.filter(i=>i.effect==='xp').map(i=>i.mult),[2,3]);
+ assert.deepEqual(catalog.filter(i=>i.effect==='luck').map(i=>i.mult),[1.5,2,3]);
+ assert.equal(luckForRoll({rhythm:[{id:'spark',from:0,until:Date.now()+60000}]}),50);
+ assert.equal(weighted({rhythm:[{id:'gold',from:100,until:300}]},0,500),1100);
+ assert.deepEqual(arenaRanks.map(r=>seasonPrize(r).keys),[3,3,10,10,20,20,30,35,40,40,50,50,55,75,75,80,100,100,100,150,150,165,200,200,250,350,350,500,750]);
+ assert.deepEqual(seasonPrize(arenaRanks.at(-1)),{keys:750,gems:9750});
+ const w={demonKeys:100,specialKeys:50};spendKeys(w,30);
+ assert.equal(w.demonKeys,70);assert.equal(w.specialKeys,20);
+ spendKeys(w,40);assert.deepEqual(w,{demonKeys:30});
+});
+
+test('Market sorts the full catalog by demand or price before splitting 40-card pages',async t=>{
+ const {browseMarket}=await import('../server/trade-market.mjs');
+ const {cardCategories}=await import('../web/pack-engine.js');
+ const {sqlite:s,DB}=openGameDatabase(':memory:');
+ t.after(()=>s.close());
+ const rows=Array.from({length:81},(_,i)=>[i+1,'Test '+String(i+1).padStart(2,'0'),'Mapper',0,0,0,'Easy',2]);
+ const options={term:'',tier:cardCategories.indexOf('Easy'),finish:'standard',page:0,now:start,secretIds:[]};
+ const read=opts=>browseMarket(DB,async()=>rows,{...options,...opts});
+ for(let i=0;i<=7;i++)s.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)').run('p'+i,'owner'+i,'{}',start);
+ for(let i=1;i<=7;i++){
+  s.prepare("INSERT INTO game_trades(trade_id,sender_id,recipient_id,offered,requested,status,created_at,expires_at,resolved_at,market_eligible) VALUES(?,?,'p0','[]','[]','completed',?,?,?,1)").run('t'+i,'p'+i,start-1000,start+1000,start);
+  const item=s.prepare("INSERT INTO game_trade_items(trade_id,side,level_id,tier,finish,sample) VALUES(?,'requested',?,?,'standard',?)");
+  item.run('t'+i,81,options.tier,125);
+  if(i<=5)item.run('t'+i,79,options.tier,500);
+ }
+ const hot=await read({sort:'demand'}),price=await read({sort:'value'});
+ assert.equal(hot.cards[0].id,81);assert.equal(hot.cards[0].market.demand,7);
+ assert.equal(price.cards[0].id,79);assert.equal(price.cards[0].market.value,500);
+ assert.equal((await read({sort:'name'})).cards[0].id,1);
+ assert.equal((await read({term:'79'})).total,1);
+ const second=await read({page:1}),last=await read({page:2});
+ assert.deepEqual([hot.cards.length,second.cards.length,last.cards.length,last.more,hot.pages],[40,40,1,false,3]);
+ assert.equal(new Set([...hot.cards,...second.cards,...last.cards].map(c=>c.id)).size,81);
 });

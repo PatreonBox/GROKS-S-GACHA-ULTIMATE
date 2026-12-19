@@ -73,6 +73,11 @@ export const sectionGuides={
   ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors or add a colored glow.'],
   ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Games.']
  ]},
+ 'kingdom-plaza':{title:'Kingdom Plaza',art:'/interface-art/branding/winter-castle.webp',onDemand:true,steps:[
+  ['Choose a stage','Enter Plaza to explore or choose a game here. Set the timing offset before your first tutorial.'],
+  ['Earn rhythm tokens','Clear Supermarket at 80% or higher, or play either Endless game. Earn up to 1,800 tokens each day.'],
+  ['Spend your notes','Visit the gold stall for personal stock. The clan shelf is shared. Boosts start right away and count down offline.']
+ ]},
  'kingdom':{title:'Your Kingdom',art:'/interface-art/branding/winter-castle.webp',steps:[
   ['Look around','Drag to orbit the plot, use WASD or Pan to move around, and zoom with the scroll wheel, pinch, or the on-screen buttons.'],
    ['Place a building','Open Build Mode to preview a building and check its cost. Choose a clear spot, then press E or Place. Press R to rotate and Q to cancel.'],
@@ -147,6 +152,7 @@ const battleGuides={arena:'battle-arenas',pvp:'arena-multiplayer',campaign:'batt
 const mainGuides={leaderboard:'level-leaderboard',stars:'star-levels',demons:'demon-lists',kingdom:'kingdom',saved:'saved-levels',trading:'trading',progression:'progression'};
 
 export function sectionGuideId(section,tier){
+ if(section==='economy'&&tier==='soon')return 'kingdom-plaza';
  if(section==='leaderboard'&&tier==='daily-rewards')return 'daily-rewards';
  if(section==='progression'&&tier==='achievements')return 'achievements';
  if(section==='leaderboard'&&tier==='players')return 'player-ranks';

@@ -1,3 +1,4 @@
+import {spendKeys} from './demon-keys.js';
 // IDs are permanent. Prices and milestone eligibility are checked at purchase time.
 export const profileCategories={banner:'Banners',frame:'Frames',font:'Fonts'};
 // Keep the order stable for existing purchases, including retired remix artwork.
@@ -46,7 +47,7 @@ export function orderLook(w,{type,id,buy},check){
   check(prior>=price,'You need more '+(currency==='demonKeys'?'Demon Keys':currency)+'.');
   if(currency==='mana')w.kingdom.mana-=price;
   else if(currency==='gems')w.gems=(Math.round(prior*10)-price*10)/10;
-  else w.demonKeys-=price;
+  else spendKeys(w,price);
   state.owned.push(id);
  }
  state[type]=id;

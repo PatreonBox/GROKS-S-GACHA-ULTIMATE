@@ -37,7 +37,8 @@ export function settleSeason(db,now=Date.now()){
    initDemonKeys(wallet);
    const total=gemTenths(wallet.gems)+gemTenths(gems);
    if(wallet.demonKeys>keyLimit-keys||gemTenths(gemBalance(total))!==total)continue;
-   earnGems(wallet,gemTenths(gems));rewardDemonKeys(wallet,keys);
+   earnGems(wallet,gemTenths(gems));const credited=rewardDemonKeys(wallet,keys);
+   wallet.specialKeys=(wallet.specialKeys||0)+credited;
    update.run(serializeWallet(wallet),now,row.player_id);
    pay.run(now,season,row.player_id);
    if(++paid===100)break;

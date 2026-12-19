@@ -374,7 +374,9 @@ export async function trading(db,viewer,url,body,context){
  if(view==='market'){
   const secretIds=await ownedSecrets(db,viewer.player_id);
   if(difficulty===impossibleTier&&!secretIds.length)return {cards:[],more:false,hasSecrets:false};
-  return {...await browseMarket(db,context.getPool,{term,tier:difficulty,finish:finish||'standard',page,now,secretIds}),hasSecrets:secretIds.length>0};
+  const sort=params.get('sort')||'demand';
+  if(!['demand','value','name','rank'].includes(sort))reject('Choose a market order.');
+  return {...await browseMarket(db,context.getPool,{term,sort,tier:difficulty,finish:finish||'standard',page,now,secretIds}),hasSecrets:secretIds.length>0};
  }
  if(view==='find'){
   if(!tradePreferences(JSON.parse(viewer.wallet)).enabled)reject('Enable trading in Trade settings first.',403);

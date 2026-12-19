@@ -9,9 +9,9 @@ export const computerUpgradeCost={coins:45_000,mana:90};
 export const computerCosts=[computerCost,computerUpgradeCost,{coins:90_000,mana:180,towerLevel:5}];
 export const computerHz=level=>[30,60,120][level-1]||30;
 export const computerInvestment=pc=>pc?computerCosts.slice(0,pc.construction?.level||pc.level||1).reduce((sum,t)=>sum+t.coins,0):0;
-export const computerStorageMinutes=180;
+export const computerStorageMinutes=1800;
 const computerStorageMs=computerStorageMinutes*60_000;
-const workPerStar=60_000*100;
+const workPerStar=600_000*100;
 const housesOf=wallet=>wallet?.kingdom?.houses??[];
 const allHouses=wallet=>[...housesOf(wallet),...(wallet?.kingdom?.storage??[]).filter(b=>(b.kind||'house')==='house')];
 export const computerHouses=wallet=>allHouses(wallet).filter(house=>house.computer);
@@ -56,16 +56,16 @@ function cellPosition(house,cell,rotation){
   throw Error('Choose a cell and a quarter-turn on the house floor.');
  return {cell,rotation};
 }
-export const computerBuildMs=[10_000,20_000,40_000];
+export const computerBuildMs=[100_000,200_000,400_000];
 export const smashChance=.001;
 export function repairCost(level){
  const cost=computerCosts[level-1];
  return {coins:cost.coins/5,mana:cost.mana/5};
 }
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
-// Sampling the first successful minute once preserves the odds across reloads, pauses and offline play.
+// Sampling the first successful ten-minute interval once preserves the odds across reloads, pauses and offline play.
 function newDamageClock(pc){
- pc.safeMs=(1+Math.floor(Math.log1p(-random())/Math.log1p(-smashChance)))*60_000;
+ pc.safeMs=(1+Math.floor(Math.log1p(-random())/Math.log1p(-smashChance)))*600_000;
 }
 const actorKey=(wallet,resident)=>resident==='cube'?'cube:'+equippedCube(wallet).id:resident;
 const cool=(mood,now)=>Math.max(0,(mood?.value||0)-Math.max(0,now-(mood?.at??now))/18_000);

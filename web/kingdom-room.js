@@ -154,7 +154,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(pane!=='computer'||!pc||draft)return;
   const plan=computerPlan(house,now,id),who=findResident(id),site=pc.construction;
   const rage=who?residentRage(state().wallet,who.id,now):0;
-  get('[data-room-rate]').textContent=number(plan.rate)+'/min';
+  get('[data-room-rate]').textContent=number(plan.rate)+'/10 min';
   get('[data-room-worker]').textContent=who?who.name+' · Rage '+rage+'%':'Unassigned';
   const storage=get('[data-room-storage]');
   storage.parentElement.hidden=Boolean(site);

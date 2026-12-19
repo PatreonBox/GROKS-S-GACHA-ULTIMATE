@@ -1,0 +1,187 @@
+import {reject} from './game-http.mjs';
+import {requireUnbanned} from './ban-status.mjs';
+import {serializeWallet} from './wallet-storage.mjs';
+import {contribute} from './clan-quests.mjs';
+import {playerProgress} from '../web/player-progression.js';
+import {catalog,weights,byId,dayMs} from '../web/plaza/catalog.js';
+
+const people=new Map();
+const invalidRequest=()=>reject('Invalid Plaza action.',400);
+const validSeat=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
+const cleanText=(s,n)=>[...String(s||'').replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,' ').trim()].slice(0,n).join('');
+const rhythmLimit=1800,questPrize=75;
+function today(account,day){
+ if(account.rewardDay!==day){account.rewardDay=day;account.earned=0}
+ if(account.plazaQuest?.day!==day)account.plazaQuest={day,visited:false,played:false,claimed:false,paid:0};
+ return account.plazaQuest;
+}
+function rotate(rng=Math.random){
+ const slots=[];
+ for(let j=0;j<3;j++){
+  let ticket=rng()*100, tier=0;
+  while(tier<4&&ticket>=weights[tier])ticket-=weights[tier++];
+  const pool=catalog.filter(item=>item.tier===tier&&!slots.some(row=>row.id===item.id));
+  const item=pool[Math.floor(rng()*pool.length)];
+  slots.push({id:item.id,left:item.stock});
+ }
+ return slots;
+}
+const marketOps=new Set(['shop','buy','effects']);
+function market(sql,user,data,account,save,now,wallet){
+ const club=data.scope==='clan',period=dayMs*(club?3:1);
+ const day=Math.floor(now/dayMs),rotation=Math.floor(now/period),reset=(rotation+1)*period;
+ const active=(wallet.rhythm||[]).filter(b=>b.until>now-2*dayMs);
+ const summary=()=>({now,reset,balance:account.balance,earned:account.rewardDay===day?account.earned:0,limit:rhythmLimit,buffs:active});
+ if(data.op==='effects')return (summary());
+ if(!['clan','plaza'].includes(data.scope))return invalidRequest();
+ const clan=user.clubId;
+ if(club&&!clan)return reject('Join a clan to use its shop.',403);
+ const address=club?'shelf/group/'+clan:'shelf/player/'+user.id;
+ const write=()=>sql.prepare('INSERT OR REPLACE INTO game_rhythm_shelves(address,shelf) VALUES(?,?)').run(address,JSON.stringify(shelf));
+ let shelf=JSON.parse(sql.prepare('SELECT shelf FROM game_rhythm_shelves WHERE address=?').get(address)?.shelf||'null');
+ if(!shelf||shelf.rotation!==rotation){
+  shelf={rotation,slots:rotate(),edition:crypto.randomUUID()};
+  write();
+ }
+ const view=(message='',bought=null)=>({...summary(),...shelf,scope:data.scope,room:club?user.clubName:'Personal stock',message,bought});
+ if(data.op==='shop')return view();
+ if(!validSeat(data.order))return invalidRequest();
+ const receipts=account.orders||[];
+ const duplicate=receipts.find(r=>r.order===data.order);
+ if(duplicate)return view('',duplicate.id);
+ const slot=Number.isInteger(data.slot)&&shelf.slots[data.slot];
+ if(!slot||data.edition!==shelf.edition||slot.id!==data.id)return view('Stock changed. Check the new offers.');
+ const item=byId[slot.id];
+ if(!slot.left)return view('That item is sold out.');
+ if(account.balance<item.price)return view('Play rhythm games to earn more tokens.');
+ const prior=active.find(row=>row.until>now&&byId[row.id]?.effect===item.effect);
+ if(prior&&prior.id!==item.id)return view('A different '+item.label+' boost is running. Wait for it to finish.');
+ const until=(prior?.until||now)+item.minutes*60000;
+ if(prior)prior.until=until;
+ else active.push({id:item.id,from:now,until});
+ wallet.rhythm=active;
+ account.balance-=item.price;
+ account.orders=[{order:data.order,id:item.id},...receipts.slice(0,31)];
+ slot.left--;
+ write();save();
+ sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?')
+  .run(serializeWallet(wallet),now,user.id);
+ contribute(sql,user.id,wallet,{rhythmSpent:item.price},now);
+ return view('',item.id);
+}
+
+const profileJoin=`LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id`;
+export function plazaRequest(sql,owner,data,now,adminOwner){
+ if(!data||typeof data!=='object')return invalidRequest();
+ const row=sql.prepare(`SELECT p.player_id id,p.wallet,p.banned_at,p.banned_until,p.leaderboard_excluded,
+  d.display_name,d.username,m.clan clubId,m.joined_at,c.name clubName
+  FROM game_profiles p ${profileJoin}
+  LEFT JOIN game_clan_members m ON m.player=p.player_id LEFT JOIN game_clans c ON c.id=m.clan
+  WHERE p.owner=?`).get(owner);
+ if(!row)reject('Sign in to visit the Plaza.',401);
+ requireUnbanned(row,now);
+ const wallet=JSON.parse(row.wallet);
+ if(playerProgress(wallet.playerXp||0).level<15)reject('Kingdom Plaza opens at level 15.',403);
+ const user={id:row.id,kit:wallet.equippedCube,username:row.username||'',name:cleanText(row.display_name||row.username||'Player',40),clubId:row.clubId,clubName:row.clubName};
+ const {seat,mode,op}=data;
+ const load=()=>JSON.parse(sql.prepare('SELECT account FROM game_rhythm WHERE player=?').get(user.id)?.account||'null')||{balance:0,paid:0,receipts:[]};
+ const save=()=>sql.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(user.id,JSON.stringify(account));
+ for(const [id,p] of people)if(now-p.seen>12500)people.delete(id);
+ const person=people.get(seat);
+ const account=['sync','leave'].includes(op)?null:load();
+  if(['enter','sync','leave'].includes(op)){
+   if(!validSeat(seat))return invalidRequest();
+   if(op==='leave'){if(person?.player===user.id)people.delete(seat);return ({})}
+   if(op==='sync'&&(!people.has(seat)||person.player!==user.id))reject('Rejoin the Plaza.',410);
+   const p=person||{seat,player:user.id,name:user.name,username:user.username,x:0,z:4.6,kit:user.kit,palette:user.palette,seen:now};
+   if(p.player!==user.id)return invalidRequest();
+   if(Number.isFinite(data.x)&&Number.isFinite(data.z)){
+    p.x=Math.max(-29,Math.min(29,data.x));p.z=Math.max(-20,Math.min(20,data.z));
+   }
+   if(data.chat&&now-(p.last||0)>=1150){p.chat=cleanText(data.chat,86);p.last=now}
+   if(data.jump)p.air=now;
+   if(op==='enter'){
+    for(const [id,visitor] of people)if(visitor.player===user.id&&id!==seat)people.delete(id);
+    const quest=today(account,Math.floor(now/dayMs));
+    if(!quest.visited){quest.visited=true;save()}
+   }
+   p.seen=now;people.set(seat,p);
+   const info=({air,last,chat,seen,...a})=>({...a,jump:now-air<600?now-air:null,chat:now-last<3400?chat:''});
+   return ({self:info(p),others:[...people.values()].filter(a=>a.seat!==seat).map(info)});
+  }
+  if(!marketOps.has(op)&&!['scores','start','finish','plaza-claim'].includes(op))return invalidRequest();
+  if((op==='start'||op==='finish')&&!['fixed','endless','punch'].includes(mode))return invalidRequest();
+  if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet);
+  const day=Math.floor(now/dayMs),limit=rhythmLimit;
+  const quest=today(account,day);
+  const roomLeft=()=>Math.max(0,limit-account.earned);
+  const view=(award=0,entry=null,eligible=award)=>{
+   if(entry&&owner!==adminOwner&&!row.leaderboard_excluded&&!wallet.legacyTransfer){
+    sql.prepare(`INSERT INTO game_rhythm_best(player,mode,score,good,combo,accuracy,at) VALUES(?,?,?,?,?,?,?)
+      ON CONFLICT(player,mode) DO UPDATE SET score=excluded.score,good=excluded.good,combo=excluded.combo,accuracy=excluded.accuracy,at=excluded.at
+      WHERE excluded.score>score OR (excluded.score=score AND excluded.accuracy>accuracy)`)
+     .run(user.id,mode,entry.score,entry.good,entry.combo,entry.accuracy,now);
+   }
+   const top=sql.prepare(`SELECT b.player id,b.mode,b.score,b.good,b.combo,b.accuracy,b.at,d.discord_id,d.avatar_hash,d.default_avatar_index,
+     coalesce(nullif(d.display_name,''),d.username,'Player') name
+     FROM game_rhythm_best b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
+     WHERE b.mode=? AND p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
+     ORDER BY b.score DESC,b.accuracy DESC,b.at LIMIT 10`);
+   const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now))
+    .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
+     avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
+    return ({balance:account.balance,paid:account.paid,runs,award,eligible,
+     quest:{...quest,reward:questPrize},limit,earned:account.earned,reset:(day+1)*86400000});
+   };
+   if(op==='scores')return view();
+   if(op==='plaza-claim'){
+    if(data.day!==day||!quest.visited||!quest.played||quest.claimed||roomLeft()===0)return view();
+    quest.claimed=true;quest.paid=Math.min(roomLeft(),questPrize);
+    account.earned+=quest.paid;account.balance+=quest.paid;
+    save();return view(quest.paid,null,questPrize);
+   }
+   if(op==='start'){
+    const id=crypto.randomUUID();
+    account.active={id,mode,at:now,clan:user.clubId};
+    save();
+    return ({id});
+   }
+   const {id,good,miss,extra,perfect,combo,score}=data;
+   const past=account.receipts.find(row=>row.id===id);
+   if(past)return view(past.award,null,past.eligible);
+   const run=account.active;
+   if(!run||run.id!==id||mode!==run.mode)return reject('Expired run.',409);
+   const seconds=(now-run.at)/1000;
+   if(![good,miss,extra,perfect,combo,score].every(n=>Number.isSafeInteger(n)&&n>=0)
+    ||combo>perfect||perfect>good||(perfect>0&&!combo)||score>perfect*(100+2*Math.min(30,Math.max(0,combo-1)))+65*(good-perfect)
+    ||score<perfect*100+65*(good-perfect)||good+miss>seconds*13+5||extra>seconds*25+50
+    ||!Number.isSafeInteger(data.playedMs)||data.playedMs<0||data.playedMs>now-run.at+2000||seconds>86400)return reject('Invalid result.',400);
+   const accuracy=(perfect*100+(good-perfect)*72)/Math.max(1,good+miss+extra);
+   const damage=good-perfect+5*(miss+extra);
+   const complete=mode==='fixed'?good+miss===95&&seconds>=43&&data.playedMs>=41000:damage>=50&&damage<55;
+   if(!complete)reject('Run incomplete.',400);
+   if(good&&run.clan&&run.clan===user.clubId&&row.joined_at<=run.at){
+    const rhythmMs=Math.min(data.playedMs,now-run.at,10000+(good+miss)*3000);
+    contribute(sql,user.id,null,{rhythmPoints:score,rhythmMs},now);
+   }
+   if(complete&&good>0&&quest.visited)quest.played=true;
+   let award=0,entry=null;
+   if(mode==='fixed'){
+    if(complete&&accuracy>=80){
+     const total=accuracy>=98?700:accuracy>=95?300:accuracy>=90?250:200;
+     award=Math.max(0,total-account.paid);
+    }
+   }else if(complete&&good>0){
+    award=Math.min(1000,10+Math.floor((good*2+combo+perfect)*accuracy/150));
+    entry={mode,score,good,combo,accuracy:Math.floor(accuracy*10)/10,at:now};
+   }
+   const eligible=award;
+   award=Math.min(eligible,roomLeft());
+   account.earned+=award;
+   // If today's limit split a clear bonus, its unpaid amount can be won another day.
+   if(mode==='fixed')account.paid+=award;
+   account.balance+=award;delete account.active;
+   account.receipts=[{id,award,eligible},...account.receipts.slice(0,7)];
+   save();
+   return view(award,entry,eligible);
+}

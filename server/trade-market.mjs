@@ -71,23 +71,23 @@ export async function addMarketQuotes(db,cards,now){
  return cards.map(card=>({...card,market:quotes.get(tradeKey(card))}));
 }
 
-export async function browseMarket(db,getPool,{term,tier,finish,page,now,secretIds}){
+export async function browseMarket(db,getPool,{term,tier,finish,page,now,secretIds,sort='demand'}){
  const categories=tier==null?(secretIds.length?cardCategories:cardCategories.slice(0,impossibleTier)):[cardCategories[tier]];
- const secrets=new Set(secretIds),visible=row=>row[6]!==cardCategories[impossibleTier]||secrets.has(row[0]);
- if(!term&&tier==null&&page===0){
-  const {results}=await db.prepare(`SELECT i.level_id,MAX(i.tier) AS tier ${marketRows}
-   WHERE i.finish=? AND ${demandActivity} AND (i.tier<>? OR i.level_id IN (SELECT value FROM json_each(?)))
-   GROUP BY i.level_id ORDER BY COUNT(DISTINCT ${interested}) DESC,i.level_id LIMIT ?`)
-   .bind(finish,now-marketDays*day,now,impossibleTier,JSON.stringify(secretIds),tradePageSize).all();
-  const groups=new Map(await Promise.all([...new Set(results.map(item=>item.tier))].map(async i=>
-   [i,new Map((await getPool(cardCategories[i])).map(row=>[row[0],row]))])));
-  const trending=results.map(item=>groups.get(item.tier).get(item.level_id)).filter(row=>row&&visible(row));
-  if(trending.length)return {cards:await addMarketQuotes(db,trending.map(row=>tradeCard(row,finish)),now),more:false};
-  const list=await getPool('Extreme Demon');
-  return {cards:await addMarketQuotes(db,list.slice(0,tradePageSize).map(row=>tradeCard(row,finish)),now),more:false};
- }
- const lists=await Promise.all(categories.map(getPool)),q=term.toLowerCase();
- const found=lists.flat().filter(row=>visible(row)&&(!q||String(row[0])===q||row[1].toLowerCase().includes(q)));
- const end=(page+1)*tradePageSize;
- return {cards:await addMarketQuotes(db,found.slice(end-tradePageSize,end).map(row=>tradeCard(row,finish)),now),more:found.length>end};
+ const secrets=new Set(secretIds),q=term.toLowerCase();
+ const found=(await Promise.all(categories.map(getPool))).reverse().flat().filter(row=>
+  (row[6]!==cardCategories[impossibleTier]||secrets.has(row[0]))&&
+  (!q||String(row[0])===q||row[1].toLowerCase().includes(q)));
+ // Only priced or requested cards can outrank a zero. Avoid one quote per level in the catalog.
+ if(sort==='value'||sort==='demand'){
+  const {results}=await db.prepare(`SELECT DISTINCT i.level_id ${marketRows}
+   WHERE i.finish=? AND ${demandActivity}`).bind(finish,now-marketDays*day,now).all();
+  const active=new Set(results.map(r=>r.level_id));
+  const quoted=await marketQuotes(db,found.filter(row=>active.has(row[0])).map(row=>({id:row[0],finish})),now);
+  const weight=row=>quoted.get(tradeKey({id:row[0],finish}))?.[sort]??-1;
+  found.sort((a,b)=>weight(b)-weight(a));
+ }else if(sort==='name')found.sort((a,b)=>a[1].localeCompare(b[1],'en')||a[0]-b[0]);
+ else found.sort((a,b)=>(a[10]||Infinity)-(b[10]||Infinity));
+ const start=page*tradePageSize,end=start+tradePageSize;
+ const cards=await addMarketQuotes(db,found.slice(start,end).map(row=>tradeCard(row,finish)),now);
+ return {cards,more:found.length>end,total:found.length,pages:Math.ceil(found.length/tradePageSize)};
 }

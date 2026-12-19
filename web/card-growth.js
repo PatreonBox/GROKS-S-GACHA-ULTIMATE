@@ -1,3 +1,4 @@
+import {boost} from './plaza/rates.js';
 import {difficulties} from './drop-access.js';
 import {impossibleCategory} from './impossible-cards.js';
 
@@ -34,6 +35,7 @@ export function addCardXP(progress,amount,difficulty){
 
 // Keep fractional Training XP across short drills.
 export function trainingXP(wallet,xp){
+ xp*=boost(wallet,'training');
  const bonus=wallet.clanBonus?.training;
  if(!bonus||!xp)return xp;
  const credit=xp*bonus+(wallet.clanTrainingCarry||0);

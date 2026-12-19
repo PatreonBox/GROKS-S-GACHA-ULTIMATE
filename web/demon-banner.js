@@ -1,3 +1,4 @@
+import {luckForRoll} from './luck-setting.js';
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {finishLabels,finishPercent,finishVersion,rollFinish} from './card-finishes.js';
 import {bonusChance,cardCategories,packOddsVersion,packRerollChance,randomBelow} from './pack-engine.js';
@@ -204,7 +205,7 @@ function availableBannerGroups(catalogue,level){
 export async function bannerShowcaseLevels(getPool,hasArt,wallet){
  const level=playerProgress(wallet?.playerXp).level;
  const available=availableBannerGroups(await demonCatalogue(getPool),level),{groups}=available;
- const luck=effectiveLuckLevel(wallet),options={groups,luck,luckOverride:wallet.luckOverride};
+ const luck=effectiveLuckLevel(wallet),options={groups,luck,luckOverride:luckForRoll(wallet)};
  const standard=bannerDistribution(bannerOdds('standard',level,options),available);
  const pro=bannerDistribution(bannerOdds('pro',level,options),available);
  const slides=new Map(bannerSlideDifficulties.map(difficulty=>[difficulty,[]]));
@@ -278,13 +279,13 @@ export async function bannerOddsBreakdown(getPool,wallet,id,targetId,{details=fa
  const available=availableBannerGroups(catalogue,level),{groups}=available;
  const luck=effectiveLuckLevel(wallet),focus=target&&dropEligible(target,access)?target:null;
  const raw=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);
- const adjusted=bannerDistribution(bannerOdds(id,level,{luck,groups,luckOverride:wallet.luckOverride}),available,focus);
+ const adjusted=bannerDistribution(bannerOdds(id,level,{luck,groups,luckOverride:luckForRoll(wallet)}),available,focus);
  const rows=raw.groupPercents.flatMap((categories,index)=>cardCategories.filter(category=>Object.hasOwn(categories,category)).map(category=>({
   index,category,base:categories[category],adjusted:adjusted.groupPercents[index][category]||0
  })));
  if(!details)return rows;
  const pity=bannerPity(wallet,id),index=focus?cardRarity(focus,focus[10]||0).index:null;
- return {rows,level,luckPercent:effectiveLuckPercent(wallet),luckOverride:wallet.luckOverride??null,
+ return {rows,level,luckPercent:effectiveLuckPercent(wallet),luckOverride:luckForRoll(wallet)??null,
   levelMultiplier:bannerLevelMultiplier(level),
   featured:focus?{name:focus[1]?.trim()||'Level #'+focus[0],base:raw.chance(index,focus),adjusted:adjusted.chance(index,focus)}:null,
   guarantees:bannerGuarantees(id).map(({counter,rarity,limit,unlock})=>({
@@ -329,7 +330,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection,s
  }
  const available=availableBannerGroups(catalogue,level),{groups}=available;
  const luck=effectiveLuckLevel(wallet),pity=bannerPity(wallet,id);
- const odds=bannerOdds(id,level,{luck,groups,luckOverride:wallet.luckOverride});
+ const odds=bannerOdds(id,level,{luck,groups,luckOverride:luckForRoll(wallet)});
  const rawTable=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);
  const base=bannerDistribution(odds,available,target);
  const tables=new Map([[0,base]]);
@@ -411,6 +412,6 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection,s
   drawPercents[0]=chance*finishPercent(selectedFinish)/100;
  }
  return {...(starter?{starter:true}:{}),packId:banner.packId,banner:id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,drawRarityPercents,drawBaseGroupPercents,drawGroupPercents,drawBaseCardPercents,
-  finishVersion,packOddsVersion,oddsVersion:rankOddsVersion,luckAtPurchase:luck,luckOverrideAtPurchase:wallet.luckOverride,
+  finishVersion,packOddsVersion,oddsVersion:rankOddsVersion,luckAtPurchase:luck,luckOverrideAtPurchase:luckForRoll(wallet),
   keyCost:bannerPrice(id,quantity),targetId:target?.[0],playerLevelAtPurchase:level,pity,guarantees};
 }

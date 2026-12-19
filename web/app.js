@@ -641,6 +641,7 @@ async function start(){
    openLevel:(row,cardInfo)=>{storeRows([row]);showDetails(row[0],undefined,cardInfo)},
    announce,onGuide:guides.select,onBattleChange:syncBattleRoute,onWallet:tutorial.update,
   });
+  if(session.signedIn)void import('./plaza/economy.js').then(m=>m.install(sound,wallet));
   syncBattleRoute();
   dailyRewards=createDailyRewards({
    root:$('dailyRewards'),entry:$('dailyRewardsEntry'),applyWallet:arcade.applyWallet,openPull:arcade.openPull,rewards:rewardFlights

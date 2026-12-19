@@ -1,3 +1,4 @@
+import {boost} from './plaza/rates.js';
 import {lowDetail} from './render-quality.js';
 import {openInvest} from './invest-app.js';
 import {compactStat} from './display-numbers.js';
@@ -272,7 +273,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  function setWallet(next){
   wallet=next;
   if(!active())return;
-  const mine=next.mine,rate=mineWalletRate(next),tap=mineTapPower(mine)*(1+(next.clanBonus?.coins||0)/100),bonus=mineTapBonus(mine)+tap-mineTapPower(mine);
+  const mine=next.mine,rate=mineWalletRate(next),tap=boost(next,"tap")*mineTapPower(mine)*(1+(next.clanBonus?.coins||0)/100),bonus=mineTapBonus(mine)+tap-mineTapPower(mine);
   text(view.rate,rateLabel(rate));
   view.rate.title=number(rate)+' coins per second';
   text(view.tap,'+'+rateLabel(tap)+' per tap');
@@ -437,7 +438,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   const crew=mineMachines.filter(m=>machineOwned(mine,m.id));
   const cells=[
    ['coin','Balance',balanceLabel(coins)],
-   ['coinMine','Per tap',rateLabel(mineTapPower(mine)*(1+(wallet.clanBonus?.coins||0)/100))],
+   ['coinMine','Per tap',rateLabel(boost(wallet,"tap")*mineTapPower(mine)*(1+(wallet.clanBonus?.coins||0)/100))],
    ['chart','Per second',rateLabel(rate)],
    ['clock','Per hour',rateLabel(rate*3600)],
    ['buildTools','Machines',number(crew.reduce((n,m)=>n+machineOwned(mine,m.id),0))],

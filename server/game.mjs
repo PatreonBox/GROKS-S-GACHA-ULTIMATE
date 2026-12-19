@@ -1,3 +1,4 @@
+import {plazaRequest} from './plaza.mjs';
 import {publishReview,sharedReview} from './ghess-reviews.mjs';
 import {boardRequest} from './ghess.mjs';
 import {settleSafeKeys} from './clan-safe.mjs';
@@ -682,6 +683,12 @@ export function gameRoutes(readJson,hasArt){
    }
    if(isTransfer&&!account.browserSaveTransfer)reject('Browser save imports are closed. Use your online save.',403);
    const session=await identity(request,db,initial,owner);
+   if(url.pathname==='/api/game'&&view==='plaza'){
+    if(!session.signedIn)reject('Sign in to visit Kingdom Plaza.',401);
+    if(request.method!=='POST')reject('Choose a Plaza action.',405);
+    const input=await readBody(request,4096);
+    return json(db.immediate(sql=>plazaRequest(sql,session.owner,input,Date.now(),adminOwner)));
+   }
    if(url.pathname==='/api/game'&&view==='wiki'){
     if(!session.signedIn)reject('Sign in to open the wiki.',401);
     if(request.method!=='POST')reject('Choose a wiki action.',405);

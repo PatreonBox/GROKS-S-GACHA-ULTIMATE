@@ -9,7 +9,7 @@ import {copiesByFinish,tradeCardLimit,tradeKey} from '../web/trade-rules.js';
 import {combatPower} from './player-rankings.mjs';
 import {reject} from './game-http.mjs';
 
-export const tradePageSize=12;
+export const tradePageSize=40;
 export const validFinish=value=>typeof value==='string'&&Object.hasOwn(finishOrder,value);
 export const validCardId=value=>Number.isSafeInteger(value)&&value>0;
 

@@ -8,7 +8,7 @@ import {unbannedSql} from './ban-status.mjs';
 import {reject,isUuid} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {normalizeWallet} from '../web/pack-engine.js';
-import {initDemonKeys,rewardDemonKeys} from '../web/demon-keys.js';
+import {initDemonKeys,rewardDemonKeys,spendKeys} from '../web/demon-keys.js';
 import {gemBalance,gemTenths} from '../web/card-economy.js';
 import {changeCoins} from '../web/coin-economy.js';
 import {settleMine} from '../web/mine-economy.js';
@@ -147,7 +147,7 @@ function describe(sql,row,player,now,full=false){
 function deduct(w,gems,coins=0,keys=0){
  initDemonKeys(w);
  if(w.gems<gems||w.coins<coins||w.demonKeys<keys)reject('You do not have enough currency.',409);
- w.gems=gemBalance(gemTenths(w.gems)-10*gems);changeCoins(w,-coins);w.demonKeys-=keys;
+ w.gems=gemBalance(gemTenths(w.gems)-10*gems);changeCoins(w,-coins);spendKeys(w,keys);
 }
 const current=(sql,id)=>sql.prepare('SELECT c.*,m.role FROM game_clan_members m JOIN game_clans c ON m.clan=c.id WHERE m.player=?').get(id);
 

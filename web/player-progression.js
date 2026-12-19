@@ -1,3 +1,4 @@
+import {boost} from './plaza/rates.js';
 export const defaultOpeningXp=5;
 const perPack={common:defaultOpeningXp,uncommon:defaultOpeningXp,rare:defaultOpeningXp,'super-rare':defaultOpeningXp,
  epic:defaultOpeningXp,legendary:defaultOpeningXp,mythic:10,godly:15};
@@ -45,6 +46,7 @@ export function playerProgress(totalXp){
 export const maxPlayerLevel=playerProgress(Number.MAX_SAFE_INTEGER).level;
 
 export function awardPlayerXp(wallet,amount){
+ amount*=boost(wallet,'xp');
  if(!(amount>0))return;
  const lesson=wallet.tutorial;
  if(lesson&&['pull','squad','battle','tour'].includes(lesson.phase)){

@@ -66,3 +66,13 @@ export function buyDemonKeys(wallet,args,now){
  wallet.demonBanner.keyShop={day,purchased:demonKeyDailyStock-remaining+quantity};
  return {keys:quantity,gems};
 }
+
+// Season keys are part of the spendable total. Use those first on any key purchase.
+export function spendKeys(wallet,amount){
+ if(!Number.isSafeInteger(amount)||amount<0||wallet.demonKeys<amount)throw Error('Invalid key cost.');
+ wallet.demonKeys-=amount;
+ if(wallet.specialKeys){
+  wallet.specialKeys=Math.max(0,wallet.specialKeys-amount);
+  if(!wallet.specialKeys)delete wallet.specialKeys;
+ }
+}

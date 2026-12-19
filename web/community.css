@@ -517,7 +517,7 @@ body .community-dialog button[data-tab=safe]{display:flex;flex-direction:column;
 }
 
 @media(min-width:900px){
- .community-dialog .community-tools:has([data-tab=safe]){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+ .community-dialog .community-tools:has([data-tab=safe]){display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px}
  body .community-dialog .community-tools:has([data-tab=safe]) button{padding-inline:4px;font-size:clamp(12px,1.1vw,16px);gap:4px;min-height:54px}
  body .community-dialog .community-tools button[data-tab=safe]{font-size:12px;gap:1px}
 }
@@ -530,3 +530,13 @@ body .community-dialog button[data-tab=safe]{display:flex;flex-direction:column;
  .safe-key{font-size:12px;gap:4px}.safe-key img{width:17px}
  .safe-sheet{padding:1px}
 }
+
+.clan-stores button[data-act]{display:flex;align-items:center;gap:16px;padding:14px;width:min(100%,580px);background:linear-gradient(#9d41e3,#6613a5);text-align:left}
+.clan-stores button>img:first-child{width:50px;height:50px;object-fit:contain}
+.clan-stores button span{flex:1}
+.clan-stores small{display:block;font:16px/1.4 'Russo One',sans-serif;color:#ffefae}
+@media(max-width:1100px){
+ .community-dialog .community-tools:has([data-tab=shop]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ body .community-dialog .community-tools:has([data-tab=shop]) button:nth-child(n){grid-column:auto;font-size:clamp(10px,1.4vw,14px);min-width:0;padding:3px}
+}
+@media(max-width:560px){body .community-dialog .community-tools:has([data-tab=shop]) button:nth-child(n){display:flex;flex-direction:column;gap:2px}}

@@ -10,7 +10,7 @@ const prizes={
 };
 export function seasonPrize(rank){
  const [keys,gems]=prizes[rank.name.split(' ')[0]][(rank.division||1)-1];
- return {keys,gems};
+ return {keys,gems:Math.round(gems*1.3)};
 }
 export function seasonStatus(now=Date.now()){
  const {start,end}=seasonOne;

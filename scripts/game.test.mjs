@@ -1797,7 +1797,7 @@ test('house lots unlock after a finished Level 2 home and the 90K coin, 550 Mana
  assert.equal(wallet.coins,120_000);
  assert.equal(nonAchievementXp(wallet),playerXpAt(8)+55);
  assert.deepEqual([kingdomStats(wallet).stars,kingdomStats(wallet).value,wallet.discoveredVisitors.length],[.3,7_500,0]);
- assert.ok(wallet.visitorRefreshAt>=start+60_000&&wallet.visitorRefreshAt<=start+180_000);
+ assert.ok(wallet.visitorRefreshAt>=start+600_000&&wallet.visitorRefreshAt<=start+1_800_000);
  const second={x:7.54,z:7.22,rotation:0,expectedPrice:15_000};
  assert.equal((await f.command(player,'kingdom.house',{...second,expectedPrice:5_000})).status,400);
  assert.equal((await f.command(player,'kingdom.tower',{level:1})).status,400);
@@ -1818,7 +1818,7 @@ test('house lots unlock after a finished Level 2 home and the 90K coin, 550 Mana
  for(const response of starts){
   assert.equal(response.status,200);
   const {wallet,result}=await response.json();
-  assert.deepEqual(result.tower.construction,{level:2,startedAt:start,endsAt:start+90_000,price:90_000});
+  assert.deepEqual(result.tower.construction,{level:2,startedAt:start,endsAt:start+900_000,price:90_000});
   assert.equal(wallet.coins,15_000);
   assert.equal(wallet.kingdom.mana,21);
   assert.equal(nonAchievementXp(wallet),playerXpAt(8)+110);
@@ -1826,10 +1826,10 @@ test('house lots unlock after a finished Level 2 home and the 90K coin, 550 Mana
  }
  const third={x:-8,z:-7,rotation:0,expectedPrice:30_000};
  assert.equal((await f.command(player,'kingdom.tower',{level:1})).status,400);
- t.mock.timers.setTime(start+89_999);
+ t.mock.timers.setTime(start+899_990);
  assert.equal((await f.command(player,'kingdom.tower.finish')).status,400);
  assert.equal((await f.command(player,'kingdom.house',third)).status,400);
- t.mock.timers.setTime(start+90_000);
+ t.mock.timers.setTime(start+900_000);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,3);
  const finishRequest=crypto.randomUUID();
  const completions=await Promise.all([f.command(player,'kingdom.tower.finish',{},finishRequest),f.command(player,'kingdom.tower.finish',{},finishRequest)]);
@@ -1864,7 +1864,7 @@ test('cubes can detour around the tower and visit trees, houses and forges',()=>
  assert.equal(new Set(poses.map(sample=>JSON.stringify(sample(.37)))).size,poses.length);
 });
 
-test('house upgrades spend 30 Mana once and add 0.02 stars after ten seconds',async t=>{
+test('house upgrades spend 30 Mana once and add 0.02 stars after 100 seconds',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
@@ -1875,17 +1875,17 @@ test('house upgrades spend 30 Mana once and add 0.02 stars after ten seconds',as
  for(const response of started){
   assert.equal(response.status,200);
   const {wallet,result}=await response.json();
-  assert.deepEqual(result.house.construction,{level:2,startedAt:start,endsAt:start+10000});
+  assert.deepEqual(result.house.construction,{level:2,startedAt:start,endsAt:start+100_000});
   assert.equal(wallet.kingdom.mana,30);
   assert.equal(kingdomStats(wallet).stars,.60);
  }
  assert.equal((await f.command(player,'kingdom.house.upgrade',target)).status,400);
  assert.equal((await f.command(player,'kingdom.house.upgrade',{id:'another-player',level:1})).status,400);
- t.mock.timers.setTime(start+9999);
+ t.mock.timers.setTime(start+99_990);
  assert.equal(kingdomStats(await f.wallet(player)).stars,.60);
  const early=await (await f.command(player,'kingdom.construction.finish')).json();
  assert.deepEqual(early.result.houses,[]);
- t.mock.timers.setTime(start+10000);
+ t.mock.timers.setTime(start+100_000);
  assert.equal(kingdomStats(await f.wallet(player)).stars,.62);
  const complete=await (await f.command(player,'kingdom.construction.finish')).json();
  assert.deepEqual(complete.result.houses,['west']);
@@ -2018,9 +2018,9 @@ test('Mana Forges give a placement grant and collect server-timed mana while lan
  assert.equal(wallet.kingdom.mana,100);
  assert.equal(wallet.kingdom.forges.length,1);
  assert.equal((await f.command(player,'kingdom.house',{...spot,expectedPrice:7_500})).status,400);
- t.mock.timers.setTime(start+4999);
+ t.mock.timers.setTime(start+49_990);
  assert.equal((await f.command(player,'kingdom.collect',{id})).status,400);
- t.mock.timers.setTime(start+5520);
+ t.mock.timers.setTime(start+55_200);
  const claim=crypto.randomUUID(),collects=await Promise.all([f.command(player,'kingdom.collect',{id},claim),f.command(player,'kingdom.collect',{id},claim)]);
  for(const response of collects){
   assert.equal(response.status,200);
@@ -2048,11 +2048,11 @@ test('Mana Forges give a placement grant and collect server-timed mana while lan
  assert.equal((await f.wallet(player)).kingdom.mana,205);
 });
 
-test('forge caps and carries over storage and produces three Mana per second after upgrade',async t=>{
+test('forge caps and carries over storage and produces three Mana every ten seconds after upgrade',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open(),id='forge',args={id,level:1};
- const legacy={id,x:7,z:7,rotation:0,kind:'forge',price:12_000,collectedAt:start-900_000};
+ const legacy={id,x:7,z:7,rotation:0,kind:'forge',price:12_000,collectedAt:start-9_000_000};
  f.store(player.id,w=>{w.coins=150_000;w.playerXp=playerXpAt(8);w.kingdom={forges:[legacy],mana:0}});
  assert.deepEqual(forgePlan(legacy),{level:1,rate:1,capacity:300,stored:300,construction:null});
  assert.equal((await f.command(player,'kingdom.forge.upgrade',args)).status,400);
@@ -2060,28 +2060,28 @@ test('forge caps and carries over storage and produces three Mana per second aft
  assert.equal(initial.result.earned,300);
  assert.equal(initial.wallet.coins,150_000);
  assert.equal((await f.command(player,'kingdom.collect',{id})).status,400);
- t.mock.timers.setTime(start+8000);
+ t.mock.timers.setTime(start+80_000);
  const locked=await f.command(player,'kingdom.forge.upgrade',args);
  assert.match((await locked.json()).error,/Tower.*Level 2|tower.*Level 2/);
  f.store(player.id,w=>{w.kingdom.towerLevel=2;});
  const upgraded=await (await f.command(player,'kingdom.forge.upgrade',args)).json();
- assert.deepEqual(upgraded.result.forge,{id,level:2,construction:{startedAt:start+8000,endsAt:start+38000}});
+ assert.deepEqual(upgraded.result.forge,{id,level:2,construction:{startedAt:start+80_000,endsAt:start+380_000}});
  assert.equal(upgraded.wallet.coins,0);
  assert.equal(upgraded.wallet.kingdom.mana,0);
  assert.equal((await f.command(player,'kingdom.forge.upgrade',args)).status,400);
- t.mock.timers.setTime(start+9999);
+ t.mock.timers.setTime(start+99_990);
  assert.equal(forgePlan(upgraded.wallet.kingdom.forges[0]).stored,9);
- t.mock.timers.setTime(start+39_000);
+ t.mock.timers.setTime(start+390_000);
  assert.deepEqual(forgePlan(upgraded.wallet.kingdom.forges[0]),{level:2,rate:3,capacity:1200,stored:41,construction:null});
- t.mock.timers.setTime(start+860001);
+ t.mock.timers.setTime(start+8_600_010);
  const full=await (await f.command(player,'kingdom.collect',{id})).json();
  const oldBonus=upgraded.wallet.achievementBonusBp.mana||0,carry=upgraded.wallet.kingdom.achievementManaRemainder||0;
  assert.equal(full.result.earned,1200+Math.floor((1200*oldBonus+carry)/10_000));
  assert.equal(full.wallet.kingdom.mana,full.result.earned);
  assert.equal((await f.command(player,'kingdom.collect',{id})).status,400);
- t.mock.timers.setTime(start+862000);
+ t.mock.timers.setTime(start+8_620_000);
  assert.equal((await f.command(player,'kingdom.collect',{id})).status,400);
- t.mock.timers.setTime(start+862001);
+ t.mock.timers.setTime(start+8_620_010);
  const live=await (await f.command(player,'kingdom.collect',{id})).json();
  assert.equal(live.result.earned,6);
 });
@@ -2155,36 +2155,36 @@ test('house computers charge once, track the assigned player, and keep partial S
  assert.equal((await act('house.assign',{resident:'cube'})).status,200);
  assert.equal((await send('house.assign',{houseId:'two',resident:'cube'})).status,400);
  assert.equal((await act('computer.play',{resident:'cube',playing:true})).status,400);
- t.mock.timers.setTime(start+10_000);
+ t.mock.timers.setTime(start+100_000);
  assert.equal((await act('computer.play',{resident:'cube',playing:true})).status,200);
- t.mock.timers.setTime(start+40_000);
+ t.mock.timers.setTime(start+400_000);
  let saved=await f.wallet(player),plan=computerPlan(saved.kingdom.houses[0]);
- assert.equal(plan.remainingMs,30_000);assert.equal(plan.stored,0);
+ assert.equal(plan.remainingMs,300_000);assert.equal(plan.stored,0);
  f.store(player.id,w=>Object.assign(w.kingdom,topResidentPlot(start,w.kingdom.houses)));
  assert.equal((await act('house.assign',{resident:'visitor:17'})).status,400);
  assert.equal((await act('house.assign',{resident:'visitor:5'})).status,200);
  plan=computerPlan((await f.wallet(player)).kingdom.houses[0]);assert.equal(plan.playing,false);assert.equal(plan.bonus,25);
  assert.equal((await act('computer.play',{resident:'visitor:5',playing:true})).status,200);
- t.mock.timers.setTime(start+45_000);
+ t.mock.timers.setTime(start+450_000);
  assert.equal((await act('computer.upgrade')).status,200);
  assert.equal((await act('computer.upgrade')).status,400);
  saved=await f.wallet(player);assert.ok(saved.kingdom.houses[0].computer.construction);assert.equal(computerPlan(saved.kingdom.houses[0]).playing,false);
- t.mock.timers.setTime(start+65_000);
+ t.mock.timers.setTime(start+650_000);
  assert.equal((await act('computer.play',{resident:'visitor:5',playing:true})).status,200);
  saved=await f.wallet(player);plan=computerPlan(saved.kingdom.houses[0]);
- assert.equal(saved.coins,25_000);assert.equal(saved.kingdom.mana,50);assert.equal(plan.rate,2.5);assert.equal(plan.remainingMs,9500);
- t.mock.timers.setTime(start+74_500);
+ assert.equal(saved.coins,25_000);assert.equal(saved.kingdom.mana,50);assert.equal(plan.rate,2.5);assert.equal(plan.remainingMs,95000);
+ t.mock.timers.setTime(start+745_000);
  const claimKey=crypto.randomUUID(),claims=await Promise.all([send('computer.collect',{houseId:'one'},claimKey),send('computer.collect',{houseId:'one'},claimKey)]);
  for(const res of claims){const {wallet,result}=await res.json();assert.equal(result.earned,1);assert.equal(wallet.kingdom.stars,1);assert.equal(wallet.kingdom.earnedStars,561);}
  assert.equal((await act('computer.collect')).status,400);
- t.mock.timers.setTime(start+86_500);
+ t.mock.timers.setTime(start+865_000);
  const moved=await send('computer.place',{houseId:'two',sourceHouseId:'one',cell:5,rotation:1});
  assert.equal(moved.status,200);
  saved=(await moved.json()).wallet;
  assert.equal(saved.kingdom.houses[0].computer,undefined);
  assert.equal(computerPlan(saved.kingdom.houses[1]).progress,.5);assert.equal(saved.kingdom.houses[1].computer.playing,false);
  assert.equal((await send('building.store',{id:'two'})).status,200);
- t.mock.timers.setTime(start+242_500);
+ t.mock.timers.setTime(start+2_425_000);
  saved=await f.wallet(player);assert.equal(computerPlan(saved.kingdom.storage[0]).progress,.5);
  assert.equal(saved.kingdom.stars,1);
  assert.equal((await act('computer.place',{cell:1})).status,400); // Only 25,000 coins and 50 Mana left.
@@ -2219,7 +2219,7 @@ test('Housing reconciles crowded legacy plots and Tower Level 3 allows a second 
  f.store(owner.id,w=>{w.kingdom.towerLevel=3;});
  for(const houseId of ['home0','home1'])assert.equal((await cmd('computer.place',{houseId,cell:1})).status,200);
  assert.equal((await cmd('computer.place',{houseId:'home2',cell:1})).status,400);
- t.mock.timers.setTime(start+10_000);
+ t.mock.timers.setTime(start+100_000);
  for(const [houseId,resident] of [['home0','visitor:3'],['home1','visitor:4']])
   assert.equal((await cmd('computer.play',{houseId,resident,playing:true})).status,200);
  const active=(await f.wallet(owner)).kingdom.houses;
@@ -4056,10 +4056,10 @@ function addTowerTwoBuildings(kingdom,now){
  kingdom.houses[0].computer={level:1,cell:0,rotation:0,stored:0,work:0,since:now,playing:false};
 }
 
-test('Construction skips cost two gems per started ten seconds and stop charging on completion',()=>{
+test('Construction skips cost two gems per started 100 seconds and stop charging on completion',()=>{
  const now=100_000;
  assert.equal(towerSkipCost(null,now),0);
- for(const [left,price] of [[-1,0],[0,0],[1,2],[9999,2],[10_000,2],[10_001,4],[20_000,4],[30_000,6],[90_000,18]]){
+ for(const [left,price] of [[-1,0],[0,0],[1,2],[99_999,2],[100_000,2],[100_001,4],[200_000,4],[300_000,6],[900_000,18]]){
   assert.equal(towerSkipCost({endsAt:now+left},now),price);
  }
 });
@@ -4080,11 +4080,11 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  f.store(player.id,w=>{w.kingdom.mana=3000;});
  assert.equal((await command('house',{x:8,z:-7,rotation:0,expectedPrice:60_000})).status,400);
  const upgrade=await command('tower',{level:2}).then(r=>r.json());
- assert.deepEqual(upgrade.result.tower.construction,{level:3,startedAt:start,endsAt:start+240_000,price:180_000});
+ assert.deepEqual(upgrade.result.tower.construction,{level:3,startedAt:start,endsAt:start+2_400_000,price:180_000});
  assert.equal(upgrade.wallet.coins,45_000);
  assert.equal(upgrade.wallet.kingdom.mana,100);
  assert.equal((await command('tower.skip',{maxGems:48})).status,400);
- t.mock.timers.setTime(start+120_000);
+ t.mock.timers.setTime(start+1_200_000);
  const requestId=crypto.randomUUID();
  for(const result of await Promise.all([command('tower.skip',{maxGems:24},requestId),command('tower.skip',{maxGems:24},requestId)])){
   const {wallet,result:receipt}=await result.json();
@@ -4108,7 +4108,7 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  });
  const last=await (await command('tower',{level:3})).json();
  assert.equal(last.result.tower.construction.price,1_680_000);
- assert.equal(last.result.tower.construction.endsAt,start+540_000);
+ assert.equal(last.result.tower.construction.endsAt,start+5_400_000);
  assert.equal((await command('tower.skip',{maxGems:84})).status,200);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,4);
  const newLot=await command('house',{x:8,z:-7,rotation:.5,expectedPrice:60_000});
@@ -4135,14 +4135,14 @@ test('Level 3 houses wait for Tower Level 2, charge both resources once and keep
  for(const response of await Promise.all([command('house.upgrade',target,requestId),command('house.upgrade',target,requestId)])){
   assert.equal(response.status,200);
   const {wallet,result}=await response.json();
-  assert.deepEqual(result.house.construction,{level:3,startedAt:start,endsAt:start+30_000});
+  assert.deepEqual(result.house.construction,{level:3,startedAt:start,endsAt:start+300_000});
   assert.equal(wallet.coins,15_000);
   assert.equal(wallet.kingdom.mana,40);
   assert.equal(kingdomStats(wallet).stars,.32);
  }
  const readPlot=async()=>((await (await f.call('/api/players?player='+owner.id+'&view=kingdom',viewer)).json()).kingdom);
  assert.equal((await readPlot()).buildings[0].upgradeLevel,3);
- t.mock.timers.setTime(start+30_000);
+ t.mock.timers.setTime(start+300_000);
  const complete=await (await command('construction.finish')).json();
  assert.deepEqual(complete.result.houses,[house.id]);
  assert.equal(kingdomStats(complete.wallet).stars,.35);
@@ -4227,7 +4227,7 @@ test('Tree jobs persist across visits and clear independently by size without ch
  f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.kingdom={mana:900,removedTrees:['tree-64']};});
  const before=kingdomStats(await f.wallet(player)).trees;
  const jobs=[];
- for(const [price,duration] of [[500,20_000],[300,15_000],[100,10_000]]){
+ for(const [price,duration] of [[500,200_000],[300,150_000],[100,100_000]]){
   const {id}=before.find(tree=>tree.price===price);
   const request=crypto.randomUUID();
   for(let i=0;i<2;i++){
@@ -4239,7 +4239,7 @@ test('Tree jobs persist across visits and clear independently by size without ch
  const snapshot=await f.wallet(player);
  assert.equal(snapshot.kingdom.mana,0);
  assert.equal(snapshot.kingdom.treeClearings.length,3);
- for(const [elapsed,count] of [[9999,0],[10_000,1],[14_999,1],[15_000,2],[20_000,3]]){
+ for(const [elapsed,count] of [[99_990,0],[100_000,1],[149_990,1],[150_000,2],[200_000,3]]){
   t.mock.timers.setTime(start+elapsed);
   const gone=jobs.slice(3-count);
   const expected=before.filter(tree=>!gone.includes(tree.id));
@@ -4260,7 +4260,7 @@ test('Trees clear once and buildings move, store and restore without repurchasin
  const f=fixture(),player=await f.open();
  f.store(player.id,w=>{
   w.playerXp=playerXpAt(8);w.coins=100_000;
-  w.kingdom={mana:1000,towerLevel:2,forges:[{id:'forge',kind:'forge',rotation:0,level:2,x:8,z:7,collectedAt:start-5000}]};
+  w.kingdom={mana:1000,towerLevel:2,forges:[{id:'forge',kind:'forge',rotation:0,level:2,x:8,z:7,collectedAt:start-50_000}]};
  });
  const command=(action,args)=>f.command(player,'kingdom.'+action,args);
  const tree=kingdomStats(await f.wallet(player)).trees.find(item=>item.price===100);
@@ -4268,22 +4268,22 @@ test('Trees clear once and buildings move, store and restore without repurchasin
  assert.match((await command('house',{x:tree.x,z:tree.z,rotation:0}).then(r=>r.json())).error,/tree/i);
  const removed=await command('tree.clear',{id:tree.id}).then(r=>r.json());
  assert.equal(removed.wallet.kingdom.mana,900);
- assert.equal(removed.result.endsAt,start+10_000);
+ assert.equal(removed.result.endsAt,start+100_000);
  assert.ok(kingdomStats(removed.wallet).trees.some(item=>item.id===tree.id));
  assert.match((await command('tree.clear',{id:tree.id}).then(r=>r.json())).error,/already clearing/i);
  assert.equal((await command('tree.clear',{id:tree.id})).status,400);
  const stored=await command('building.store',{id:'forge'}).then(r=>r.json());
  assert.equal(stored.wallet.kingdom.forges.length,0);
  assert.equal(stored.wallet.kingdom.storage[0].storedMana,15);
- t.mock.timers.setTime(start+9999);
+ t.mock.timers.setTime(start+99_990);
  assert.match((await command('house',{x:tree.x,z:tree.z,rotation:0}).then(r=>r.json())).error,/tree/i);
- t.mock.timers.setTime(start+10_000);
+ t.mock.timers.setTime(start+100_000);
  const done=await command('construction.finish').then(r=>r.json());
  assert.deepEqual(done.wallet.kingdom.removedTrees,[tree.id]);
  assert.equal(done.wallet.kingdom.treeClearings,undefined);
  assert.ok(!kingdomStats(done.wallet).trees.some(item=>item.id===tree.id));
  assert.equal((await command('tree.clear',{id:tree.id})).status,400);
- t.mock.timers.setTime(start+50_000);
+ t.mock.timers.setTime(start+500_000);
  const back=await command('building.place',{id:'forge',mode:'restore',x:-8,z:7,rotation:1}).then(r=>r.json());
  assert.equal(back.wallet.kingdom.storage.length,0);
  assert.equal(back.wallet.coins,100_000);
@@ -4297,9 +4297,9 @@ test('Trees clear once and buildings move, store and restore without repurchasin
 test('Old Kingdom visiting windows become permanent arrivals',()=>{
  const start=1_795_000_000_000,house=id=>({id,x:0,z:7,rotation:0,builtAt:start});
  const first={kingdom:{houses:[house('first')]}};
- assert.equal(kingdomVisitors(first,start+59_999).discoveredVisitors.length,0);
+ assert.equal(kingdomVisitors(first,start+599_990).discoveredVisitors.length,0);
  const arrival=kingdomVisitors(first,start).visitorRefreshAt;
- assert.ok(arrival>=start+60_000&&arrival<=start+180_000);
+ assert.ok(arrival>=start+600_000&&arrival<=start+1_800_000);
  const arrived=kingdomVisitors(first,arrival);
  assert.equal(arrived.discoveredVisitors[0].eligible,true);
  assert.equal(arrived.discoveredVisitors[0].visiting,false);
@@ -4307,7 +4307,7 @@ test('Old Kingdom visiting windows become permanent arrivals',()=>{
  assert.equal(arrived.visitorRefreshAt,null);
  assert.deepEqual(kingdomVisitors(first,arrival+120_000),arrived);
  assert.deepEqual(kingdomVisitors(first,arrival+15*86_400_000),arrived);
- assert.ok(Array.from({length:20},(_,i)=>kingdomVisitors({kingdom:{houses:[house('plot-'+i),house('second')]}},start+179_999))
+ assert.ok(Array.from({length:20},(_,i)=>kingdomVisitors({kingdom:{houses:[house('plot-'+i),house('second')]}},start+1_799_990))
   .some(visit=>visit.discoveredVisitors.length===1));
 });
 
@@ -4320,16 +4320,16 @@ test('A visitor stays across saves and a restored house starts a fresh wait befo
  const spot={x:-8,z:7,rotation:1};
  const built=await (await command('house',spot)).json(),id=built.result.house.id;
  assert.equal(built.wallet.discoveredVisitors.length,0);
- assert.ok(built.wallet.visitorRefreshAt>=start+60_000&&built.wallet.visitorRefreshAt<=start+180_000);
- t.mock.timers.setTime(start+59_999);
+ assert.ok(built.wallet.visitorRefreshAt>=start+600_000&&built.wallet.visitorRefreshAt<=start+1_800_000);
+ t.mock.timers.setTime(start+599_990);
  assert.equal((await f.wallet(owner)).discoveredVisitors.length,0);
  assert.equal((await command('building.store',{id})).status,200);
- const later=start+6*60_000;
+ const later=start+60*60_000;
  t.mock.timers.setTime(later);
  assert.equal((await f.wallet(owner)).visitorRefreshAt,null);
  const restored=await (await command('building.place',{...spot,id,mode:'restore'})).json();
  const arrival=restored.wallet.visitorRefreshAt;
- assert.ok(arrival>=later+60_000&&arrival<=later+180_000);
+ assert.ok(arrival>=later+600_000&&arrival<=later+1_800_000);
  assert.equal(restored.wallet.discoveredVisitors.length,0);
  const readVisitors=async()=>((await (await f.call('/api/game?view=kingdom-visitors',owner)).json())['kingdom-visitors']);
  t.mock.timers.setTime(arrival-1);
@@ -4386,7 +4386,7 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
   assert.equal(wallet.kingdom.mana,1970);
  }
  assert.equal((await command('building.store',{id})).status,400);
- t.mock.timers.setTime(start+10_000);
+ t.mock.timers.setTime(start+100_000);
  const first=await (await command('construction.finish',{})).json();
  assert.deepEqual(first.result.defences,[id]);
  assert.equal(kingdomStats(first.wallet).stars,.03);
@@ -4404,13 +4404,13 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
  assert.equal((await command(spikeKind,{...spot,x:-8,z:-7})).status,400);
  const third=await command(spikeKind+'.upgrade',{id,level:2});
  assert.equal(third.status,200);
- t.mock.timers.setTime(start+30_000);
+ t.mock.timers.setTime(start+300_000);
  const middle=await (await command('construction.finish',{})).json(),plan=spikePlan(middle.wallet.kingdom.defences[0]);
  assert.deepEqual([plan.damage,plan.hp],[22,320]);
  assert.match((await (await command(spikeKind+'.upgrade',{id,level:3})).json()).error,/Tower Level 3/);
  f.store(owner.id,w=>{w.kingdom.towerLevel=3;});
  assert.equal((await command(spikeKind+'.upgrade',{id,level:3})).status,200);
- t.mock.timers.setTime(start+60_000);
+ t.mock.timers.setTime(start+600_000);
  const final=await (await command('construction.finish',{})).json(),max=spikePlan(final.wallet.kingdom.defences[0]);
  assert.deepEqual([max.level,max.hp,max.damage,max.next.towerLevel],[4,410,28,4]);
  assert.match((await (await command(spikeKind+'.upgrade',{id,level:4})).json()).error,/Tower Level 4/);
@@ -4424,7 +4424,7 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
  assert.equal(Object.hasOwn(kingdom,'hp'),false);
  f.store(owner.id,w=>{w.kingdom.towerLevel=4;w.coins=120_000;});
  assert.equal((await command(spikeKind+'.upgrade',{id,level:4})).status,200);
- t.mock.timers.setTime(start+105_000);
+ t.mock.timers.setTime(start+1_050_000);
  const upgraded=await (await command('construction.finish',{})).json(),top=spikePlan(upgraded.wallet.kingdom.defences[0]);
  assert.deepEqual([top.level,top.hp,top.damage,top.next],[5,520,spikeDamage[4],null]);
  assert.equal(kingdomStats(upgraded.wallet).stars,.08);
@@ -5204,7 +5204,7 @@ test('Difficulty badges use seven goals and only unique cards from their own Car
 
 test('Small Mana achievement boosts carry across collections',()=>{
  const wallet={achievementBonusBp:{mana:25},kingdom:{mana:0,forges:[{id:'forge',level:1,collectedAt:1000}]}};
- for(let i=1;i<=80;i++)collectForge(wallet,'forge',1000+i*5000);
+ for(let i=1;i<=80;i++)collectForge(wallet,'forge',1000+i*50000);
  assert.equal(wallet.kingdom.mana,401);
  assert.equal(wallet.kingdom.achievementManaRemainder,0);
 });
@@ -6084,24 +6084,24 @@ test('a computer counts only played time, breaks offline, preserves its replay a
  const act=(action,args={},key)=>f.command(p,'kingdom.'+action,{houseId,...args},key);
  const placed=await (await act('computer.place',{cell:0})).json();
  const site=placed.wallet.kingdom.houses[0].computer.construction;
- assert.equal(site.endsAt-site.startedAt,10_000);
+ assert.equal(site.endsAt-site.startedAt,100_000);
  assert.equal((await act('building.skip',{kind:'computer',id:houseId,startedAt:site.startedAt+1,maxGems:2})).status,400);
  const quote={kind:'computer',id:houseId,startedAt:site.startedAt,maxGems:2},skipId=crypto.randomUUID();
  assert.equal((await act('building.skip',{...quote,maxGems:1})).status,400);
  assert.equal((await f.wallet(p)).gems,4);
  await Promise.all([act('building.skip',quote,skipId),act('building.skip',quote,skipId)]);
  assert.equal((await f.wallet(p)).gems,2);
- // Put the saved next successful draw at the first played minute; use only ordinary player commands after this.
- f.store(p.id,w=>{w.kingdom.houses[0].computer.safeMs=60_000;});
+ // Put the saved next successful draw at the first ten-minute mark; use only ordinary player commands after this.
+ f.store(p.id,w=>{w.kingdom.houses[0].computer.safeMs=600_000;});
  const play=playing=>act('computer.play',{resident:'cube',playing});
- await play(true);t.mock.timers.setTime(start+25_000);await play(false);
- t.mock.timers.setTime(start+625_000);let saved=await f.wallet(p);
- assert.equal(saved.kingdom.houses[0].computer.safeMs,35_000);
+ await play(true);t.mock.timers.setTime(start+250_000);await play(false);
+ t.mock.timers.setTime(start+6_250_000);let saved=await f.wallet(p);
+ assert.equal(saved.kingdom.houses[0].computer.safeMs,350_000);
  await play(true);await play(true);
- t.mock.timers.setTime(start+660_000+3600_000);
+ t.mock.timers.setTime(start+6_600_000+3600_000);
  saved=await f.wallet(p);
  const pc=saved.kingdom.houses[0].computer,event=pc.broken;
- assert.equal(event.at,start+660_000);assert.ok(['keyboard','screen'].includes(event.damage));
+ assert.equal(event.at,start+6_600_000);assert.ok(['keyboard','screen'].includes(event.damage));
  assert.equal(event.resident,'cube');assert.equal(event.actor,'cube:01');assert.equal(pc.playing,false);
  assert.equal(pc.stored,1);assert.equal(pc.safeMs,0);
  assert.deepEqual((await f.wallet(p)).kingdom.houses[0].computer.broken,event);
@@ -6121,7 +6121,7 @@ test('extra legacy forges and campfires retain investment in storage and campfir
  const f=fixture(),p=await f.open();
  f.store(p.id,w=>{
   w.coins=100_000;w.playerXp=playerXpAt(15);w.gems=14;
-  w.kingdom={towerLevel:1,mana:900,forges:['f1','f2'].map((id,i)=>({id,kind:'forge',price:18_000,collectedAt:start-15_000,x:6,z:i?7:-7,rotation:0})),
+  w.kingdom={towerLevel:1,mana:900,forges:['f1','f2'].map((id,i)=>({id,kind:'forge',price:18_000,collectedAt:start-150_000,x:6,z:i?7:-7,rotation:0})),
    campfires:[{id:'c',kind:'campfire',price:2500,x:-7,z:7,rotation:0}]};
  });
  const cmd=(name,args)=>f.command(p,'kingdom.'+name,args);
@@ -6145,14 +6145,14 @@ test('extra legacy forges and campfires retain investment in storage and campfir
  assert.equal((await cmd('forge',{x:7,z:0,rotation:0})).status,400);
 });
 
-test('Computers bank three hours of Stars, stop, and return to play after collecting the full stash',async t=>{
- const start=Date.now(),period=3*60*60_000;
+test('Computers bank thirty hours of Stars, stop, and return to play after collecting the full stash',async t=>{
+ const start=Date.now(),period=30*60*60_000;
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),p=await f.open(),houseId='pc-house';
  f.store(p.id,w=>{
   w.playerXp=playerXpAt(8);
   w.kingdom={mana:200,...topResidentPlot(start,[{id:houseId,resident:'visitor:6',computer:{
-   level:2,cell:1,rotation:0,stored:0,work:0,since:start,safeMs:period+60_000
+   level:2,cell:1,rotation:0,stored:0,work:0,since:start,safeMs:period+600_000
   }}])};
  });
  const act=(action,args={},receipt)=>f.command(p,'kingdom.computer.'+action,{houseId,...args},receipt);
@@ -6163,7 +6163,7 @@ test('Computers bank three hours of Stars, stop, and return to play after collec
  t.mock.timers.setTime(start+4*period);
  const saved=(await f.wallet(p)).kingdom.houses[0];
  assert.equal(saved.computer.playing,false);assert.equal(saved.computer.waitingForClaim,true);
- assert.equal(saved.computer.safeMs,60_000);assert.equal(saved.computer.broken,undefined);
+ assert.equal(saved.computer.safeMs,600_000);assert.equal(saved.computer.broken,undefined);
  assert.equal(computerPlan(saved).stored,828);assert.equal(computerPlan(saved).full,true);
  assert.equal((await act('play',{resident:'visitor:6',playing:true})).status,400);
  const receipt=crypto.randomUUID();
@@ -6174,7 +6174,7 @@ test('Computers bank three hours of Stars, stop, and return to play after collec
   assert.equal(wallet.kingdom.houses[0].computer.playing,true);
   assert.equal(wallet.kingdom.houses[0].computer.waitingForClaim,undefined);
  }
- t.mock.timers.setTime(start+4*period+30_000);
+ t.mock.timers.setTime(start+4*period+300_000);
  assert.equal(computerPlan((await f.wallet(p)).kingdom.houses[0]).stored,2);
 });
 
@@ -6190,7 +6190,7 @@ test('nearby houses can start close together and move before a larger upgrade',a
   houses.push((await response.json()).result.house.id);
  }
  for(const id of houses)assert.equal((await cmd('house.upgrade',{id,level:1})).status,200);
- t.mock.timers.setTime(start+10_001);
+ t.mock.timers.setTime(start+100_010);
  await cmd('construction.finish',{});
  const before=await f.wallet(p);
  assert.deepEqual(before.kingdom.houses.map(h=>h.level),[2,2]);

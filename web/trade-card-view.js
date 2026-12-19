@@ -60,7 +60,7 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
   prints.slice(0,count).map(print=>'<li>'+escapeTrade(copyLabel(print.key))+' · Lv '+cardGrowth(print.training,card.difficulty).level+' · '+conditionNames[print.condition||0]+'</li>').join('')+'</ul></details>':'';
  const flags=cardQuantity(count);
  return '<article class="trade-card trade-listing">'+(controls?'<div class="trade-top-actions">'+controls+'</div>':'')+playableCard(card.paperCopies?.length?{...card,edition:editionOf(card.paperCopies[0].key)}:card,cover,{flags})+
-  '<div class="trade-card-main">'+(badges?'<div class="trade-badges">'+badges+'</div>':'')+'<small class="trade-card-role">'+escapeTrade(role)+(card.paperCopies?.[0]?.condition?' · '+conditionNames[card.paperCopies[0].condition]:'')+(Number.isSafeInteger(owned)?' · '+compactStat(owned)+' tradable':'')+'</small><dl>'+
+  '<div class="trade-card-main">'+(marketView?'<b class="trade-name">'+escapeTrade(card.row?.[1]||card.title||card.name)+'</b>':'')+(badges?'<div class="trade-badges">'+badges+'</div>':'')+'<small class="trade-card-role">'+escapeTrade(role)+(card.paperCopies?.[0]?.condition?' · '+conditionNames[card.paperCopies[0].condition]:'')+(Number.isSafeInteger(owned)?' · '+compactStat(owned)+' tradable':'')+'</small><dl>'+
   '<div><dt>'+(marketView?'Market value':count>1?'Copy total':'Trade value')+'</dt><dd>'+(marketView?tradeValue(market?.value):
    tradePoints(count?tradeBundleTotal([card]):tradeUnits(card)))+'</dd></div><div><dt>Demand</dt><dd>'+tradeDemand(market?.demand)+'</dd></div></dl>'+
   (locked?'<p class="trade-card-lock">'+escapeTrade(locked)+'</p>':'')+

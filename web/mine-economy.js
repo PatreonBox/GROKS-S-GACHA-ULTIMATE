@@ -1,3 +1,4 @@
+import {boost,weighted} from './plaza/rates.js';
 import {achievementBoost} from './achievement-boosts.js';
 import {gemBalance,gemTenths} from './card-economy.js';
 import {earnCoins,changeCoins,coinDivisor,coinLimit,coinPrice,roundCoins} from './coin-economy.js';
@@ -68,7 +69,7 @@ export function creditMineTaps(wallet,count){
  // Carry fractions of a tenth so eleven single taps pay the same as a batch.
  const credit=count*(coinDivisor+tapBonusTenths(wallet.mine))*10+(wallet.mineTapCarry||0);
  wallet.mineTapCarry=credit%11;
- return earnCoins(wallet,Math.floor(credit/11)/coinDivisor);
+ return earnCoins(wallet,Math.floor(credit/11)/coinDivisor,'tap');
 }
 const ownRequirement=(machine,count)=>'Own '+count+' '+(count===1?machine.name:machine.plural||machine.name+'s');
 
@@ -105,7 +106,7 @@ function baseMineRate(mine,boost,version){
 export function mineRate(mine,boost=0,version=mineProductionVersion){
  return baseMineRate(mine,boost,version)*(version<5?1:mineIncomeRatio);
 }
-export const mineWalletRate=wallet=>mineRate(wallet.mine,achievementBoost(wallet,'mine'))*((100+(wallet.clanBonus?.coins||0))/100);
+export const mineWalletRate=wallet=>boost(wallet,"mine")*mineRate(wallet.mine,achievementBoost(wallet,'mine'))*((100+(wallet.clanBonus?.coins||0))/100);
 export function mineUnlockProgress(mine){
  const machine=mineMachines.find(item=>!machineOwned(mine,item.id));
  if(!machine)return null;
@@ -154,9 +155,9 @@ export function mineEarnings(wallet,now=Date.now()){
  // Pay the already-started collection interval at its original rate once.
  const version=mineVersion(mine),periodMs=version<5?priorPeriodMs:currentPeriodMs;
  const rate=Math.round(baseMineRate(mine,achievementBoost(wallet,'mine'),version)*2*coinDivisor);
- const periods=Math.floor(elapsed/periodMs);
+ const productive=weighted(wallet,mine.collectedAt,elapsed),periods=Math.floor(productive/periodMs);
  const unitsPerRemainder=unitsPerTenth/1000;
- const partial=rate*(elapsed%periodMs)*(unitsPerTenth/periodMs)+Math.round((mine.remainder||0)*unitsPerRemainder);
+ const partial=rate*(productive%periodMs)*(unitsPerTenth/periodMs)+Math.round((mine.remainder||0)*unitsPerRemainder);
  const tenths=rate*periods+Math.floor(partial/unitsPerTenth);
  const extra=tenths*(wallet.clanBonus?.coins||0)+(mine.clanCarry||0);
  const coins=roundCoins(Math.min(coinLimit-wallet.coins,(tenths+Math.floor(extra/100))/coinDivisor));

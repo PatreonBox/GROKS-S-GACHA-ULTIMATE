@@ -141,7 +141,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
     next:next&&{...next,benefit:next.damage+' damage per shot · +0.01 Kingdom rating'}};
   }
   const level=building.level===2?2:1;
-  if(building.kind==='forge')return {level,construction:building.upgrade,unmet:plot.tower.level<forgeUpgrade.towerLevel?'Requires Tower Level 2.':'',next:level===1?{...forgeUpgrade,benefit:'3 Mana/s · 1,200 capacity'}:null};
+  if(building.kind==='forge')return {level,construction:building.upgrade,unmet:plot.tower.level<forgeUpgrade.towerLevel?'Requires Tower Level 2.':'',next:level===1?{...forgeUpgrade,benefit:'3 Mana/10s · 1,200 capacity'}:null};
   const plan=housePlan(building,clock());
   const expansion=plan.next&&!plan.construction?houseExpansionError(plot,building,plan.level+1):'';
   const unmet=building.computer?.construction?'Finish construction on the computer first.':
@@ -254,22 +254,22 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const {stored,capacity,rate}=forgePlan(building,now);
    full=stored>=capacity;unit='Mana';
    progress=stored/capacity;
-   const fraction=Math.max(0,now-(building.collectedAt??now))%1000;
-   remaining=Math.max(0,Math.ceil((capacity-stored)/rate)*1000-fraction);
-   ui.description.textContent=numberStored(stored,capacity)+' Mana stored · '+rate+' Mana/s'+(stored<forgeMinimum?' · Collect at '+forgeMinimum:'');
+   const fraction=Math.max(0,now-(building.collectedAt??now))%10000;
+   remaining=Math.max(0,Math.ceil((capacity-stored)/rate)*10000-fraction);
+   ui.description.textContent=numberStored(stored,capacity)+' Mana stored · '+rate+' Mana/10s'+(stored<forgeMinimum?' · Collect at '+forgeMinimum:'');
    ui.collectMana.hidden=stored<forgeMinimum;ui.collectMana.disabled=collecting.has(building.id);
    ui.collectMana.textContent='Collect '+amount(stored)+' mana';ui.collectMana.dataset.building=building.id;
   }else if(mine){
    const plan=gemMinePlan(building,now);
    full=plan.stored===plan.capacity;unit='gem';
    progress=full?1:plan.progress/gemMine.interval;remaining=gemMine.interval-plan.progress;
-   ui.description.textContent=numberStored(plan.stored,plan.capacity)+' gems stored · 1 gem every 5 min';
+   ui.description.textContent=numberStored(plan.stored,plan.capacity)+' gems stored · 1 gem every 50 min';
    ui.collectGems.hidden=!plan.stored;ui.collectGems.disabled=collecting.has(building.id);
    ui.collectGems.textContent='Collect '+plan.stored+(plan.stored===1?' gem':' gems');ui.collectGems.dataset.building=building.id;
   }else{
    unit='Star';progress=pc.full?1:pc.progress;remaining=pc.remainingMs;full=pc.full;
    const machine=home.computer,condition=machine.broken?'Damaged · ':machine.construction?'Building · ':'';
-   ui.description.textContent=condition+amount(pc.rate)+(pc.rate===1?' Star/min':' Stars/min')+' · '+amount(pc.stored)+' ready'+
+   ui.description.textContent=condition+amount(pc.rate)+(pc.rate===1?' Star/10 min':' Stars/10 min')+' · '+amount(pc.stored)+' ready'+
     (home.resident?' · Rage '+residentRage(wallet,home.resident,clock())+'%':'');
    ui.collectStars.disabled=!pc.stored||collecting.has(home.id);ui.collectStars.dataset.building=home.id;ui.collectStars.textContent='Collect '+amount(pc.stored)+(pc.stored===1?' Star':' Stars');
   }
@@ -515,7 +515,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }else if(plot.forges.some(forge=>forge.level===2&&pendingForges.has(forge.id))){
     const forge=plot.forges.find(item=>item.level===2&&pendingForges.has(item.id));
-    announce('Mana Forge Level 2 complete · 3 Mana/s',{id:buildingKey(forge)});
+    announce('Mana Forge Level 2 complete · 3 Mana/10s',{id:buildingKey(forge)});
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }else if(plot.defences.some(defence=>!defence.upgrade&&pendingDefences.has(defence.id))){
     const completed=plot.defences.filter(defence=>!defence.upgrade&&pendingDefences.has(defence.id));
@@ -821,9 +821,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.optionName.textContent=spec.name;
   ui.preview.setAttribute('aria-label',spec.name+' 3D preview');
   const house=buildingKind==='house',defence=buildingKind===spikeKind,fire=buildingKind===campfireKind;
-  const details=buildingKind==='computer'?[star,'1/min','A resident playing GD earns 1 Star per minute on a Level 1 computer. Choose a house to install it.']:
+  const details=buildingKind==='computer'?[star,'1/10 min','A resident playing GD earns 1 Star every 10 minutes on a Level 1 computer. Choose a house to install it.']:
    house?[star,'+0.3 rating','A home for your residents. Adds 0.3 to your Kingdom rating. Upgrade it to make room for more residents.']:
-   buildingKind==='forge'?[mana,'1/s · +'+forgeWelcomeMana+' now','Collect Mana from the forge. Earn '+forgeWelcomeMana+' Mana when you place it and 1 Mana per second afterward.']:
+   buildingKind==='forge'?[mana,'1/10s · +'+forgeWelcomeMana+' now','Collect Mana from the forge. Earn '+forgeWelcomeMana+' Mana when you place it and 1 Mana every 10 seconds afterward.']:
    defence?[spike,spikePlan({level:1}).damage+' damage','Each hit deals '+spikePlan({level:1}).damage+' damage. Adds 0.02 to your Kingdom rating.']:
    fire?[ico('fire'),'Night light','Lights your plot at night. Upgrade your campfire to change its appearance.']:
    [gem,'1 every '+gemMine.interval/60000+' min','Produces 1 gem every '+gemMine.interval/60000+' minutes. Collect before storage fills at '+gemMine.capacity+' gems.'];

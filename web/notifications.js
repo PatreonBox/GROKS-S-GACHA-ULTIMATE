@@ -10,6 +10,7 @@ const kindContent={
  'clan-update':['Clan updated','kingdom',(name,_,detail)=>name+' · '+detail],
  'clan-invite':['Clan invitation','kingdom',name=>name+' invited you. Review the invitation in Clans.'],
  'clan-viral':['Go viral complete','demonKey',name=>name+' earned you 30 Demon Keys and 60 diamonds.'],
+ 'clan-rhythm':['Rhythm Clan complete','demonKey',name=>name+' earned you 100 Demon Keys and 500 diamonds.'],
  'clan-relay':['Arcade relay complete','demonKey',name=>name+' earned you 40 Demon Keys and 80 diamonds.'],
  'clan-kick':['Removed from clan','lock',name=>'You were removed from '+name+'. You can join another clan after 48 hours.'],
  'clan-ban':['Banned from clan','lock',name=>'You cannot rejoin '+name+'. Other clans unlock after 48 hours.'],

@@ -4,7 +4,7 @@ import {houseResidentCapacity} from '../web/kingdom-house-layout.js';
 import {availableVisitorSlots,visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {kingdomCreators} from './kingdom-creator-catalog.mjs';
 
-const visitWindow=300_000;
+const visitWindow=3_000_000;
 function hash(value){
  let result=2166136261;
  for(const char of value)result=Math.imul(result^char.charCodeAt(0),16777619);
@@ -15,7 +15,7 @@ function firstArrival(seed,slot,start){
  for(let cycle=0;cycle<=5;cycle++){
   const key=seed+':'+slot+':'+cycle;
   if((slot===0&&cycle===0)||cycle===5||hash(key)%100<55)
-   return start+cycle*visitWindow+60_000+hash(key+':time')%120_001;
+   return start+cycle*visitWindow+600_000+hash(key+':time')%1_200_001;
  }
 }
 
