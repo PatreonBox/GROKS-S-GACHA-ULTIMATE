@@ -134,6 +134,7 @@ test('one announcement across concurrent starts and restarts, one scoped ping an
   const {db,guild,store}=fixture();
   await syncLikers(guild,store);
   const {posts,history}=announcements(guild);
+  guild.roles.cache.get('ping').name='📢・Announcement Pings';
   await Promise.all([announceLikers(guild,store),announceLikers(guild,roleStore(db))]);
   history.clear();
   await announceLikers(guild,roleStore(db));
@@ -166,5 +167,18 @@ test('no send when ping permission missing, no re-ping if Discord lost the respo
   await announceLikers(guild,roleStore(db));
   assert.equal(posts.length,1);
   assert.equal(store.announcement(guild.id).message,'post');
+  db.close();
+});
+
+test('never substitute sub-announcement or guess between two announcement ping roles',async()=>{
+  const {guild,store,db,cache}=fixture();
+  await syncLikers(guild,store);
+  const {posts}=announcements(guild);
+  cache.set('another',{id:'another',name:'Announcement Ping 🔔'});
+  await assert.rejects(announceLikers(guild,store),/exactly one/);
+  cache.delete('another');
+  cache.delete('ping');
+  await assert.rejects(announceLikers(guild,store),/exactly one/);
+  assert.equal(posts.length,0);
   db.close();
 });

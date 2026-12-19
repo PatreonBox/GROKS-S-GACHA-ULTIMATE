@@ -5,7 +5,7 @@ import {
   PermissionFlagsBits,
   RESTJSONErrorCodes,
 } from 'discord.js';
-import { findServerRole, findTextChannel, ServerSetupError } from './server-setup.js';
+import { findTextChannel, ServerSetupError } from './server-setup.js';
 
 export const notificationGroups = new Map([
   ['gdk:announcement', {
@@ -17,6 +17,25 @@ export const notificationGroups = new Map([
     label: 'Sub-Announcement Ping',
   }],
 ]);
+
+// A decorative symbol or plural spelling shouldn't change the notification audience.
+// Match the whole label, so "Sub-Announcement" never qualifies for the main ping.
+export function findPingRole(guild, group) {
+  const normalize = name => name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const root = normalize(group.roleName).replace(/ping$/, '');
+  const labels = new Set([root, root+'s'].flatMap(name => [name+'ping', name+'pings']));
+  const roles = [...guild.roles.cache.values()];
+  const main = roles.filter(r => !r.managed && labels.has(normalize(r.name)));
+  if (main.length === 1) return main[0];
+  if (!main.length) {
+    const plain = roles.filter(r => !r.managed && r.permissions?.bitfield === 0n &&
+      [root, root+'s'].includes(normalize(r.name)));
+    if (plain.length === 1) return plain[0];
+  }
+  const candidates = roles.filter(r => /announ|ping/.test(normalize(r.name))).map(r => r.name);
+  console.warn('Check announcement role names:', JSON.stringify(candidates));
+  throw new ServerSetupError('Set up exactly one role named “' + group.label + '”.');
+}
 
 export async function removeOldWelcomeNotificationPanel(guild) {
   const channel = guild.channels.cache.find((entry) =>
@@ -60,7 +79,7 @@ export async function runAnnouncement(interaction) {
   }
 
   const channel = findTextChannel(interaction.guild.channels.cache, 'announcements');
-  const role = findServerRole(interaction.guild, group.roleName);
+  const role = findPingRole(interaction.guild, group);
   if (!role.mentionable && !channel.permissionsFor(interaction.guild.members.me)?.has(PermissionFlagsBits.MentionEveryone)) {
     throw new ServerSetupError(`GDK AI needs permission to mention “${role.name}” in #announcements.`);
   }

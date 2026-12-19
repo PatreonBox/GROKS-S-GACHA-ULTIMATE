@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits as Permissions } from 'discord.js';
 import { gameMenu, games, requireGameRoles, showPickerId } from './liker-roles.js';
-import { notificationGroups } from './notifications.js';
-import { findServerRole, findTextChannel, ServerSetupError } from './server-setup.js';
+import { findPingRole, notificationGroups } from './notifications.js';
+import { findTextChannel, ServerSetupError } from './server-setup.js';
 
 export async function announceLikers(guild, store) {
   const receipt = store.announcement(guild.id);
   if (receipt?.message) return;
   requireGameRoles(guild);
   const channel = findTextChannel(guild.channels.cache, 'announcements');
-  const ping = findServerRole(guild, notificationGroups.get('gdk:announcement').roleName);
+  const ping = findPingRole(guild, notificationGroups.get('gdk:announcement'));
   const me = guild.members.me ?? await guild.members.fetchMe();
   const permissions = channel.permissionsFor(me);
   if (!permissions?.has([Permissions.ViewChannel, Permissions.ReadMessageHistory])) {
@@ -46,6 +46,6 @@ export async function announceLikers(guild, store) {
   if (!store.reserve(guild.id)) return;
   const message = await channel.send(payload);
   store.sent(guild.id, message.id);
-  console.log('GDK game announcement posted:', message.url, 'Announcement Ping:', message.mentions.roles.has(ping.id),
+  console.log('GDK game announcement posted:', message.url, ping.name, 'mentioned:', message.mentions.roles.has(ping.id),
     'options:', message.components[0]?.components[0]?.options?.length);
 }
