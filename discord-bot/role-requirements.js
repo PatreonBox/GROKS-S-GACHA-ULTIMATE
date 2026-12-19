@@ -76,7 +76,7 @@ function guidePayload(guild, requestedPage = 0) {
     .setAccentColor(0x24b7b0)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(guideTitle),
-      new TextDisplayBuilder().setContent('In #bot-cmds, use `/gdk roles` to pick your game Liker badges or `/gdk level` to check your chat level.'),
+      new TextDisplayBuilder().setContent('In #bot-cmds, use `/gdk roles` to select one game badge or `/gdk level` to check your chat level.'),
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(pages[page]));

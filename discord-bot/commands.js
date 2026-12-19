@@ -17,7 +17,7 @@ export const gdkCommand = new SlashCommandBuilder()
   .setDescription('GD Kingdom profiles, chat levels, and game links')
   .addSubcommand((command) => command
     .setName('roles')
-    .setDescription('Pick or remove your game Liker roles and badges'))
+    .setDescription('View or switch your one GDK game role'))
   .addSubcommand((command) => command
     .setName('ping')
     .setDescription('🟢 Check whether GDK AI is responding'))

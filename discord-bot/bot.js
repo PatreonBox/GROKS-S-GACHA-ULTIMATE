@@ -1,4 +1,5 @@
-import { pickerId, pickGames, syncLikers } from './liker-roles.js';
+import { oldPickerId, pickerId, pickGames, showPickerId, syncLikers } from './liker-roles.js';
+import { announceLikers } from './liker-announcement.js';
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits } from 'discord.js';
 import { syncChatHistory } from './chat-activity.js';
 import { ChatProgressStore } from './chat-progress.js';
@@ -94,8 +95,14 @@ client.once(Events.ClientReady, async (readyClient) => {
   try {
     const guild = await readyClient.guilds.fetch(guildId);
     tickets?.start(guild).catch((error) => console.error('Could not start support tickets.', describeError(error)));
-    if (chatProgress) syncLikers(guild, chatProgress.gameRoles).catch(error =>
-      console.error('Could not prepare game roles.', describeError(error)));
+    if (chatProgress) {
+      const store = chatProgress.gameRoles;
+      syncLikers(guild, store).then(async () => {
+        if (process.env.RAILWAY_VOLUME_MOUNT_PATH && guild.id === '1575128305231859732') {
+          await announceLikers(guild, store);
+        }
+      }).catch(error => console.error('Could not prepare game roles or announcement.', describeError(error)));
+    }
     const moderator = guild.roles.cache.find((role) => role.name.toLowerCase() === 'moderator');
     if (moderator && !moderator.permissions.has(PermissionFlagsBits.ModerateMembers)) {
       console.warn('The Moderator role needs Moderate Members or a /gdk-mod permission override in Discord Integrations.');
@@ -192,7 +199,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.guildId !== guildId || !interaction.inCachedGuild()) return;
 
   try {
-    if (interaction.isStringSelectMenu() && interaction.customId === pickerId) {
+    if ((interaction.isStringSelectMenu() && [pickerId, oldPickerId].includes(interaction.customId)) ||
+        (interaction.isButton() && interaction.customId === showPickerId)) {
       await pickGames(interaction, gameUrl.href);
     } else if (interaction.isChatInputCommand() && interaction.commandName === 'gdk') {
       await runGdkCommand(interaction, gameUrl.href, chatProgress);
