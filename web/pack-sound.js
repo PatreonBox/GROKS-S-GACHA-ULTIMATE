@@ -890,11 +890,11 @@ export function createPackSound(){
   const controls='button:not(:disabled),a[href],summary,select:not(:disabled),input[type=checkbox]:not(:disabled),input[type=radio]:not(:disabled)';
   const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,.runner-modal,.drill-modal,[data-tear],[data-drill-lane-sound],[aria-disabled="true"],[data-level-locked],[data-build-blocked]');
   let latestTap=0;
-  function navigationTap(){
+  function navigationTap(level=.55){
    const ticket=++latestTap,epoch=audioEpoch,loading=prepareGame('ui');
    const emit=()=>{
     if(ticket!==latestTap||epoch!==audioEpoch||!enabled||document.hidden||ctx?.state!=='running')return;
-    if(!playSample('ui',gameCues.uiTap[0],'navigation',{level:.55})&&buffer)emitClip(buffer,cues.select,'navigation',1,0,.5);
+    if(!playSample('ui',gameCues.uiTap[0],'navigation',{level})&&buffer)emitClip(buffer,cues.select,'navigation',1,0,level);
    };
    if(loading||resuming)Promise.all([loading,resuming]).then(emit);
    else emit();
@@ -921,7 +921,14 @@ export function createPackSound(){
   },true);
   document.addEventListener('click',event=>{
    unlock(event);if(inMinigame(event.target))return;
+   if(event.target.closest('.hs-room [data-strike],.hs-room [data-act="check-beat"]'))return;
    primeRewards();if(!enabled||!uiControl(event.target))return;
+   // Rhythm menus replace their buttons on selection. Sound the click on
+   // capture, before changing screens, and leave timed inputs to the game.
+   if(event.target.closest('.hs-room,.v13-portal,.v13-shop,.pz-screen [data-studio],.pz-screen [data-v13-shop]')){
+    navigationTap(.92);
+    return;
+   }
    if(event.target.closest('a[href^="#"],button[data-tab],.wallet-add')){
     navigationTap();
     return;

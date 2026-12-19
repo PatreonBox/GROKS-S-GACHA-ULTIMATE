@@ -9,8 +9,10 @@ const url='/api/game?view=plaza',room='/plaza/plaza-scene.js';
 const now=()=>performance.now()/1000;
 const keys=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyR']);
 const distance=(a,x,z)=>Math.hypot(a.x-x,a.z-z);
-import {send,studio} from './plaza-store.js';
+const stallNames=['Hammer Showdown','Cube Break','Rhythm Shop'];
+import {send,studio,plazaRoster} from './plaza-store.js';
 export async function mountPlaza(dialog,sound){
+ const roster=plazaRoster();
  const seat=crypto.randomUUID(),controller=new AbortController(),{signal}=controller;
  const on=(node,type,fn)=>node.addEventListener(type,fn,{signal});
  const q=sel=>dialog.querySelector(sel);
@@ -21,7 +23,7 @@ export async function mountPlaza(dialog,sound){
  },{once:true});
  let first,createScene;
  try{
-  [{createScene},first]=await Promise.all([import(room),send({op:'enter',seat},signal)]);
+  [{createScene},first]=await Promise.all([import(room),send({op:'enter',seat},signal,roster)]);
  }catch(e){cancel();throw e}
  if(signal.aborted||!dialog.open)return;
  dialog.innerHTML=`<canvas class="pz-view" aria-label="Kingdom Plaza. Tap the ground to walk, or use WASD or arrow keys. Space jumps."></canvas>
@@ -57,7 +59,7 @@ export async function mountPlaza(dialog,sound){
  let autoStall=-1,arrivedAt=0;
  let correctionX=0,correctionZ=0;
  let stickX=0,stickY=0,pointer=null,rejoin=false,connected=true,zone=-1;
- let musicOpen=false;
+ let musicOpen=false,sentX=self.x,sentZ=self.z;
  const settings=q('.pz-radio'),track=q('#pz-song'),volume=q('#pz-volume'),mute=q('[data-radio-mute]'),radioState=q('[data-radio-status]');
  const radio=new Audio();radio.loop=true;radio.preload='auto';
  const preference='gdk.plaza.radio.v1';
@@ -196,7 +198,7 @@ export async function mountPlaza(dialog,sound){
   const [x,z]=stalls[index];
   goTo(x,z+2);
   autoStall=index;
-  message('Walking to '+['Hammer Showdown','Cube Break','Rhythm Shop'][index]+'…',8);
+  message('Walking to '+stallNames[index]+'…',8);
  }
  const radar=miniMap(q('.pz-map'),goTo,signal);
  let trading=null;
@@ -217,19 +219,21 @@ export async function mountPlaza(dialog,sound){
  }
  function bubbles(result){
   const t=now();
+  self.cube=result.self.cube;self.seat=result.self.seat;
   peers=result.others.map(p=>({...p,lift:p.jump===null?undefined:t-p.jump/1000}));
   status();
  }
  bubbles(first);
  async function sync(){
   if(signal.aborted)return;
-  if(document.hidden||musicOpen){timer=setTimeout(sync,600);return}
+  if(document.hidden||(musicOpen&&self.x===sentX&&self.z===sentZ)){timer=setTimeout(sync,600);return}
   const entered=rejoin;
   const data={seat,op:entered?'enter':'sync',x:self.x,z:self.z,chat:queuedChat,jump:queuedJump};
   queuedChat=undefined;queuedJump=false;
   try{
-   const result=await send(data,signal);
+   const result=await send(data,signal,roster);
    if(signal.aborted)return;
+   sentX=data.x;sentZ=data.z;
    connected=true;rejoin=false;
    // Reconcile against the position sent, preserving input since the request.
    const gap=distance(result.self,data.x,data.z);
@@ -244,7 +248,9 @@ export async function mountPlaza(dialog,sound){
    if(signal.aborted)return;
    if([401,403,404].includes(e.code)){dialog.close();return}
    if(e.code===410)rejoin=true;
-   connected=false;peers=[];status();
+   // A transient network error shouldn't tear down every visible model.
+   if(!connected)peers=[];
+   connected=false;status();
   }
   timer=setTimeout(sync,connected?(down.size||path.length||pointer!==null||queuedChat||queuedJump?200:peers.length?380:2400):850);
  }
@@ -329,7 +335,7 @@ export async function mountPlaza(dialog,sound){
   const near=stalls.findIndex(([sx,sz])=>distance(self,sx,sz)<2.68);
   if(near!==zone){
    zone=near;
-   if(zone>=0&&autoStall===-1)message(['Hammer Showdown','Cube Break','Rhythm Shop'][zone]+' · Tap the sign or press R');
+   if(zone>=0&&autoStall===-1)message(stallNames[zone]+' · Tap the sign or press R');
   }
   // Keep the last approach frame visible, then use the same action as R exactly once.
   if(autoStall>=0&&!path.length){

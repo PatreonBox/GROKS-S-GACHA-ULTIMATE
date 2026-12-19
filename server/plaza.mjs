@@ -2,6 +2,7 @@ import {reject} from './game-http.mjs';
 import {requireUnbanned} from './ban-status.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {contribute} from './clan-quests.mjs';
+import {equippedCube} from '../web/cube-catalog.js';
 import {playerProgress} from '../web/player-progression.js';
 import {catalog,weights,byId,dayMs} from '../web/plaza/catalog.js';
 
@@ -82,7 +83,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
  requireUnbanned(row,now);
  const wallet=JSON.parse(row.wallet);
  if(playerProgress(wallet.playerXp||0).level<15)reject('Kingdom Plaza opens at level 15.',403);
- const user={id:row.id,kit:wallet.equippedCube,username:row.username||'',name:cleanText(row.display_name||row.username||'Player',40),clubId:row.clubId,clubName:row.clubName};
+ const user={id:row.id,username:row.username||'',name:cleanText(row.display_name||row.username||'Player',40),clubId:row.clubId,clubName:row.clubName};
  const {seat,mode,op}=data;
  const load=()=>JSON.parse(sql.prepare('SELECT account FROM game_rhythm WHERE player=?').get(user.id)?.account||'null')||{balance:0,paid:0,receipts:[]};
  const save=()=>sql.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(user.id,JSON.stringify(account));
@@ -93,8 +94,11 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
    if(!validSeat(seat))return invalidRequest();
    if(op==='leave'){if(person?.player===user.id)people.delete(seat);return ({})}
    if(op==='sync'&&(!people.has(seat)||person.player!==user.id))reject('Rejoin the Plaza.',410);
-   const p=person||{seat,player:user.id,name:user.name,username:user.username,x:0,z:4.6,kit:user.kit,palette:user.palette,seen:now};
+   const p=person||{seat,player:user.id,name:user.name,username:user.username,x:0,z:4.6,seen:now};
    if(p.player!==user.id)return invalidRequest();
+   // Check ownership on the player's own wallet. Only the public appearance travels.
+   const cube=equippedCube(wallet);
+   p.cube=cube.id;p.kit=cube.kit;p.palette=cube.palette;
    if(Number.isFinite(data.x)&&Number.isFinite(data.z)){
     p.x=Math.max(-29,Math.min(29,data.x));p.z=Math.max(-20,Math.min(20,data.z));
    }

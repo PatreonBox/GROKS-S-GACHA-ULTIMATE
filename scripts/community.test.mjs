@@ -1,3 +1,5 @@
+import {plazaRoster} from '../web/plaza/plaza-store.js';
+import {equippedCube} from '../web/cube-catalog.js';
 import {plazaRequest} from '../server/plaza.mjs';
 import {byId,catalog} from '../web/plaza/catalog.js';
 import {boost,weighted} from '../web/plaza/rates.js';
@@ -903,6 +905,38 @@ test('Kingdom Plaza authorizes level, isolates seats, caps tokens and excludes o
  const after=p('scores',{},start+dayMs);
  assert.equal(after.earned,0);assert.equal(after.balance,1800);
  assert.equal(after.paid,700);
+});
+
+test('Plaza visitors see the equipped model and palette through movement, recoloring and re-entry',t=>{
+ const {add,s}=world(t),a=add('Painter'),b=add('Viewer');
+ const painter=plazaPlayer(s,a),viewer=plazaPlayer(s,b),roster=plazaRoster();
+ const first=crypto.randomUUID(),second=crypto.randomUUID(),watch=crypto.randomUUID();
+ const w=a.wallet(),colors={primary:'#a37dfa',secondary:'#65ffcc',glow:'#ee1188',glowEnabled:true};
+ w.ownedCubes=['02','133'];w.equippedCube='02';w.cubeColors={'02':colors};
+ const save=()=>s.prepare('UPDATE game_profiles SET wallet=? WHERE player_id=?').run(JSON.stringify(w),a.id);
+ save();
+ const own=painter('enter',{seat:first,kit:'308',cube:'308',palette:{}});
+ const view=viewer('enter',{seat:watch});
+ const visible=view.others.find(p=>p.player===a.id);
+ assert.equal(visible.cube,'02');assert.equal(visible.kit,'107');
+ assert.deepEqual(visible.palette,colors);assert.equal(visible.ownedCubes,undefined);
+ const before=roster(view).others.find(p=>p.player===a.id);
+ assert.deepEqual(before.cube,plazaRoster()(own).self.cube);
+ assert.deepEqual(before.cube,equippedCube(w));
+ const see=()=>roster(viewer('sync',{seat:watch})).others.find(p=>p.player===a.id);
+ painter('sync',{seat:first,x:3,z:-2,cube:'01',palette:{}});
+ const moved=see();assert.equal(moved.x,3);assert.equal(moved.cube,before.cube);
+ colors.glowEnabled=false;colors.primary='#219cef';save();
+ painter('sync',{seat:first});
+ const tinted=see();assert.notEqual(tinted.seat,moved.seat);assert.deepEqual(tinted.cube.palette,colors);
+ w.equippedCube='133';save();painter('sync',{seat:first});assert.deepEqual(see().cube,equippedCube(w));
+ painter('enter',{seat:second});
+ assert.deepEqual(see().cube,equippedCube(w));
+ assert.throws(()=>painter('sync',{seat:first}));
+ const raw=viewer('sync',{seat:watch}).others.filter(p=>p.player===a.id);
+ assert.equal(raw.length,1);assert.equal(raw[0].seat,second);
+ painter('leave',{seat:second});assert.equal(see(),undefined);
+ viewer('leave',{seat:watch});
 });
 
 test('Rhythm Clan tracks only member runs and spending, issues one payout and shares one three-day shelf',t=>{
