@@ -4,7 +4,7 @@ export class ServerSetupError extends Error {}
 
 export function findTextChannel(channels, ...names) {
   for (const name of names) {
-    const matches = channels.filter((channel) => channel.name === name &&
+    const matches = channels.filter((channel) => channel?.name === name &&
       (channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement));
     if (matches.size > 1) {
       throw new ServerSetupError(`Keep one text channel named #${name}.`);
