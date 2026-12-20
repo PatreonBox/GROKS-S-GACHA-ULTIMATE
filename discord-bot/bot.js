@@ -1,4 +1,3 @@
-import { refreshReactions } from './reaction-refresh.js';
 import { oldPickerId, pickerId, pickGames, showPickerId, syncLikers } from './liker-roles.js';
 import { announceLikers } from './liker-announcement.js';
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits } from 'discord.js';
@@ -95,7 +94,6 @@ client.once(Events.ClientReady, async (readyClient) => {
 
   try {
     const guild = await readyClient.guilds.fetch(guildId);
-    refreshReactions(guild,process.env.RAILWAY_VOLUME_MOUNT_PATH).catch(e=>console.warn("[Reactions2] error",e.code||e.name));
     tickets?.start(guild).catch((error) => console.error('Could not start support tickets.', describeError(error)));
     if (chatProgress) {
       const store = chatProgress.gameRoles;
