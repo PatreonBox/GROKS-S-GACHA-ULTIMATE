@@ -196,3 +196,29 @@ dialog.rare-reveal[open]{
 @keyframes foil-pass{from{transform:translateX(-75%)}to{transform:translateX(75%)}}
 @keyframes foil-focus{0%,37%{opacity:0;scale:.45}89%{opacity:.83;scale:1}100%{opacity:.15;scale:1.16}}
 @keyframes foil-mote{from{opacity:0;transform:rotate(45deg) scale(.45)}30%{opacity:1}to{top:49%;opacity:.85;transform:rotate(135deg) scale(.6)}}
+
+.shared-print{display:flex;flex-direction:column;min-width:0;gap:8px}
+.shared-print [data-share-print],.rare-controls [data-rare-share]{
+ border:2px solid #bbf4ff;border-radius:9px;box-shadow:0 3px #031340,inset 0 -3px #003e9b70;
+ padding:6px 10px;color:white;background:linear-gradient(#38bdff,#0b8cfc 50%,#0076ea 50%,#095bd2);font-weight:800
+}
+.shared-print [data-share-print]{display:flex;min-width:0;align-items:center;justify-content:center;gap:6px;font-size:clamp(13px,1.1vw,16px);min-height:36px}
+.shared-print [data-share-print] :is(img,svg){width:19px;height:19px;object-fit:contain}
+.shared-print [data-share-print]:hover,.rare-controls [data-rare-share]:hover{filter:brightness(1.15)}
+dialog.pull-share{margin:auto;width:min(94vw,440px);max-height:94dvh;padding:16px;overflow:auto;color:#fff;background:linear-gradient(145deg,#243e78,#081a43);border:3px solid #99ecff;border-radius:20px;box-shadow:0 6px 0 5px #020a22;text-align:center;font:700 17px/1.3 Barlow,sans-serif}
+.pull-share::backdrop{background:#010516c4}
+.pull-share header,.pull-share section div{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.pull-share h2{margin:0;font:27px var(--game-font)}
+.pull-share [data-close]{background:#d72438;border:2px solid white;color:white;font:bold 27px/1 Arial;border-radius:50%;height:38px;width:38px;padding:0}
+.pull-share>img{width:100%;margin-top:14px;border-radius:10px;aspect-ratio:1200 / 630}
+.pull-share p{margin:14px 0;color:#a6ff84}
+.pull-share input{width:100%;padding:10px;color:white;border:1px solid #7194bc;background:#08122a;border-radius:7px;font:16px Barlow,sans-serif}
+.pull-share section div{margin:12px 0;flex-wrap:wrap}
+.pull-share section div>*{flex:auto;font:700 16px Barlow,sans-serif;min-height:40px;padding:9px}
+.pull-share small{display:block;color:#bfdbff}
+.pull-share [data-remove]{background:none;border:none;text-decoration:underline;color:#ffbaba;font:600 14px Barlow,sans-serif;margin-top:6px;padding:8px}
+.pull-share [hidden]{display:none}
+@media(max-width:520px){
+ .rare-controls:has([data-rare-share]) button{min-width:0;padding-inline:9px;font-size:14px}
+ .rare-controls:has([data-rare-share]) .primary{min-width:78px}
+}

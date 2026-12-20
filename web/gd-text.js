@@ -1,7 +1,7 @@
-const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!';
-const columns = 8;
+export const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!';
+export const columns = 8;
 const rows = Math.ceil(characters.length / columns);
-const palettes = {
+export const palettes = {
  white: {
   cellWidth: 116, cellHeight: 114,
   widths: [108, 100, 104, 99, 94, 93, 105, 107, 61, 74, 102, 90, 113, 98, 107, 103, 107, 103, 98, 100, 102, 106, 113, 105, 104, 94, 97, 80, 96, 95, 107, 93, 98, 95, 91, 98, 60]

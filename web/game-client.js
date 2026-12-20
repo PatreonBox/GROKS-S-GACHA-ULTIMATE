@@ -135,6 +135,11 @@ export async function gameRead(view,params={},signal) {
  return data[view==='gacha-activity'?'activity':view];
 }
 
+export function changePullLink(opening,draw,remove){
+ return exchange('/api/game?view=pull-link',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({opening,draw,remove}),signal:AbortSignal.timeout(10000)});
+}
+
 async function submit(url,body) {
  const options = {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
  if(['pack.buy','demon.pull','admin.gacha.open','daily.reward.claim'].includes(body.action))options.keepalive=true;

@@ -17,7 +17,9 @@ import {ico} from './icons.js';
 import {collectibleFront,frameTint,cardQuantity} from './card-frame.js';
 import {firstCardSerial} from './card-serials.js';
 import {protectedChestRarity} from './chest-motion.js';
-import {playRareReveal,prepareRareReveal,rareTiers,revealTier} from './rare-reveal.js';
+import {pullTier,shareablePull} from './pull-rules.js';
+import {sharePull} from './pull-share.js';
+import {playRareReveal,prepareRareReveal} from './rare-reveal.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {antimatterPercent,holoPercent,bestFinish,finishClass,finishLabels} from './card-finishes.js';
 import {findRemix} from './remixes.js';
@@ -888,7 +890,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    starter:!!pull.starter,protectedDraws:hasProtectedDraw(pull,index),
    shouldPlayCutscene:i=>automaticRevealTier(hand[i]),
    onCard:async (i,source,cinematic)=>{
-    const item=hand[i],scene=cinematic&&openRare(item,{source});
+    const item=hand[i],scene=cinematic&&openRare(item,{source,pull});
     if(scene){opening.seenRare.add(item.drawIndex);await scene.done}
     else landPull(item,i,0);
     seenCards.add(item.drawIndex);
@@ -914,7 +916,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(skip){
    if(pull.starter||hasProtectedDraw(pull,index))return;
    const best=unopenedChestCards(pull,index).find(item=>{const tier=automaticRevealTier(item);return tier&&!tier.buildup&&!opening.seenCards.has(item.drawIndex)});
-   if(best&&!opening.seenRare.has(best.drawIndex))await openRare(best)?.done;
+   if(best&&!opening.seenRare.has(best.drawIndex))await openRare(best,{pull})?.done;
   }
   if(opening!==chestRun)return;
   closeChest();showPullResults(pull);
@@ -952,19 +954,17 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   return pull.rows.some((row,i)=>i>=offset&&!seen?.has(i)&&protectedChestRarity(cardRarity(row,row[10]).id));
  }
  function automaticRevealTier(item){
-  const tier=revealTier(item.rollPercent??item.percent,wallet?.rareRevealMinimum);
-  if(!protectedItem(item)||tier&&!tier.buildup)return tier;
-  const rarity=cardRarity(item.row,item.row[10]).id;
-  return rareTiers[rarity==='secret'?3:rarity==='divine'?4:5];
+  return pullTier(item,wallet?.rareRevealMinimum);
  }
  function rarestHighlight(pull){
   return pullCards(pull).find(item=>{const tier=automaticRevealTier(item);return tier&&!tier.buildup});
  }
- function openRare(item,{source,skipAll}={}){
+ function openRare(item,{source,skipAll,pull}={}){
   const tier=automaticRevealTier(item);
   if(!tier||tier.buildup)return null;
   activeRare?.scene.close();sound.stop({finishEffects:true});
   const scene=playRareReveal({
+   onShare:shareablePull(pull,item)?()=>sharePull(pull,item):null,
    tier,protectedReveal:protectedItem(item),mystery:isMystery(item),levelId:item.row[0],difficulty:item.row[6],rank:item.row[10]||0,finish:item.finish,source,onReveal:()=>discover([item]),
    cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
    title:item.row[1],odds:formatDrawOdds(item.rollPercent??item.percent),oddsLabel:rollScope(item)+' · '+
@@ -1077,11 +1077,19 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   let page=0;
   function showPage(){
    const pageCards=entries.slice(page*pageSize,(page+1)*pageSize);
-   grid.innerHTML=pageCards.map((item,i)=>card(item.row,{index:i,bonus:item.bonus,fresh:item.fresh,
-    finish:item.finish,serial:item.serial,drawChance:item})).join('');
+   grid.innerHTML=pageCards.map((item,i)=>{
+    const print=card(item.row,{index:i,bonus:item.bonus,fresh:item.fresh,finish:item.finish,serial:item.serial,drawChance:item});
+    return shareablePull(last,item)?'<div class="shared-print">'+print+
+     '<button type="button" data-share-print="'+i+'" aria-label="Share pull · '+enc(item.row[1])+'">'+
+     ico('copy')+gdText('Share pull')+'</button></div>':print;
+   }).join('');
+   for(const button of grid.querySelectorAll('[data-share-print]')){
+    button.onclick=()=>sharePull(last,pageCards[Number(button.dataset.sharePrint)]);
+   }
+   const prints=grid.querySelectorAll('[data-card]');
    if(!historyEntry&&discoveryOpening?.id===last.id){
     pageCards.forEach((item,i)=>{
-     if(item.fresh&&!discoveryOpening.seen.has(item.drawIndex))grid.children[i].dataset.discoveryFlash='';
+     if(item.fresh&&!discoveryOpening.seen.has(item.drawIndex))prints[i].dataset.discoveryFlash='';
     });
     discover(pageCards);
    }
@@ -1094,7 +1102,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    function changePage(step){
     page+=step;
     showPage();
-    grid.firstElementChild?.focus({preventScroll:true});
+    grid.querySelector('[data-card]')?.focus({preventScroll:true});
     grid.scrollIntoView({block:'start'});
    }
    previous.onclick=()=>changePage(-1);

@@ -65,6 +65,7 @@ import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
 import {archivedMergeRequest,mergeHistory,recordMerge} from './merge-history.mjs';
+import {publishPull} from './pull-links.mjs';
 import {gachaHistory,recordGachaOpening} from './gacha-history.mjs';
 import {announceGachaOpening,gachaAnnouncements,removeGachaAnnouncements} from './gacha-announcements.mjs';
 import {activeBan,banResponse,requireUnbanned,unbannedSql} from './ban-status.mjs';
@@ -713,6 +714,11 @@ export function gameRoutes(readJson,hasArt){
    }
    if(isTransfer&&!account.browserSaveTransfer)reject('Browser save imports are closed. Use your online save.',403);
    const session=await identity(request,db,initial,owner);
+   if(url.pathname==='/api/game'&&view==='pull-link'){
+    if(request.method!=='POST')reject('Choose a pull to share.',405);
+    if(!session.signedIn)reject('Sign in to share your pull.',401);
+    return json(publishPull(db,session.owner,await readBody(request,512)));
+   }
    if(url.pathname==='/api/game'&&view==='plaza'){
     if(!session.signedIn)reject('Sign in to visit Kingdom Plaza.',401);
     if(request.method!=='POST')reject('Choose a Plaza action.',405);

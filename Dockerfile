@@ -12,12 +12,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/package.json ./
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules/@napi-rs ./node_modules/@napi-rs
 COPY --from=build /app/server/runtime.mjs /app/server/sqlite.mjs \
  /app/server/discord.mjs /app/dist/server/referrals.mjs /app/dist/server/game-notifications.mjs /app/server/discord-roles.mjs /app/server/bug-reports.mjs \
  /app/server/private-testers.mjs /app/server/ban-status.mjs /app/server/game-http.mjs /app/server/account-deletion.mjs ./server/
 COPY drizzle ./drizzle
 # Exercise the shipped archive and an external media range before deployment.
-RUN node --input-type=module -e "await import('./server/discord.mjs'); await import('./server/game-notifications.mjs'); \
+RUN node --input-type=module -e "await import('@napi-rs/canvas'); await import('./server/discord.mjs'); await import('./server/game-notifications.mjs'); \
  const {default:app}=await import('./dist/server/index.js'); const {brotliDecompressSync}=await import('node:zlib'); \
  const page=await app.fetch(new Request('https://local.invalid/index.html')); \
  if(!page.ok||!brotliDecompressSync(await page.arrayBuffer()).includes('importmap'))throw Error('Missing game page'); \

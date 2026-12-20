@@ -148,7 +148,10 @@ export function bindTurntable(stage,item='pack',onTurn){
  stage.querySelector('[data-reset-view]').onclick=reset;
  reset();
  if(item==='card'){
-  const stop=startCardTurntable(model,angle=>rotate(angle,0,true));
+  const flip=stage.querySelector('[data-turn]');
+  if(flip)flip.onclick=()=>rotate(Math.round(yaw/180)*180+180,0);
+  // Shared cards stay readable until the viewer chooses to flip or drag.
+  const stop=startCardTurntable(model,angle=>rotate(flip?12*Math.sin(angle*Math.PI/90):angle,0,true));
   for(const event of ['pointerdown','keydown','click'])stage.addEventListener(event,stop,{capture:true,once:true});
  }
 }

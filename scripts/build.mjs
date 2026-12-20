@@ -193,10 +193,12 @@ const fullSong='release-something-different.mp3';
 fs.writeFileSync('dist/music/'+fullSong,Buffer.concat([0,1].map(i=>fs.readFileSync('audio-source/something-different.mp3.part'+i))));
 musicFile('/arcade-audio/music/'+fullSong,types['.mp3'],fullSong);
 fs.closeSync(archive);
+await build({entryPoints:['server/pull-poster.mjs'],bundle:true,platform:'node',target:'node24',format:'esm',external:['@napi-rs/canvas'],outfile:'dist/server/pull-poster.mjs'});
 const entry=`
 import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
+import {pullResponse} from './server/pull-links.mjs';
 import {gameRoutes} from './server/game.mjs';
 import {chessAssetAllowed} from './server/ghess-access.mjs';
 export {launchFilm} from './server/launch-film.mjs';
@@ -222,6 +224,12 @@ export const settleKrillion=db=>sweepRooms(db,catalogReader);
 const game=gameRoutes(catalogReader, id=>Object.hasOwn(assets,'/assets/shots/'+id+'.webp')||Object.hasOwn(assets,'/assets/shots/'+id+'.avif'));
 export default {async fetch(request,env){
  const u=new URL(request.url);
+ if(u.pathname.startsWith('/pull/')){
+  const local=path=>assets[path]||assets[path.replace(/\\.webp$/,'.avif')];
+  const read=async path=>new Uint8Array(await (await assetBlob(local(path))).arrayBuffer());
+  read.has=path=>Boolean(local(path));
+  return pullResponse(request,env?.DB,read);
+ }
  if(['/api/game','/api/game/transfer','/api/game/report','/api/players','/api/krillion','/api/pvp','/api/social','/api/trades','/api/admin/players','/api/admin/playtest','/api/discord/profile'].includes(u.pathname))return game(request,env);
  if(u.pathname.startsWith('/api/'))return api(request);
  const path=u.pathname==='/'?'/index.html':u.pathname;
@@ -263,7 +271,7 @@ await build({entryPoints:['server/ghess-ai.mjs'],bundle:true,platform:'node',for
 // The single-threaded code and network also power the three strongest ranked bots.
 for(const ext of ['js','wasm'])fs.copyFileSync('node_modules/stockfish/src/stockfish-18-lite-single.'+ext,
  'dist/server/ghess-stockfish.'+(ext==='js'?'cjs':ext));
-const releaseHash=createHash('sha256').update(fs.readFileSync('dist/server/ghess-ai.mjs')).update(worker).update(fs.readFileSync('server/runtime.mjs'));
+const releaseHash=createHash('sha256').update(fs.readFileSync('dist/server/ghess-ai.mjs')).update(worker).update(fs.readFileSync('dist/server/pull-poster.mjs')).update(fs.readFileSync('server/runtime.mjs'));
 for(const name of fs.readdirSync('drizzle').filter(name=>name.endsWith('.sql')).sort())releaseHash.update(name).update(fs.readFileSync('drizzle/'+name));
 fs.writeFileSync('dist/server/version',releaseHash.digest('hex').slice(0,20));
 console.log('Bundled '+Object.keys(assets).length+' routes.');

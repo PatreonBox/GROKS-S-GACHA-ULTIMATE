@@ -72,7 +72,7 @@ function matchOpeningCard(dialog,source){
  }
 }
 
-export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',mystery,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal,protectedReveal=false}){
+export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',mystery,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal,onShare,protectedReveal=false}){
  const effect=rareTiers.indexOf(tier),reduce=reducedMotion()||!Element.prototype.animate;
  const print={id:levelId,difficulty,rank,finish},rarity=cardRarity(print,rank);
  const track=rareLevelTrack(levelId),src=track?.src,bed=bedSource(tier);
@@ -94,6 +94,7 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',m
    '<span class="rare-track"><span></span></span>')+'</div>':'')+
   '<div class="rare-controls">'+
   (skipAll&&!protectedReveal?'<button type="button" class="outline" data-rare-all>Skip opening</button>':'')+
+  (onShare?'<button type="button" data-rare-share hidden>Share pull</button>':'')+
   '<button type="button" class="outline" data-rare-mute></button>'+
   '<button type="button" class="primary" data-rare-close'+(protectedReveal&&!reduce?' hidden disabled':'')+'>'+((reduce||protectedReveal)?'Next':'Reveal now')+'</button></div></div>';
  const deck=dialog.querySelector('.rare-deck'),button=dialog.querySelector('[data-rare-close]'),announce=dialog.querySelector('.rare-live');
@@ -107,7 +108,10 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',m
    license.title='Excerpt of '+track.title;
   }
  }
- const art=deck.querySelector('.scene-shot'),hero=dialog.querySelector('.rare-hero');
+ const share=dialog.querySelector('[data-rare-share]');
+ let linkDialog;
+ if(share)share.onclick=()=>{linkDialog=onShare()};
+ const art=deck.querySelector('.scene-shot,[data-card-artwork]'),hero=dialog.querySelector('.rare-hero');
  function setBackdrop(){hero.src=art.currentSrc||art.src}
  hero.addEventListener('load',()=>hero.classList.add('ready'),{once:true});
  if(art?.complete&&art.naturalWidth)setBackdrop();
@@ -126,6 +130,7 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',m
   clearTimeout(impact);animation?.cancel();sound.stopScore();sound.stopCardFaces({finishEffects:true});
   canvas.removeEventListener('webglcontextlost',disposeWorld);disposeWorld();
   document.removeEventListener('visibilitychange',visibilityChanged);window.removeEventListener('pagehide',close);
+  linkDialog?.close();
   if(dialog.open)dialog.close();
   dialog.remove();
   if(prior?.isConnected)prior.focus({preventScroll:true});
@@ -171,6 +176,7 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',m
   shownAt=performance.now();
   dialog.dataset.revealed='true';button.textContent='Next';announce.textContent=title+' · '+odds;
   deck.querySelector('.level-card')?.setAttribute('data-foil-revealed','');
+  if(share)share.hidden=false;
   onReveal?.();
   sound.playCardFace(difficulty);sound.playCardFinish(finish);
   playTrack();
