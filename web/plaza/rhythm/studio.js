@@ -1,4 +1,5 @@
-import {timingGrade,swingPlank,swingCell,rhythmAccuracy,rhythmGrade,levelRules,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
+import {ashley,hammerBeat as ashDt,woods as wood,createHammerPhrases,percussionBuffer} from './hammer-endless.js';
+import {timingGrade,rhythmAccuracy,rhythmGrade,levelRules,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
 import {oceanStage,makeCargo,breaker,oceanCamera} from './ocean.js';
 import {gdText} from '../../gd-text.js';
 import {studio} from '.././plaza-store.js';
@@ -73,7 +74,8 @@ export function openStudio(booth,parent,cube=starterCube){
  const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('gdk.plaza.'+key))??def}catch{return def}};
  const save=(key,value)=>{try{localStorage.setItem('gdk.plaza.'+key,JSON.stringify(value))}catch{}};
  const titles={tidal:'Tidal Wave',hell:'Rhythm Hell',fixed:'Supermarket Boarding',endless:'Endless',punch:'Cube Break'};
- const wood=[['Pine','Full beats','#ffdd96',1],['Cedar','Half beats','#ff916c',1.06],['Maple','Offbeats','#ffd15a',1.15],['Walnut','Triplets','#d4a9ff',.86],['Jade','Swing','#61ffdd',1.28]];
+ let hammerPhrase;
+ const percussion=new Map();
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let quiet=read('steady',reduced)===true;
  let mode=booth==='punch'?'tidal':'fixed',page='lobby',raf=0,ready=false,failed=false,loadError='';
@@ -137,7 +139,7 @@ export function openStudio(booth,parent,cube=starterCube){
   const info=wave?'Tap when an object reaches your glove. Hold on the low tone. Release on the high chime as the shard lands.':
    hell?'Listen, then echo each note with a tap. Alternate F and J for fast rolls. Reach 80% to clear.':
    mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold on the low tone and release when the shard lands.':
-   endless?'Ashley Wave Trials · 164 BPM · 5 hearts. Tap as each nail reaches the hammer.':
+   endless?'Ashley Wave Trials · 164 BPM. Tap when each nail reaches the hammer.':
    'Tap at the hammer face. Finish all 95 nails and hit 80% accuracy to earn tokens.';
   overlay.innerHTML=`<section class="hs-card hs-selection">
    <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown',punch?'':'on')}${action('punch','Cube Break',punch?'on':'')}</div>
@@ -152,7 +154,9 @@ export function openStudio(booth,parent,cube=starterCube){
     </section>`:`<h2>${title(punch?'Cube Break':'Hammer Showdown')}</h2>`}
    ${wave?`<div class="hs-deck hs-difficulties" role="group" aria-label="Difficulty">${difficulties.map((d,i)=>`<button data-act="${d}" aria-pressed="${difficulty===d}">${gdText(['Easy','Normal','Hard'][i])}</button>`).join('')}</div>`:''}
    <p>${info}</p>
-   ${endless?'<div class="hs-wood">'+wood.map(([name,beat,c])=>`<span><b style="color:${c}">${name}</b> ${beat}${name==='Jade'?' · After 300 hits':''}</span>`).join('')+'</div>':''}
+   ${endless?`<div class="hs-wood" aria-label="Plank rhythms">
+    ${wood.map(w=>`<span style="--grain:${w.color}"><b>${w.name}</b> <i>${w.beat}</i>${w.unlock?` <em>${w.unlock} nails</em>`:''}</span>`).join('')}
+   </div>`:''}
    ${mode==='punch'?'<div class="hs-deck" role="group" aria-label="Cube Break soundtrack">'+mixButton('lofi','Lo-fi')+mixButton('funk','Funk Pop')+'</div>':''}
    ${!timed()?'<div class="hs-costs"><img src="/card-art/heart.webp" alt="Heart loss"> 5 hearts · Early or late −0.1 <span>Miss or extra −0.5</span></div>':''}
    <div data-runs></div>
@@ -322,8 +326,7 @@ export function openStudio(booth,parent,cube=starterCube){
 
 
  const bank={"tracks":{"velvet":{"bpm":80,"beats":112},"chill":{"bpm":85.575,"beats":112},"freestyle":{"bpm":92,"beats":112},"mountain":{"bpm":117,"beats":112},"pop":{"bpm":130,"beats":112},"drums":{"bpm":132,"beats":112},"dance":{"bpm":120,"beats":32}},"clips":{"punch0":[0.0,0.39],"punch1":[0.4525,0.39],"punch2":[0.905,0.39],"punch3":[1.3575,0.39],"ice0":[1.81,0.91],"ice1":[2.7825,0.91],"ice2":[3.755,0.91],"ice3":[4.7275,0.91],"ice4":[5.7,0.91],"cue0":[6.6725,0.165],"finish0":[6.9,1.86],"wood0":[8.8225,0.87]}};
- const ashley={bpm:164,phase:.024,loopBeat:16,endBeat:344};
- const ashDt=60/ashley.bpm,ashIn=ashley.phase+ashley.loopBeat*ashDt,ashOut=ashley.phase+ashley.endBeat*ashDt;
+ const ashIn=ashley.phase+ashley.loopBeat*ashDt,ashOut=ashley.phase+ashley.endBeat*ashDt;
  const playlists={lofi:['velvet','chill','freestyle'],funk:['dance','mountain','pop','drums']};
  const trackLabels={ashley:'Ashley Wave Trials',dance:'Dance',mountain:'Mountain',pop:'Loop Beat',drums:'Percussion',velvet:'Lo-fi Loop',chill:'Chill Beat',freestyle:'Freestyle'};
  let style=read('mix','funk')==='lofi'?'lofi':'funk';
@@ -413,6 +416,7 @@ export function openStudio(booth,parent,cube=starterCube){
  function sample(key,when,rate=1){soundAt(clips.get(key),when,rate)}
  function resetDeck(){
   segments=[];section=0;burst=[];iceCount=punchCount=0;
+  if(mode==='endless')hammerPhrase=createHammerPhrases();
   extend(0);
  }
  function nextSegment(){
@@ -489,54 +493,27 @@ export function openStudio(booth,parent,cube=starterCube){
  }
  // Each eight-beat phrase shares the MP3's measured grid, including the exact loop boundary.
  function nailBar(s,base){
-  const bar=s.from+base,lap=s.lap,phrase=bar/8,at=s.t+base*ashDt;
-  const high=bar>=48&&bar<112||bar>=184&&bar<312;
-  const rest=bar>=312||bar>=112&&bar<144;
-  const stage=++chartEnd,hard=Math.min(4,lap+Math.floor(at/65));
-  function plank(kind,start,pattern){
-   let first=0;
-   for(let i=0;i<pattern.length;i++){
-    const t=at+(start+pattern[i])*ashDt;
-    if(!i)first=t;
-    const n={t,wood:kind,stage,dt:ashDt,finish:high&&bar%32===24&&i===pattern.length-1};
-    const prev=notes.at(-1);
+  const at=s.t+base*ashDt,stage=++chartEnd;
+  for(const {kind,beats} of hammerPhrase(s.from+base,s.lap,at,tally.good)){
+   const material=wood[kind],first=at+beats[0]*ashDt;
+   for(const beat of beats){
+    const t=at+beat*ashDt,prev=notes.at(-1);
+    const n={t,wood:kind,stage,dt:ashDt};
     if(prev&&t-prev.t<.25)n.dense=prev.dense=true;
     notes.push(n);
+    if(material.unlock){
+     const accent=material.accent(beat),key=2*kind+Number(accent);
+     if(!percussion.has(key))percussion.set(key,percussionBuffer(ac,material,accent));
+     cues.push({t,at:t,count:1,gap:0,stroke:percussion.get(key),rate:material.pitch(beat)});
+    }
    }
-   boards.push({from:first-.081,to:notes.at(-1).t+.081,wood:kind});
+   boards.push({from:first-.081,to:notes.at(-1).t+.081,wood:kind,at,beats});
   }
-  // Alternate two long-short pairs with a straight answer. Only schedule future planks.
-  if(!rest&&swingPlank(mode,tally.good,stage,tally.swingStage)){
-   tally.swingStage=stage;
-   plank(4,0,swingCell);plank(0,4,[0,1,2,3]);return;
-  }
-  if(!bar){plank(0,4,[0,2]);return}
-  if(bar===8){plank(0,0,[0,2,4,6]);return}
-  if(bar===16&&!lap){plank(0,0,[0,1,2,3]);plank(2,4,[.5,1.5,2.5]);return}
-  const cells=[
-   [0,1,2,3],[0,.5,1,1.5,2.5,3],[.5,1.5,2.5,3.5],[0,2/3,4/3,2,8/3,10/3]
-  ];
-  const motif=rest?[0,2,0,0]:high?[0,1,0,2,3,0,1,2]:[0,0,2,1,0,2];
-  const ix=(phrase+lap*3)%motif.length;
-  const first=motif[ix],second=motif[(ix+(high?3:1))%motif.length];
-  const choose=(k,part)=>{
-   if(rest&&k===0)return lap%2?[0,1,3]:[0,2,3];
-   if(k===1&&hard<1)return [0,.5,2,2.5,3];
-   if(k===1&&hard>=2&&part)return [0,.5,1,1.5,2,2.5,3,3.5];
-   if(k===0&&high&&hard===0&&part)return [0,1,3];
-   if(k===2&&hard===0)return [.5,1.5,2.5];
-   return cells[k];
-  };
-  if(!rest&&phrase%5===2&&high){
-   const k=first===1?0:first;
-   plank(k,0,[...cells[k],...cells[k].map(d=>d+4)]);return;
-  }
-  plank(first,0,choose(first,false));
-  const reply=bar<48&&!lap?0:second===first&&high?(first+1)%4:second;
-  plank(reply,4,choose(reply,true));
  }
  function extend(t){
-  while(roundStart<t+7){
+  // Keep the visible belt filled, but let the next phrase react to actual hits.
+  const horizon=mode==='endless'?2.2:7;
+  while(roundStart<t+horizon){
    const prev=segments.at(-1);
    const s=(!prev||prev.bar>=prev.beats)?nextSegment():prev;
    const b=s.bar||0;
@@ -571,7 +548,7 @@ export function openStudio(booth,parent,cube=starterCube){
  }
  function scheduleDeck(pos){
   if(!deckGain||signal.aborted)return;
-  if(!practice&&!timed())for(const s of segments){
+  if(!practice&&mode==='punch')for(const s of segments){
    if(scheduled.has(s)||s.end<=pos||s.t>pos+6)continue;
    scheduled.add(s);
    const src=ac.createBufferSource(),envelope=ac.createGain(),begin=Math.max(pos,s.t);
@@ -592,7 +569,8 @@ export function openStudio(booth,parent,cube=starterCube){
    for(let j=0;j<cue.count;j++){
     const when=start+cue.t+j*cue.gap;
     if(when<ac.currentTime-.035)continue;
-    if(cue.clip)sample(cue.clip,when,cue.rate||1);
+    if(cue.stroke)soundAt(cue.stroke,when,cue.rate,musicBus);
+    else if(cue.clip)sample(cue.clip,when,cue.rate||1);
     else if(cue.click)clickTrack(when,cue.accent);
     else if(cue.bell)tone(0,when);
     else if(style==='lofi')sample('air',when,(cue.heavy?.81:1)+j*.095);
@@ -614,9 +592,9 @@ export function openStudio(booth,parent,cube=starterCube){
    deckGain.gain.value=.275;
    src.connect(deckGain);music=src;
    const seek=pos<ashOut?pos:ashIn+(pos-ashIn)%(ashOut-ashIn);
-   src.start(start+pos,seek);return;
+   src.start(start+pos,seek);
   }
-  for(const cue of cues)cue.played=cue.t<pos-.024;
+  for(const cue of cues)cue.played=cue.t<(cue.stroke?pos:pos-.024);
   scheduleDeck(pos);
   deckTimer=setInterval(()=>{if(page==='play')scheduleDeck(Math.max(resumeTime,clock()))},50);
  }
@@ -854,10 +832,10 @@ export function openStudio(booth,parent,cube=starterCube){
   voices.clear();
  }
  const voices=new Set();
- function soundAt(buffer,when,rate=1){
+ function soundAt(buffer,when,rate=1,bus=effects){
   if(!buffer)return;
   const src=ac.createBufferSource();src.buffer=buffer;src.playbackRate.value=rate;
-  src.connect(effects);voices.add(src);
+  src.connect(bus);voices.add(src);
   src.onended=()=>{voices.delete(src);src.disconnect()};
   src.start(Math.max(ac.currentTime,when));
  }
@@ -952,7 +930,7 @@ export function openStudio(booth,parent,cube=starterCube){
  // Give rapid rolls a clean attack without piling up half-second tails.
  let lastKnock;
  function driveNail(n){
-  const at=ac.currentTime,rate=wood[n.wood][3]*(1+Math.sin(n.t*38)*.018);
+  const at=ac.currentTime,rate=wood[n.wood].rate*(1+Math.sin(n.t*38)*.018);
   if(mode!=='hell'||practice){soundAt(knock,at,rate);return}
   if(lastKnock&&lastKnock.until>at){
    const gain=lastKnock.gain;
@@ -974,6 +952,10 @@ export function openStudio(booth,parent,cube=starterCube){
   n.nice=nice;
   if(nice)tally.nice++;
   tally.good++;tally.combo=perfect?tally.combo+1:0;
+  if(mode==='endless'&&!practice){
+   const material=wood.find(w=>w.unlock===tally.good);
+   if(material)tally.unlocked={material,t};
+  }
   if(perfect){tally.perfect++;tally.best=Math.max(tally.best,tally.combo)}
   else loseHealth(1);
   tally.score+=perfect?100+Math.min(30,tally.combo-1)*2:nice?40:65;
@@ -1411,7 +1393,7 @@ export function openStudio(booth,parent,cube=starterCube){
    roll[i]=ctx.createPattern(seg,'repeat-x');
   }
   // Bake rounded planks and their end caps. Only the destination width changes as the belt accelerates.
-  for(let kind=0;kind<wood.length;kind++)for(let parts=1;parts<=(kind===2?5:1);parts++){
+  for(let kind=0;kind<wood.length;kind++)for(let parts=1;parts<=(kind===2?5:wood[kind].unlock?4:1);parts++){
    const w=parts*435;
    pics['plank'+kind+parts]=bitmap(Math.ceil((w+12)*1.5),132,g=>{
     g.scale(1.5,1.5);g.translate(3,-425);boardArt(0,w,kind);
@@ -1471,10 +1453,10 @@ export function openStudio(booth,parent,cube=starterCube){
   rect(left,576,right-left,12,'#1d2439');rect(left,583,right-left,4,'#83c5cb');
   c=ctx;
  }
- const xy=[[32,20,293,65],[30,110,294,59],[44,189,277,58],[36,268,284,70],[32,20,293,65]];
+ const xy=[[32,20,293,65],[30,110,294,59],[44,189,277,58],[36,268,284,70]];
  function board(x,w,k){
   if(w<3)return;
-  const parts=k===2?clamp(Math.round(w/435),1,5):1;
+  const parts=clamp(Math.round(w/435),1,k===2?5:wood[k].unlock?4:1);
   const stamp=pics['plank'+k+parts];
   if(!stamp)return;
   const f=w/(parts*435);
@@ -1484,9 +1466,9 @@ export function openStudio(booth,parent,cube=starterCube){
   const y=428;
   rect(x+6,y+9,w,74,'#0c193aae',12);
   c.save();c.beginPath();c.roundRect(x,y,w,77,11);c.clip();
-  rect(x,y,w,77,['#f1c58c','#98552e','#d8965c','#673419','#159f94'][k]);
+  rect(x,y,w,77,wood[k].tint||['#f1c58c','#98552e','#d8965c','#673419'][k]);
   if(pics.boards){
-   const [u,v,a,b]=xy[k],n=Math.max(1,Math.round(w/435)),part=w/n;
+   const [u,v,a,b]=xy[k]||xy[0],n=Math.max(1,Math.round(w/435)),part=w/n;
    for(let j=0;j<n;j++){
     const e=j===0?0:14,f=j===n-1?0:14;
     c.save();
@@ -1495,9 +1477,9 @@ export function openStudio(booth,parent,cube=starterCube){
     c.restore();
    }
   }
-  if(k===4){
-   c.save();c.globalCompositeOperation='multiply';rect(x,y,w,77,'#26dbde');c.restore();
-   for(let j=0;j<4;j++)rect(x+w*swingCell[j]/4,y+4,Math.min(12,w/18),8,'#aaffeb',3);
+  if(wood[k].tint){
+   c.save();c.globalCompositeOperation='multiply';rect(x,y,w,77,wood[k].tint);c.restore();
+   rect(x,y,w,3,wood[k].color);rect(x,y+69,w,4,wood[k].color);
   }
   rect(x,y+3,w,4,'#fff1af65');rect(x,y+68,w,9,'#43123155');
   c.restore();rect(x,y,w,77,'#0000',11,'#381b20',3);
@@ -1918,6 +1900,31 @@ export function openStudio(booth,parent,cube=starterCube){
  }
 
 
+ // Preview the real eight-beat pattern before the first nail reaches the claw.
+ function grooveGuide(t){
+  const px=small?268:185;
+  const unlock=tally.unlocked;
+  if(unlock&&t-unlock.t<1.45){
+   const {color,beat,name,unlock:goal}=unlock.material;
+   rect(px-122,112,244,66,'#081c3bed',13,color,3);
+   print(goal+' nails  ·  Unlocked!',px,132,16);
+   print(name+' · '+beat,px,157,19,color);
+   return;
+  }
+  const b=boards.find(a=>wood[a.wood].unlock&&t>=a.at-3*ashDt&&t<a.at+8*ashDt);
+  if(!b)return;
+  const m=wood[b.wood],step=(t-b.at)/ashDt;
+  rect(px-122,112,244,66,'#081c3bed',13,m.color,3);
+  print((step<0?'Next  ·  ':'')+m.beat,px,131,18,m.color);
+  rect(px-105,156,210,3,'#4b6489');
+  for(let i=0;i<=8;i++)rect(px-106+i*26,151,2,13,'#6585ae');
+  for(const d of b.beats){
+   const x=px-105+d*26,accent=m.accent(d);
+   rect(x-4,accent?146:150,8,accent?22:14,d<step?'#7394ae':accent?'#fff':m.color,3);
+  }
+  if(step>=0)rect(px-106+step*26,143,3,28,m.color,1);
+ }
+
  function hammerFrame(t,fx){
   const endless=mode==='endless',x=small?425:512,topY=295,bottom=423;
   const right=screenX+W/scale,left=screenX;
@@ -1948,11 +1955,18 @@ export function openStudio(booth,parent,cube=starterCube){
    const b=boards[j],lo=at(b.from),hi=at(b.to);
    if(hi<left-10||lo>right+10)continue;
    board(lo,hi-lo,b.wood);
+   const material=wood[b.wood];
+   if(material.unlock)for(const beat of b.beats){
+    const tick=at(b.at+beat*ashDt);
+    if(tick<left-8||tick>right+8)continue;
+    const strong=material.accent(beat);
+    rect(tick-6,433,12,strong?14:8,strong?'#fffde7':material.color,3,'#0e1c46',1.5);
+   }
    if(endless&&!practice&&hi>lo+98){
-    const caption=hi-lo>320?wood[b.wood][0]+'  ·  '+wood[b.wood][1]:wood[b.wood][0];
+    const caption=hi-lo>320?material.name+'  ·  '+material.beat:material.name;
     const tw=hi-lo>320?248:90;
     const center=clamp(x,lo+tw/2+5,hi-tw/2-5);
-    rect(center-tw/2,454,tw,32,'#29162bc9',8);print(caption,center,470,17,wood[b.wood][2],null);
+    rect(center-tw/2,454,tw,32,'#29162bc9',8);print(caption,center,470,17,material.color,null);
    }
   }
   if(practice)beam(x,topY,beat);
@@ -1993,7 +2007,7 @@ export function openStudio(booth,parent,cube=starterCube){
    if(carried)c.globalAlpha=1;
   }
   feeder(grabX,topY-riseBy,open);
-  passObject(fx,x,250);
+  if(!wood[fc].unlock)passObject(fx,x,250);
   const recovery=fast&&since<.26?.45+(rise-.45)*ease((since-.14)/.12):rise;
   const lift=(hit?hit.lift:rise)*(1-swing)+recovery*lifted;
   const carry=1-lifted;
@@ -2033,8 +2047,9 @@ export function openStudio(booth,parent,cube=starterCube){
   if(practice)return;
   if(endless){
    const px=small?744:1102;
-   rect(px-122,112,244,66,'#142348ec',13,'#7cffdf',3);
-   print(wood[fc][0]+' · '+wood[fc][1],px,131,18,wood[fc][2]);
+   rect(px-122,112,244,66,'#142348ec',13,wood[fc].color,3);
+   print(wood[fc].name+' · '+wood[fc].beat,px,131,18,wood[fc].color);
+   grooveGuide(t);
    hearts(px-95,142,5);
    post(hudNodes.tip,'Plank '+(next?.stage??1)+'  ·  '+tally.good+' nails');
   }else{

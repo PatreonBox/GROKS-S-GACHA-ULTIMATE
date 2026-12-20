@@ -1,4 +1,5 @@
-import {timingGrade,swingPlank,swingCell,rhythmGrade,rhythmAccuracy,curtains,tidalChart,waveRevision,waveStep,hellChart,hellCalls,hellRevision,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
+import {ashley,hammerBeat,woods,createHammerPhrases,percussionBuffer} from '../web/plaza/rhythm/hammer-endless.js';
+import {timingGrade,rhythmGrade,rhythmAccuracy,curtains,tidalChart,waveRevision,waveStep,hellChart,hellCalls,hellRevision,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
 import {plazaRoster} from '../web/plaza/plaza-store.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {plazaRequest} from '../server/plaza.mjs';
@@ -1189,16 +1190,91 @@ test('Upgraded duplicate cards earn a clan tier without compounding its bonus an
  assert.equal(a.wallet().clanBonus.tier,0);
 });
 
-test('Rhythm timing edges and Hammer Endless swing entry use actual hits',()=>{
+test('Rhythm timing edges and accuracy',()=>{
  for(const sign of [-1,1])assert.deepEqual([0,79.999,80,109.999,110,134.999,135,300].map(t=>timingGrade(sign*t/1000)),
   ['Perfect','Perfect','Good','Good','Nice','Nice','Miss','Miss']);
  assert.equal(rhythmAccuracy({good:3,perfect:1,nice:1,miss:1,extra:1}),43.4);
- assert.equal(swingPlank('endless',300,80,0),false);
- assert.equal(swingPlank('endless',301,80,0),true);
- assert.equal(swingPlank('endless',306,82,80),false);
- assert.equal(swingPlank('endless',330,84,80),true);
- for(const mode of ['hell','boarding','punch'])assert.equal(swingPlank(mode,500,80,0),false);
- assert.deepEqual(swingCell,[0,4/3,2,10/3]);
+});
+
+test('Hammer Endless unlocks the next plank at the exact hit count, including a quiet bar',()=>{
+ const next=createHammerPhrases(()=>.28);
+ for(const [i,goal] of [200,400,650,800].entries()){
+  for(let j=0;j<40;j++)assert.ok(next(48,8,1200,goal-1).every(p=>p.kind<4+i));
+  assert.equal(next(112,8,1200,goal)[0].kind,4+i);
+  assert.equal(woods[i+4].unlock,goal);
+ }
+ const fresh=createHammerPhrases();
+ assert.deepEqual(fresh(0,0,ashley.phase,0),[{kind:0,beats:[4,6]}]);
+ assert.ok(fresh(56,0,20,199).every(p=>p.kind<4));
+});
+
+test('The four Hammer grooves rotate all eight variations before repeating and stay on the song grid',()=>{
+ const mock={createBuffer(ch,len){const pcm=new Float32Array(len);return {getChannelData:()=>pcm}}};
+ for(const wood of woods.filter(w=>w.unlock)){
+  assert.equal(new Set(wood.patterns.map(a=>a.join())).size,8);
+  for(const beats of wood.patterns){
+   assert.equal(beats[0],0);
+   assert.ok(beats.some(wood.accent));
+   for(const beat of beats){
+    assert.ok(wood.pitch(beat)>0);
+    assert.ok(Math.abs(Math.round(beat*6)-beat*6)<1e-7);
+   }
+   const ends=[...beats,8];
+   for(let i=1;i<ends.length;i++)assert.ok((ends[i]-ends[i-1])*hammerBeat>.18);
+  }
+  for(const accent of [false,true]){
+   const stroke=percussionBuffer(mock,wood,accent).getChannelData(0);
+   assert.ok(stroke.every(x=>Number.isFinite(x)&&Math.abs(x)<.5));
+   assert.ok(stroke.some(x=>Math.abs(x)>.075));
+   assert.equal(Math.abs(stroke.at(-1)),0);
+  }
+ }
+ for(const roll of [0,.37,.9999]){
+  const next=createHammerPhrases(()=>roll);
+  const log=[];
+  for(let i=0;i<256;i++){
+   const [p]=next(64,2,280,1000);
+   if(p.kind>=4)log.push(p);
+  }
+  for(let i=4;i<log.length;i+=4){
+   assert.equal(new Set(log.slice(i-4,i).map(p=>p.kind)).size,4);
+  }
+  assert.ok(log.every((p,i)=>!i||p.kind!==log[i-1].kind));
+  for(const kind of [4,5,6,7]){
+   const patterns=log.filter(p=>p.kind===kind).map(p=>p.beats.join());
+   assert.ok(patterns.length>=16);
+   for(let i=0;i<16;i+=8)assert.equal(new Set(patterns.slice(i,i+8)).size,8);
+   assert.ok(patterns.every((p,i)=>!i||p!==patterns[i-1]));
+  }
+ }
+});
+
+test('Hammer Endless maintains input spacing and every unlock over repeated Ashley loops',()=>{
+ const next=createHammerPhrases(()=>.57),seen=new Set();
+ const pending=[];
+ let hits=0,at=ashley.phase,last=-1;
+ for(let lap=0;lap<=6;lap++){
+  for(let bar=lap?ashley.loopBeat:0;bar<ashley.endBeat;bar+=8){
+   while(pending.length&&pending[0]<at-2.2){pending.shift();hits++}
+   const planks=next(bar,lap,at,hits);
+   for(const {kind,beats} of planks){
+    if(kind>=4){
+     assert.ok(hits>=woods[kind].unlock);
+     if(!seen.has(kind))assert.ok(hits<woods[kind].unlock+17);
+     seen.add(kind);
+    }
+    for(const beat of beats){
+     const t=at+beat*hammerBeat;
+     assert.ok(t-last>.18);
+     last=t;pending.push(t);
+    }
+   }
+   at+=8*hammerBeat;
+  }
+  const length=ashley.endBeat+lap*(ashley.endBeat-ashley.loopBeat);
+  assert.ok(Math.abs(at-(ashley.phase+length*hammerBeat))<1e-8);
+ }
+ assert.deepEqual([...seen],[4,5,6,7]);
 });
 
 test('Nice hits persist in both a stage payout and an Endless score',t=>{

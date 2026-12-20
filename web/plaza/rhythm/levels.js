@@ -8,10 +8,6 @@ export function timingGrade(delta){
  const us=Math.round(Math.abs(delta)*1e6);
  return us<80000?'Perfect':us<110000?'Good':us<135000?'Nice':'Miss';
 }
-export const swingCell=[0,4/3,2,10/3];
-export function swingPlank(mode,hits,stage,last){
- return mode==='endless'&&hits>300&&(!last||stage-last>=4);
-}
 const grades=[
  [99,'S+'],[97,'S'],[95,'S-'],
  [92,'A+'],[89,'A'],[85,'A-'],

@@ -125,9 +125,15 @@ body .hs-room .hs-top [data-act=back]{background:linear-gradient(#ff866b,#d43246
 .hs-card .hs-tabs button{background:none;border:0;box-shadow:none;color:#a8d5f4}
 .hs-card .hs-tabs .on{background:#30599a;color:#fff;box-shadow:0 2px #061430,inset 0 2px #608bc6}
 .hs-card .hs-levels button.on{background:linear-gradient(#ffe977,#ffaf20);border-color:#49261e;box-shadow:0 3px #632b18,inset 0 2px #fffbc7;color:#392637;text-shadow:0 1px #ffeb8c}
-.hs-card .hs-wood{display:grid;gap:6px;grid-template-columns:1fr 1fr}
-.hs-card .hs-wood span{display:flex;align-items:center;justify-content:space-between;background:#0b2243;color:#d4e8ff;padding:9px 10px;border-radius:7px;font-size:clamp(13px,1.05vw,16px)}
-.hs-card .hs-wood b{font-weight:400;color:#ffdf6d}
+.hs-card .hs-wood{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));container-type:inline-size}
+.hs-card .hs-wood span{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;border-left:4px solid var(--grain);color:#dcf1ff;background:#0b2243;font:600 clamp(12px,3.1cqi,15px)/1.15 Barlow,sans-serif}
+.hs-card .hs-wood b{font:400 .94em "Russo One",sans-serif;color:var(--grain)}
+.hs-card .hs-wood i{font-style:normal;grid-column:1/-1}
+.hs-card .hs-wood em{margin-left:auto;font-style:normal;white-space:nowrap;color:var(--grain);font-variant-numeric:tabular-nums}
+@container (max-width:429px){
+ .hs-card .hs-wood span:has(em){display:grid;grid-template-columns:1fr auto;gap:1px 3px}
+ .hs-card .hs-wood em{grid-area:1/2}
+}
 .hs-card .hs-record{justify-content:space-between;font-size:.92em;color:#b3e6f4}
 .hs-card .hs-record b{color:#ffdf89;font-weight:400}
 body dialog.hs-room .hs-go{background:linear-gradient(#b5fa54,#7bde1f 49%,#62c509 51%,#439710);border-color:#09291b;box-shadow:0 4px #09281b,inset 0 3px #d4ff9d,0 0 0 1px #bcff85;font-size:clamp(19px,1.75vw,26px);text-shadow:0 2px #215215,0 0 4px #153215}
@@ -477,6 +483,28 @@ body dialog.hs-room [data-strike][data-label=Hold],body dialog.hs-room [data-str
  .hs-room .hs-space-skip{bottom:4px;left:-4px;transform:translateX(-100%);font-size:12px;padding:4px}
 }
 
+/* Keep the play controls in view when the Endless rankings fill up. */
+@media(max-height:810px) and (min-height:601px){
+ body dialog.hs-room[data-game=endless] .hs-selection{gap:6px;padding:11px}
+ .hs-room[data-game=endless] .hs-ranking{max-height:clamp(54px,calc(100dvh - 650px),96px)}
+ .hs-room[data-game=endless] .hs-wood span{padding-block:4px}
+}
+@media(max-height:730px) and (max-width:560px){
+ body dialog.hs-room[data-game=endless][data-view=lobby] .hs-overlay{top:62px;padding-block:8px 15px}
+}
+@media(max-height:705px),(max-height:760px) and (max-width:560px){
+ .hs-room[data-game=endless] .hs-selection>h2{display:none}
+}
+@media(max-height:600px) and (min-width:560px){
+ .hs-room[data-game=endless] .hs-wood{grid-row:4/6}
+}
+@media(max-height:425px) and (min-width:560px){
+ body dialog.hs-room[data-game=endless][data-view=lobby] .hs-selection{gap:4px 10px;padding:8px}
+ .hs-room[data-game=endless] .hs-wood{gap:3px}
+ .hs-room[data-game=endless] .hs-wood span{padding-block:3px}
+ body .hs-room[data-game=endless] .hs-selection .hs-costs{padding:4px;gap:5px}
+}
+
 @media(max-height:405px) and (min-width:560px) and (max-width:740px){
  body dialog.hs-room[data-view=lobby] .hs-selection{gap:5px 10px;padding:8px}
  body dialog.hs-room .hs-selection .hs-song{gap:2px}
@@ -697,4 +725,3 @@ body .hs-room .hs-result .hs-again:has(.hs-next) button{font-size:clamp(10px,2.9
   body .hs-room .hs-result .hs-again:has(.hs-next) button{font-size:1.5cqi}
 }
 
-.hs-card .hs-wood span:last-child:nth-child(odd){grid-column:1/-1;background:#0c3c49;color:#caffef}
