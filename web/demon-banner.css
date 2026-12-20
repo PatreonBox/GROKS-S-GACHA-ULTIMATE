@@ -487,3 +487,10 @@ body .arc-heading .arc-nav .gacha-tab-alert{position:absolute;right:4px;top:2px;
 }
 
 .demon-gacha [data-fill-max]{font-family:var(--game-font);font-weight:400}
+
+.banner-gold-balance:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.45em;margin-top:10px;color:#ffed93}
+.banner-gold-balance img,.banner-draw>.demon-key-icon{width:2em;height:1.45em;object-fit:contain}
+.banner-draw:has([alt="Special Key"]),.repeat-draw:has([alt="Special Key"]),[data-custom-draw] button:has([alt="Special Key"]){justify-content:center;flex-wrap:wrap;line-height:1.15;gap:.26em}
+.banner-draw:has([alt="Special Key"])>span:first-child{margin-right:auto}
+.demon-gacha .banner-draw:has(>.demon-key-icon){font-size:clamp(13px,1.26vw,18px)}
+@media(max-width:720px){.banner-draw:has([alt="Special Key"])>span:first-child{width:100%;text-align:center}}

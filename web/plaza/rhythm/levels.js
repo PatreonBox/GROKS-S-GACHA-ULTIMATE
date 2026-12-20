@@ -1,7 +1,16 @@
 // The charts are shared by the audio clock and the server's completion checks.
-// Stored good hits include perfect hits. Preserve full precision for payouts.
-export function rhythmAccuracy({good,perfect,miss,extra}){
- return (perfect*100+(good-perfect)*72)/Math.max(1,good+miss+extra);
+// good is the total number of hits, including Perfect and Nice. Older runs had no Nice tier.
+export function rhythmAccuracy({good,perfect,nice=0,miss,extra}){
+ return (perfect*100+(good-perfect-nice)*72+nice*45)/Math.max(1,good+miss+extra);
+}
+// Snap to the nearest microsecond before testing a boundary on the audio clock.
+export function timingGrade(delta){
+ const us=Math.round(Math.abs(delta)*1e6);
+ return us<80000?'Perfect':us<110000?'Good':us<135000?'Nice':'Miss';
+}
+export const swingCell=[0,4/3,2,10/3];
+export function swingPlank(mode,hits,stage,last){
+ return mode==='endless'&&hits>300&&(!last||stage-last>=4);
 }
 const grades=[
  [99,'S+'],[97,'S'],[95,'S-'],

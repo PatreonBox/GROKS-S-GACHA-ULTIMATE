@@ -47,9 +47,9 @@ import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,
 import {createPvpRoom} from './pvp-room.js';
 import {markGuide,newAreas,seenGuide} from './guide-progress.js';
 import {gameCommand,gameRead,showAward,isGameOwner} from './game-client.js';
-import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
+import {createDemonBannerRoom,demonKeyIcon,drawCost} from './demon-banner-room.js';
 import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
-import {demonBanners,bannerPrice,maxBannerDraws} from './demon-banner.js';
+import {demonBanners,bannerPayment,maxBannerDraws} from './demon-banner.js';
 import {packAvailability,packStockLimit} from './pack-stock.js';
 import {roundCoins} from './coin-economy.js';
 import {cardRarities,cardRarity,rarityBadge,rarityGroupLabel} from './card-rarity.js';
@@ -209,10 +209,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   coinMine.setWallet(w);afkRewards.setWallet(w);
   banners.setWallet(w);history.setWallet(w);
   const keys=w.demonKeys||0;
-  const special=Math.min(w.specialKeys||0,keys);
-  const keyArt=keyLink.querySelector('.demon-key-icon');
-  if(keyArt)keyArt.src=special?'/plaza/gold-key.webp':'/assets/ui/demon-key.svg';
-  keyLink.title=exactAmount(keys)+' Demon Keys'+(special?' · '+exactAmount(special)+' Special Keys included, spent first':'');
+  const special=w.specialKeys||0;
+  keyLink.title=exactAmount(keys)+' Demon Keys'+(special?' · '+exactAmount(special)+' Special Keys for Special chests':'');
   keyLink.setAttribute('aria-label',keyLink.title+'. Open Key Shop');
   refreshCoins(true,pans);
   byId('gemLink').title=exactAmount(w.gems)+' gems'+(locked('upgrades')?' · Upgrades at Level '+featureLevel('upgrades'):'');
@@ -1051,9 +1049,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    if(repeatCount&&(playerLevel>=featureLevel('bulk')||[1,10].includes(repeatCount))){
     const again=document.createElement('button');
     again.type='button';again.className='primary repeat-draw';
-    const cost=bannerPrice(last.banner,repeatCount);
-    again.innerHTML=gdText('Draw '+repeatCount+' again')+demonKeyIcon+gdText(exactAmount(cost));
-    again.setAttribute('aria-label','Draw '+repeatCount+' '+banner.name+' again for '+cost+' Demon Keys');
+    const cost=bannerPayment(wallet,last.banner,repeatCount);
+    again.innerHTML=gdText('Draw '+repeatCount+' again')+drawCost(cost);
+    const payment=[cost.specialKeyCost&&cost.specialKeyCost+' Special Keys',cost.keyCost&&cost.keyCost+' Demon Keys'].filter(Boolean).join(' and ');
+    again.setAttribute('aria-label','Draw '+repeatCount+' '+banner.name+' again for '+payment);
     body.querySelector('.result-actions').prepend(again);
     again.onclick=async()=>{
      if(again.disabled||!again.isConnected||chestRun)return;

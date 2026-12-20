@@ -37,7 +37,7 @@ import {computerHouses,computerResident,stopHouseSession,enterHouse,repairHouseC
 import {validTradeMinimum} from './trade-rules.js';
 import {earnedProfileBadges,cardShowcaseLimit,badgeShowcaseLimit,saveShowcaseIds} from './profile-showcase-rules.js';
 import {achievementBoost} from './achievement-boosts.js';
-import {bannerDrawLimit,bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTest,rollDemonBanner} from './demon-banner.js';
+import {bannerDrawLimit,bannerPayment,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTest,rollDemonBanner} from './demon-banner.js';
 import {spendKeys,buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
 import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from './pack-stock.js';
 import {validRevealMinimum} from './rare-reveal-tiers.js';
@@ -122,13 +122,18 @@ function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mi
   quantity=maxBannerDraws(wallet,banner);
  }
  requireRule(within(quantity,1,bannerDrawLimit),'You need more Demon Keys for this draw.');
- const keyCost=bannerPrice(banner,quantity);
+ const {keyCost,specialKeyCost}=bannerPayment(wallet,banner,quantity);
  requireRule(wallet.demonKeys>=keyCost,'You need '+keyCost+' Demon Keys for these draws.');
  const starter=wallet.tutorial?.phase==='pull';
  if(starter)requireRule(banner==='standard'&&(quantity===1||quantity===tutorialDraws-wallet.tutorial.draws)&&quantity<=tutorialDraws-wallet.tutorial.draws,'Choose one Standard draw or finish your starter draws.');
  else if(quantity!==1&&quantity!==10)requireLevel(wallet,featureLevel('bulk'),'Custom draws');
  const pull=rollDemonBanner(banner,quantity,wallet,{...prepared,starter});
  spendKeys(wallet,keyCost);
+ if(specialKeyCost){
+  wallet.specialKeys-=specialKeyCost;
+  pull.specialKeyCost=specialKeyCost;
+  pull.keyCost=keyCost;
+ }
  saveDemonOpening(wallet,records,changes,pull,now,mintSerial);
  tutorialPull(wallet,banner,quantity);
 }

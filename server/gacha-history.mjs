@@ -34,7 +34,7 @@ export async function gachaHistory(db,playerId,{opening,before,source}){
  const entries=results.slice(0,pageSize).map(row=>{
   const run=JSON.parse(row.opening),best=orderedPull(run)[0];
   return {id:row.opening_id,openedAt:row.opened_at||null,banner:run.banner,packId:run.packId,dailyRewardDay:run.dailyRewardDay,
-   quantity:run.quantity,cards:run.rows.length,keyCost:run.keyCost,coinCost:run.coinCost,
+   quantity:run.quantity,cards:run.rows.length,keyCost:run.keyCost,specialKeyCost:run.specialKeyCost,coinCost:run.coinCost,
    guarantees:run.guarantees?.length||0,best:best&&{row:best.row,finish:best.finish}};
  });
  const last=results[pageSize-1];

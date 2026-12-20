@@ -88,7 +88,7 @@ function continuation(fen,line){
 // Only draw threats from the piece that actually moved. For instance,
 // a discovered check need not come from the square we just landed on.
 const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
-function insight(board,move){
+export function insight(board,move){
  const {to,color,captured,flags,promotion}=move,type=promotion||move.piece;
  const subjects=board.board().flat().filter(p=>p&&p.color!==color);
  const king=subjects.find(p=>p.type==='k');

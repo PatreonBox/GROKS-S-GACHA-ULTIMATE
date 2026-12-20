@@ -3856,7 +3856,8 @@ test('Season 1 freezes final Elo and pays each placed rank once across restarts'
  for(const [i,u] of entries.entries()){
   const w=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(u.id).wallet);
   const {keys,gems}=seasonPrize(seasonRanks[i]);
-  assert.equal(w.demonKeys,10+keys);
+  assert.equal(w.demonKeys,10);
+  assert.equal(w.specialKeys,keys);
   assert.equal(w.gems,25+gems);
  }
 });

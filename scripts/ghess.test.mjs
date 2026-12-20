@@ -683,3 +683,17 @@ test('Bot chat responds to the specific completion mentioned, including differen
   ['conix','Cold Sweat','first list'],['creatorgoal','5x speed','5x'],['groks','rhythm','hammer']
  ])assert.equal(say({id,difficulty:id,moves:[]},'chat',{text}),response);
 });
+
+test('Ghess trailer grades the fork and rook sacrifice and ends in a legal Anastasia mate',async()=>{
+ const {rookReel}=await import('../client/owner-tactics.js');
+ const {Chess}=await import('chess.js');
+ const {initial,steps}=await rookReel(),board=new Chess(initial);
+ assert.deepEqual(steps.map(s=>s.label),['Tricky','Blunder','Brilliant','Forced','Checkmate']);
+ assert.equal(steps[0].move.insight.motif,'fork');
+ for(const {move} of steps){
+  assert.equal(board.move(move.san).after,move.after);
+  if(move.san==='Ne7+')for(const sq of ['c6','c8','g8'])assert.ok(board.attackers(sq,'w').includes('e7'));
+  if(move.san==='Rxh7+')assert.deepEqual(board.moves(),['Kxh7']);
+ }
+ assert.ok(board.isCheckmate());
+});

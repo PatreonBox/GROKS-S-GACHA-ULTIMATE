@@ -3,7 +3,7 @@ import {bannerChestAsset} from './chest-motion.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
 import {gdText,setGdText} from './gd-text.js';
-import {demonBanners,bannerGuarantees,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
+import {demonBanners,bannerGuarantees,bannerPity,bannerPayment,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyStock,keyLimit} from './demon-keys.js';
 import {gemTenths} from './card-economy.js';
 import {loadingMarkup} from './loading.js';
@@ -22,6 +22,11 @@ import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
 import {effectiveLuckLevel} from './luck-setting.js';
 
 export const demonKeyIcon=ico('demonKey');
+const goldKey=ico('specialKey');
+export function drawCost({specialKeyCost,keyCost}){
+ return (specialKeyCost?currency(goldKey,exactAmount(specialKeyCost)):'')+
+  (specialKeyCost&&keyCost?' + ':'')+(keyCost?currency(demonKeyIcon,exactAmount(keyCost)):'');
+}
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
 const format=n=>compactStat(Number(n)||0);
 const orderedBanners=['standard','special','pro'];
@@ -118,7 +123,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   form.querySelector('[data-fill-max]').disabled=operation||!max;
   form.querySelector('[data-fill-max]').textContent='Max '+max;
   submit.disabled=operation||!count;
-  submit.innerHTML=gdText('Draw')+currency(demonKeyIcon,exactAmount(bannerPrice(banner,count)));
+  submit.innerHTML=gdText('Draw')+drawCost(bannerPayment(wallet,banner,count));
  }
  function renderControls(){
   const controls=controller();if(!controls)return;
@@ -138,17 +143,22 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   if(starter)controls.querySelector('.banner-pity').innerHTML='<div><b>'+gdText('Starter draws')+'</b><span>'+wallet.tutorial.draws+' / 10</span><div class="gd-meter"><progress max="10" value="'+wallet.tutorial.draws+'"></progress></div></div>';
   const quantities=starter?(remaining>1?[1,remaining]:[1]):[1,10,50];
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=quantities.map(value=>{
-   const cost=bannerPrice(banner,value),bulk=value===50&&level<featureLevel('bulk');
-   const disabled=operation||!wallet||locked||bulk||keys<cost;
-   const label='Open '+value;
+   const payment=bannerPayment(wallet,banner,value),bulk=value===50&&level<featureLevel('bulk');
+   const disabled=operation||!wallet||locked||bulk||keys<payment.keyCost;
+   const useOne=value===1&&payment.specialKeyCost===1;
+   const label=useOne?'Use 1 special key':'Open '+value;
+   const content=useOne?'<span>'+gdText(label)+'</span>'+goldKey:'<span>'+gdText(label)+'</span>'+drawCost(payment);
    return '<button type="button" class="primary banner-draw" data-banner-quantity="'+value+'"'+(disabled?' disabled':'')+'>'+
-    (bulk?lockBadge(featureLevel('bulk')):'<span>'+gdText(label)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
+    (bulk?lockBadge(featureLevel('bulk')):content)+'</button>';
    }).join('');
+  const balance=controls.querySelector('.banner-gold-balance');
+  balance.hidden=banner!=='special'||!wallet?.specialKeys;
+  if(!balance.hidden)balance.innerHTML=goldKey+' '+exactAmount(wallet.specialKeys)+' Special Key'+(wallet.specialKeys===1?'':'s')+' · Used first';
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
   const custom=controls.querySelector('[data-custom-draw]');
   custom.hidden=starter||locked||level<featureLevel('bulk');
   updateCount(document.activeElement===custom.elements.count);
-  controls.querySelector('.banner-note').textContent=status||(starter?'Each chest costs 1 Demon Key.':locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
+  controls.querySelector('.banner-note').textContent=status||(starter?'Each chest costs 1 Demon Key.':locked?'Reach Level '+config().level+' to open this banner.':keys<bannerPayment(wallet,banner,1).keyCost?'Get Demon Keys in the Key Shop.':'');
  }
  function featured(){
   if(banner!=='special')return '';
@@ -175,7 +185,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '<section class="banner-pull-controls gd-list-board" aria-label="Opening controls"><div class="banner-pull-heading"><h3></h3>'+
    '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+gdText('Odds & pity')+'</button>'+
     (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+gdText('Test opening')+'</button>':'')+'</div>'+
-   '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div>'+
+   '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-gold-balance" hidden></div><div class="banner-draw-actions"></div>'+
    '<form data-custom-draw hidden><label>'+gdText('Custom')+'<input aria-label="Custom draw count" name="count" type="number" min="1" step="1" inputmode="numeric" required></label>'+
    '<button type="button" data-fill-max class="outline">Max</button><button class="primary banner-draw" type="submit"></button></form><p class="banner-note" role="status"></p></section></div>';
  }

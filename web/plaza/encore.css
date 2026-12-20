@@ -172,3 +172,8 @@
  .v13-contents{font-size:10px;padding:6px}
  .v13-contents>span{gap:4px}
 }
+
+.v13-no-clan{grid-column:1/-1;display:grid;justify-items:center;gap:.6rem;padding:clamp(10px,3vh,32px) 0;text-align:center}
+.v13-no-clan>img{width:clamp(52px,10vh,100px);filter:drop-shadow(0 4px #060b2d)}
+.v13-no-clan h3{margin:0;font-size:clamp(17px,2.2vw,29px);color:#ffed9c;text-shadow:0 3px #02091b}
+.v13-no-clan button{min-width:160px}

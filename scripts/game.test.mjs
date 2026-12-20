@@ -3291,7 +3291,8 @@ test('Extreme campaign stages use sixty percent card stats and individually capp
  assert.equal(Object.keys(legacy.campaign).length,37);
 });
 
-test('the campaign API applies the finale coin cap, including knockouts and three-star mastery',async()=>{
+test('the campaign API applies the finale coin cap, including knockouts and three-star mastery',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
  const f=fixture(),player=await f.open(),rows=(await pool('Extreme Demon')).slice(0,4);
  f.addCards(player.id,rows);
  f.store(player.id,w=>{w.campaign={29:{firstVersion:5}}});
@@ -3334,6 +3335,9 @@ test('the campaign API applies the finale coin cap, including knockouts and thre
  assert.equal(finale.campaignReceipt.demonKeys,100);
  assert.equal(finale.earned,200_000_000_000);
  assert.equal((await f.wallet(player)).coins,before+finale.earned);
+ // A random knockout in the finale can leave a card unavailable for the replay.
+ const injuries=(await f.wallet(player)).injuries||{};
+ t.mock.timers.setTime(Math.max(Date.now(),...Object.values(injuries))+1);
  const replay=(await win(stageFor(30))).campaignReceipt;
  assert.equal(replay.clearPrize,0);
  assert.equal(replay.demonKeys,undefined);
@@ -5290,7 +5294,7 @@ test('Demon Key stock costs 15 gems per key, caps at 50 and restocks daily',asyn
  f.sqlite.close();
 });
 
-test('launch rewards reveal one day ahead and pay each of the seven days once',async t=>{
+test('launch rewards reveal one day ahead and pay each of the fourteen days once',async t=>{
  const dayMs=demonKeyRestockMs,start=Date.UTC(2026,11,1,19);
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),a=await f.open(),b=await f.open();
@@ -5375,10 +5379,43 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  t.mock.timers.setTime(first.nextAt+8*dayMs);
  const final=await collect(7,{keys:30,gems:200});
  assert.equal(final.gems,starting.gems+600);
- t.mock.timers.setTime(first.nextAt+15*dayMs);
+ assert.equal((await read(a)).next.day,8);
+ assert.equal((await claim(8)).status,400);
+ const advance=n=>t.mock.timers.setTime(first.nextAt+(n+1)*dayMs);
+ advance(8);await collect(8,{keys:40});
+ advance(9);await collect(9,{gems:1000});
+ advance(10);await collect(10,{keys:50});
+ advance(11);
+ const {boost}=await import('../web/plaza/rates.js');
+ const at=Date.now(),minute=60000;
+ f.store(a.id,w=>{w.rhythm=[{id:'double',from:at-minute,until:at+minute}]});
+ const eleven=await collect(11,{luck:3,minutes:30});
+ assert.equal(boost(eleven,'luck',at+30*minute-1),3);
+ assert.equal(boost(eleven,'luck',at+30*minute),2);
+ assert.equal(boost(eleven,'luck',at+31*minute),1);
+ advance(12);
+ const chest=await (await claim(12)).json();
+ assert.equal(chest.opening.banner,'standard');
+ assert.equal(chest.opening.quantity,50);
+ assert.equal(chest.opening.keyCost,0);
+ assert.equal(chest.opening.dailyRewardDay,12);
+ assert.equal((await claim(12)).status,400);
+ advance(13);
+ const regular=(await f.wallet(a)).demonKeys;
+ const thirteen=await collect(13,{specialKeys:20});
+ assert.equal(thirteen.specialKeys,20);
+ assert.equal(thirteen.demonKeys,regular);
+ advance(14);
+ const fourteen=await collect(14,{keys:100,luck:2,minutes:30});
+ assert.equal(fourteen.specialKeys,20);
+ assert.equal(fourteen.demonKeys,regular+100);
+ assert.equal(boost(fourteen,'luck'),2);
+ assert.equal(boost(fourteen,'luck',Date.now()+30*minute),1);
+ advance(15);
+ assert.equal((await claim(15)).status,400);
  const done=await read(a);
  assert.equal(done.status,'complete');
- assert.deepEqual(done.history.map(reward=>reward.day),[1,2,3,4,5,6,7]);
+ assert.deepEqual(done.history.map(reward=>reward.day),[1,2,3,4,5,6,7,8,9,10,11,12,13,14]);
  assert.deepEqual(done.history[4],{day:5,coins:370.4,coinPercent:30});
  assert.deepEqual(done.history[3],{day:4,draws:10});
  assert.equal(done.current,null);
@@ -7862,4 +7899,34 @@ test('Coin pack receipt, inventory and reveal agree on rank band, including the 
  const vault=pools[11][1],impossible=quote({id:vault[0],row:vault});
  assert.equal(impossible.basePercent,oddsFor(pack,0,{playerLevel:level})[11].percent);
  assert.equal(impossible.rollPercent,oddsFor(pack,luck,{playerLevel:level})[11].percent);
+});
+
+test('Special chest keys pay per chest and never pay for other banners',async()=>{
+ const f=fixture(),player=await f.open();
+ const {maxBannerDraws}=await import('../web/demon-banner.js');
+ f.store(player.id,w=>{w.playerXp=playerXpAt(30);w.demonKeys=13;w.specialKeys=3;w.demonBanner={splitKeys:true}});
+ const pull=(banner,quantity=1,req)=>f.command(player,'demon.pull',{banner,quantity},req);
+ const w=await f.wallet(player);
+ assert.equal(maxBannerDraws(w,'special'),9);
+ assert.equal(maxBannerDraws(w,'standard'),13);
+ assert.equal((await pull('special',10)).status,400);
+ assert.equal((await f.wallet(player)).specialKeys,3);
+ const one=await (await pull('special')).json();
+ assert.equal(one.opening.specialKeyCost,1);
+ assert.equal(one.opening.keyCost,0);
+ assert.equal(one.wallet.specialKeys,2);
+ const normal=await (await pull('standard')).json();
+ assert.equal(normal.wallet.specialKeys,2);
+ assert.equal(normal.opening.keyCost,1);
+ f.store(player.id,w=>{w.demonKeys=16});
+ const req=crypto.randomUUID();
+ for(const response of await Promise.all([pull('special',10,req),pull('special',10,req)])){
+  const mixed=await response.json();
+  assert.equal(mixed.opening.keyCost,16);
+  assert.equal(mixed.opening.specialKeyCost,2);
+  assert.equal(mixed.wallet.specialKeys,0);
+ }
+ f.store(player.id,w=>{w.demonKeys=2});
+ assert.equal((await (await pull('special')).json()).opening.keyCost,2);
+ f.sqlite.close();
 });

@@ -1,4 +1,4 @@
-import {rhythmAccuracy,rhythmGrade,levelRules,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
+import {timingGrade,swingPlank,swingCell,rhythmAccuracy,rhythmGrade,levelRules,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
 import {oceanStage,makeCargo,breaker,oceanCamera} from './ocean.js';
 import {gdText} from '../../gd-text.js';
 import {studio} from '.././plaza-store.js';
@@ -73,7 +73,7 @@ export function openStudio(booth,parent,cube=starterCube){
  const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('gdk.plaza.'+key))??def}catch{return def}};
  const save=(key,value)=>{try{localStorage.setItem('gdk.plaza.'+key,JSON.stringify(value))}catch{}};
  const titles={tidal:'Tidal Wave',hell:'Rhythm Hell',fixed:'Supermarket Boarding',endless:'Endless',punch:'Cube Break'};
- const wood=[['Pine','Full beats','#ffdd96',1],['Cedar','Half beats','#ff916c',1.06],['Maple','Offbeats','#ffd15a',1.15],['Walnut','Triplets','#d4a9ff',.86]];
+ const wood=[['Pine','Full beats','#ffdd96',1],['Cedar','Half beats','#ff916c',1.06],['Maple','Offbeats','#ffd15a',1.15],['Walnut','Triplets','#d4a9ff',.86],['Jade','Swing','#61ffdd',1.28]];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let quiet=read('steady',reduced)===true;
  let mode=booth==='punch'?'tidal':'fixed',page='lobby',raf=0,ready=false,failed=false,loadError='';
@@ -152,7 +152,7 @@ export function openStudio(booth,parent,cube=starterCube){
     </section>`:`<h2>${title(punch?'Cube Break':'Hammer Showdown')}</h2>`}
    ${wave?`<div class="hs-deck hs-difficulties" role="group" aria-label="Difficulty">${difficulties.map((d,i)=>`<button data-act="${d}" aria-pressed="${difficulty===d}">${gdText(['Easy','Normal','Hard'][i])}</button>`).join('')}</div>`:''}
    <p>${info}</p>
-   ${endless?'<div class="hs-wood">'+wood.map(([name,beat,c])=>`<span><b style="color:${c}">${name}</b> ${beat}</span>`).join('')+'</div>':''}
+   ${endless?'<div class="hs-wood">'+wood.map(([name,beat,c])=>`<span><b style="color:${c}">${name}</b> ${beat}${name==='Jade'?' · After 300 hits':''}</span>`).join('')+'</div>':''}
    ${mode==='punch'?'<div class="hs-deck" role="group" aria-label="Cube Break soundtrack">'+mixButton('lofi','Lo-fi')+mixButton('funk','Funk Pop')+'</div>':''}
    ${!timed()?'<div class="hs-costs"><img src="/card-art/heart.webp" alt="Heart loss"> 5 hearts · Early or late −0.1 <span>Miss or extra −0.5</span></div>':''}
    <div data-runs></div>
@@ -283,8 +283,7 @@ export function openStudio(booth,parent,cube=starterCube){
    '<span class="hs-stamp"><strong data-grade="'+rank[0]+'" data-label="'+rank+'" class="hs-ink hs-glint" aria-label="Grade '+rank+'">'+rank+'</strong></span>'+
    '<i class="hs-glimmer"></i><i class="hs-glimmer"></i><i class="hs-glimmer"></i></div>';
   const stat=(name,value,tone)=>'<div class="hs-line '+tone+'"><span class="hs-ink" data-label="'+name+'">'+name+'</span><b>'+fmt(value)+'</b></div>';
-  const score=fmt(tally.score),detail=tally.good+(boxing()?' objects smashed':' nails driven')+
-   (tally.extra?' · '+tally.extra+(tally.extra===1?' extra tap':' extra taps'):'');
+  const score=fmt(tally.score),detail=tally.good+(boxing()?' objects smashed':' nails driven');
   overlay.innerHTML=`<section class="hs-card hs-result" data-rank="${rank[0]}" data-steady="${quiet}" aria-label="Run results">
    <h2>${meter}<span class="hs-ink hs-glint" data-label="${headline}">${headline}</span>${meter}</h2>
    <div class="hs-totals">
@@ -294,8 +293,9 @@ export function openStudio(booth,parent,cube=starterCube){
      <div class="hs-precision"><b class="hs-ink" data-label="${accuracy}%">${accuracy}%</b> <small>accuracy</small></div>
     </div>
     <div class="hs-breakdown">
-     ${stat('Perfect',tally.perfect,'is-perfect')}${stat('Good',tally.good-tally.perfect,'is-good')}
-     ${stat('Missed',tally.miss,'is-missed')}${stat('Best streak',tally.best,'is-streak')}
+     ${stat('Perfect',tally.perfect,'is-perfect')}${stat('Good',tally.good-tally.perfect-tally.nice,'is-good')}
+     ${stat('Nice',tally.nice,'is-nice')}${stat('Missed',tally.miss,'is-missed')}
+     ${stat('Best streak',tally.best,'is-streak')}${stat('Extra taps',tally.extra,'is-extra')}
     </div>
    </div>
    <div class="hs-recap">${detail}</div>
@@ -305,7 +305,7 @@ export function openStudio(booth,parent,cube=starterCube){
   </section>`;
   overlay.scrollTop=0;
   const note=$('.hs-payment');
-  const result={op:'finish',playedMs:Math.max(0,Math.round(resumeTime*1000)),id:runKey,mode,score:tally.score,good:tally.good,miss:tally.miss,extra:tally.extra,perfect:tally.perfect,combo:tally.best};
+  const result={op:'finish',playedMs:Math.max(0,Math.round(resumeTime*1000)),id:runKey,mode,score:tally.score,good:tally.good,miss:tally.miss,extra:tally.extra,perfect:tally.perfect,nice:tally.nice,combo:tally.best};
   const sendResult=async()=>{
    try{
     const d=await studio(result);dataRequest++;updateBalance(d);
@@ -504,6 +504,11 @@ export function openStudio(booth,parent,cube=starterCube){
     notes.push(n);
    }
    boards.push({from:first-.081,to:notes.at(-1).t+.081,wood:kind});
+  }
+  // Alternate two long-short pairs with a straight answer. Only schedule future planks.
+  if(!rest&&swingPlank(mode,tally.good,stage,tally.swingStage)){
+   tally.swingStage=stage;
+   plank(4,0,swingCell);plank(0,4,[0,1,2,3]);return;
   }
   if(!bar){plank(0,4,[0,2]);return}
   if(bar===8){plank(0,0,[0,2,4,6]);return}
@@ -876,7 +881,7 @@ export function openStudio(booth,parent,cube=starterCube){
   voice(b,Math.max(when,ac.currentTime),level);
  }
  function prepare(){
-  tally={score:0,good:0,perfect:0,combo:0,best:0,miss:0,extra:0,hp:timed()||practice?null:5};
+  tally={score:0,good:0,perfect:0,nice:0,combo:0,best:0,miss:0,extra:0,hp:timed()||practice?null:5};
   notes=[];boards=[];cues=[];cueIndex=0;settled=false;roundStart=0;chartEnd=0;resumeTime=0;hit=judge=null;swingTime=-10;ashes=[];pulse=null;
   drillReady=0;burst=[];lesson=null;charging=null;segments=[];
   if(practice){
@@ -965,12 +970,14 @@ export function openStudio(booth,parent,cube=starterCube){
  function judgeHit(n,t,dt){
   if(n.done)return;
   n.done=true;n.ok=true;n.hit=t;
-  const perfect=Math.abs(dt)<=.056;
+  const grade=timingGrade(dt),perfect=grade==='Perfect',nice=grade==='Nice';
+  n.nice=nice;
+  if(nice)tally.nice++;
   tally.good++;tally.combo=perfect?tally.combo+1:0;
   if(perfect){tally.perfect++;tally.best=Math.max(tally.best,tally.combo)}
   else loseHealth(1);
-  tally.score+=perfect?100+Math.min(30,tally.combo-1)*2:65;
-  judge={t,label:perfect?'Perfect!':dt<0?'Early':'Late',color:perfect?'#fff684':'#9dfff5',combo:tally.combo};
+  tally.score+=perfect?100+Math.min(30,tally.combo-1)*2:nice?40:65;
+  judge={t,label:grade+'!',timing:dt<0?'Early':'Late',combo:tally.combo};
   if(!boxing()){
    const fast=n.dense||mode==='endless'&&n.wood!==0;
    hit={t,fast,n,lift:fast?.48:.76};swingTime=t;
@@ -999,11 +1006,6 @@ export function openStudio(booth,parent,cube=starterCube){
    lastBuzz=t;
   }
  }
- function windowFor(n){
-  if(practice)return .19;
-  if(boxing())return (mode==='tidal'?(difficulty==='easy'?.16:difficulty==='hard'?.107:.124):.124)+(n.hold?.026:0);
-  return n.roll?.074:n.dense?.097:mode==='endless'&&n.wood>=1?.11:.148;
- }
  // Judge against the physical down/up time on the same clock as the audio.
  // Give the browser one short queue allowance before marking a frame miss.
  const queueSlack=.105;
@@ -1017,6 +1019,7 @@ export function openStudio(booth,parent,cube=starterCube){
   // Use the input timestamp if a delayed paint queued this event.
   const now=clock(),t=now-offset*.001,eventTime=eventClock(now,stamp);
   const target=eventTime-offset*.001;
+  const priorMiss=tally.miss;
   update(eventTime,true);
   if(page!=='play')return;
   // Each independent down event consumes at most one note. Never score in the frame loop.
@@ -1024,11 +1027,11 @@ export function openStudio(booth,parent,cube=starterCube){
   for(const item of notes){
    if(item.done||charging?.n===item||item.hold&&charging)continue;
    const dt=Math.abs(item.t-(item.hold||0)-target);
-   // Prefer the earlier nail if a slightly late tap straddles two fast hits.
-   if(dt<=windowFor(item)&&dt+(n?.dense?.018:0)<best){n=item;best=dt}
+   // Match the closest target. Equal offsets keep the earlier note.
+   if(timingGrade(dt)!=='Miss'&&dt<best){n=item;best=dt}
   }
   if(!n){
-   if(charging)return;
+   if(charging||tally.miss!==priorMiss)return;
    if(boxing())hit={t,n:null};
    else{hit={t,fast:false,n:null,lift:.65};if(mode!=='hell')noise(.78,.24,ac.currentTime+.025)}
    if(t>(notes[0]?.t??0)-.38&&notes.some(k=>!k.done))miss(null,t,true);
@@ -1046,7 +1049,7 @@ export function openStudio(booth,parent,cube=starterCube){
   if(page!=='play'||!charging||charging.key!==key)return;
   const {n,error}=charging;charging=null;
   const now=clock(),t=now-offset*.001,dt=eventClock(now,stamp)-offset*.001-n.t;
-  if(cancelled||Math.abs(dt)>windowFor(n))miss(n,t);
+  if(cancelled||timingGrade(dt)==='Miss')miss(n,t);
   else judgeHit(n,t,Math.abs(error)>Math.abs(dt)?error:dt);
  }
  function update(t,fromInput=false){
@@ -1060,7 +1063,7 @@ export function openStudio(booth,parent,cube=starterCube){
    if(n.done)continue;
    const target=charging?.n===n?n.t:n.t-(n.hold||0);
    if(target>Math.max(t+.015,corrected))break;
-   if(corrected>target+windowFor(n)+(fromInput?0:queueSlack)){
+   if(corrected>=target&&timingGrade(Math.max(0,corrected-target-(fromInput?0:queueSlack)))==='Miss'){
     if(charging?.n===n)charging=null;
     miss(n,corrected);if(settled)return
    }
@@ -1194,16 +1197,21 @@ export function openStudio(booth,parent,cube=starterCube){
   word('OFF BEAT','#ffc6e4','#ff7396','#ef335d');
   pics.sweep=bitmap(384,100,()=>{});
  }
+ function strain(age){
+  if(quiet||age<0||age>=.22)return 0;
+  return Math.sin(age*tau*9)*(1-age/.22);
+ }
  function showJudge(t,x,y){
   if(!judge)return;
   const age=t-judge.t;
   if(age<0||age>.48)return;
   const a=age/.48,combo=judge.combo;
-  const good=judge.label==='Early'||judge.label==='Late',milestone=combo>0&&combo%10===0;
-  const glyph=pics.feedback[combo?'PERFECT!':good?'GOOD!':judge.label.toUpperCase()];
+  const nice=judge.label==='Nice!',good=judge.label==='Good!'||nice,milestone=combo>0&&combo%10===0;
+  const glyph=pics.feedback[judge.label.toUpperCase()];
   const w=(combo?251:good?172:judge.label==='Miss'?138:220)*(small?.87:1),h=w*glyph.height/glyph.width;
   const pop=quiet?1:1+.16*Math.sin(Math.PI*clamp(age/.147));
   c.save();c.translate(x,y-(quiet?0:a*14));c.scale(pop,pop);
+  if(nice)c.rotate(strain(age)*.046);
   c.globalAlpha=1-ease((a-.70)/.30);
   if(!quiet&&age<.29){
    const layer=pics.sweep,g=layer.getContext('2d'),dx=-50+(w+100)*age/.29;
@@ -1214,8 +1222,7 @@ export function openStudio(booth,parent,cube=starterCube){
    c.drawImage(layer,0,0,w,h,-w/2,-h/2,w,h);
   }else c.drawImage(glyph,-w/2,-h/2,w,h);
   if(combo){
-   const count=combo+'×',width=22*count.length+39,center=-width/2+(milestone?44:0);
-   if(milestone)c.drawImage(pics.feedback['NICE!'],center-85,-61,78,23);
+   const count=combo+'×',width=22*count.length+39,center=-width/2;
    rect(center,-63,30,30,'#082959',6,milestone?'#57fff1':'#ffda56',2);
    c.drawImage(pics.cube,center+3,-60,24,24);
    print(count,center+36,-48,30,milestone?'#76fffb':'#fffacd','#121837','left');
@@ -1225,7 +1232,7 @@ export function openStudio(booth,parent,cube=starterCube){
     if(milestone)decal('p87',-3,-28,156,84,0,.4*(1-a));
    }
   }else{
-   const timing=good?judge.label:'',loss=tally.hp===null?'':good?'−0.1':'−0.5';
+   const timing=good?judge.timing:'',loss=tally.hp===null?'':good?'−0.1':'−0.5';
    if(timing||loss)print([timing,loss].filter(Boolean).join('  '),0,-43,23,good?'#dbfffe':'#ffb09f');
   }
   c.restore();
@@ -1404,7 +1411,7 @@ export function openStudio(booth,parent,cube=starterCube){
    roll[i]=ctx.createPattern(seg,'repeat-x');
   }
   // Bake rounded planks and their end caps. Only the destination width changes as the belt accelerates.
-  for(let kind=0;kind<4;kind++)for(let parts=1;parts<=(kind===2?5:1);parts++){
+  for(let kind=0;kind<wood.length;kind++)for(let parts=1;parts<=(kind===2?5:1);parts++){
    const w=parts*435;
    pics['plank'+kind+parts]=bitmap(Math.ceil((w+12)*1.5),132,g=>{
     g.scale(1.5,1.5);g.translate(3,-425);boardArt(0,w,kind);
@@ -1464,7 +1471,7 @@ export function openStudio(booth,parent,cube=starterCube){
   rect(left,576,right-left,12,'#1d2439');rect(left,583,right-left,4,'#83c5cb');
   c=ctx;
  }
- const xy=[[32,20,293,65],[30,110,294,59],[44,189,277,58],[36,268,284,70]];
+ const xy=[[32,20,293,65],[30,110,294,59],[44,189,277,58],[36,268,284,70],[32,20,293,65]];
  function board(x,w,k){
   if(w<3)return;
   const parts=k===2?clamp(Math.round(w/435),1,5):1;
@@ -1477,7 +1484,7 @@ export function openStudio(booth,parent,cube=starterCube){
   const y=428;
   rect(x+6,y+9,w,74,'#0c193aae',12);
   c.save();c.beginPath();c.roundRect(x,y,w,77,11);c.clip();
-  rect(x,y,w,77,['#f1c58c','#98552e','#d8965c','#673419'][k]);
+  rect(x,y,w,77,['#f1c58c','#98552e','#d8965c','#673419','#159f94'][k]);
   if(pics.boards){
    const [u,v,a,b]=xy[k],n=Math.max(1,Math.round(w/435)),part=w/n;
    for(let j=0;j<n;j++){
@@ -1487,6 +1494,10 @@ export function openStudio(booth,parent,cube=starterCube){
     c.drawImage(pics.boards,u+(j%2?f:e),v,a-e-f,b,x+part*j,y,part+.6,77);
     c.restore();
    }
+  }
+  if(k===4){
+   c.save();c.globalCompositeOperation='multiply';rect(x,y,w,77,'#26dbde');c.restore();
+   for(let j=0;j<4;j++)rect(x+w*swingCell[j]/4,y+4,Math.min(12,w/18),8,'#aaffeb',3);
   }
   rect(x,y+3,w,4,'#fff1af65');rect(x,y+68,w,9,'#43123155');
   c.restore();rect(x,y,w,77,'#0000',11,'#381b20',3);
@@ -1710,7 +1721,7 @@ export function openStudio(booth,parent,cube=starterCube){
   const bob=quiet?0:Math.cos(phase*tau);
   const p=clamp((age+.005)/(n?.dense?.154:.216));
   const drive=ease((age+.006)/.017)*(1-ease((p-.2)/.8));
-  const flinch=quiet?0:Math.sin(Math.PI*clamp(missed/.36));
+  const flinch=quiet?0:Math.sin(Math.PI*clamp(missed/.36))+(n?.nice?.22*strain(age):0);
   const sway=quiet?0:Math.sin(phase*Math.PI);
   const power=live&&charging?clamp(1-(charging.n.t-t)/charging.n.hold):0;
   const travel=drive*(n?.finish?59:39),reel=flinch*33+anticipation*6+power*27;
@@ -1988,7 +1999,8 @@ export function openStudio(booth,parent,cube=starterCube){
   const carry=1-lifted;
   const y=topY-97*lift+(bottom-topY)*drive*carry;
   const hx=x-lift*102;
-  hammer(hx,y,lift,small?.79:.91);
+  const wobble=hit?.n?.nice?strain(since):0;
+  hammer(hx+5*wobble,y+3*wobble,lift+.05*wobble,small?.79:.91);
   if(hit?.n&&since>lag&&since<.145&&!quiet){
    const a=(since-lag)/.135;
    decal('p87',x,bottom-10,106+82*a,78+48*a,0,1-a);

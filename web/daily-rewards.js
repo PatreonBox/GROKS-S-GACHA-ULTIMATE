@@ -10,7 +10,10 @@ const art={
  keys:'/assets/ui/demon-key.svg',
  gems:'/assets/packs/gem.png',
  coins:'/assets/packs/coin.png',
- draws:'/assets/models/pro-chest-closed.webp'
+ draws:'/assets/models/pro-chest-closed.webp',
+ standard:'/assets/packs/banner-standard-chest.webp',
+ specialKeys:'/plaza/gold-key.webp',
+ luck:'/reward-media/gacha-luck.webp'
 };
 const localTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 
@@ -20,14 +23,19 @@ function prize(kind,amount,label){
 }
 
 function prizes(day){
- const items=day.draws?prize('draws',day.draws,'Pro Chest draws'):
-  day.coinPercent?prize('coins','+'+day.coinPercent+'%','of your coins'):
-  prize('keys',day.keys,'Demon Keys')+prize('gems',day.gems,'Gems');
+ let items='';
+ if(day.draws)items+=day.banner==='standard'?prize('standard',day.draws,'Standard chests'):prize('draws',day.draws,'Pro Chest draws');
+ if(day.coinPercent)items+=prize('coins','+'+day.coinPercent+'%','of your coins');
+ if(day.keys!=null)items+=prize('keys',day.keys,'Demon Keys');
+ if(day.gems!=null)items+=prize('gems',exactAmount(day.gems),'Gems');
+ if(day.specialKeys!=null)items+=prize('specialKeys',day.specialKeys,'Special Keys');
+ if(day.luck)items+=prize('luck',day.luck+'×','Gacha Luck · '+day.minutes+' min');
  return '<ul class="daily-prizes" aria-label="Rewards">'+items+'</ul>';
 }
 
 function weekProgress({claimed,total,current,next,status},selected){
- const days=Array.from({length:total},(_,index)=>{
+ const shown=claimed<7?7:total;
+ const days=Array.from({length:shown},(_,index)=>{
   const day=index+1;
   const stage=day<=claimed?'claimed':day===current?.day?'ready':day===next?.day?'next':'locked';
   const mark={claimed:'check',ready:'down',next:'clock',locked:'lock'}[stage];
@@ -37,8 +45,8 @@ function weekProgress({claimed,total,current,next,status},selected){
    (status!=='complete'&&day===current?.day?' aria-current="step"':'')+'><span class="daily-slot-mark">'+ico(mark)+'</span>'+
    '<span><span class="daily-day-word">Day </span>'+day+'</span></button></li>';
  }).join('');
- return '<div class="daily-week"><div class="daily-progress"><h2>Week progress</h2><b>'+claimed+' / '+total+' claimed</b></div>'+
-  '<ol class="daily-calendar" aria-label="Seven-day reward progress">'+days+'</ol></div>';
+ return '<div class="daily-week"><div class="daily-progress"><h2>Reward progress</h2><b>'+claimed+' / '+shown+' claimed</b></div>'+
+  '<ol class="daily-calendar" aria-label="Daily reward progress">'+days+'</ol></div>';
 }
 
 function countdown(ms){
@@ -71,7 +79,7 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
   const progress=weekProgress(state,selected);
   if(selected!==current?.day){
    const past=state.history.find(day=>day.day===selected),preview=past||next;
-   const complete=status==='complete'?'<p class="daily-archive-status">'+ico('check')+' All seven rewards claimed</p>':'';
+   const complete=status==='complete'?'<p class="daily-archive-status">'+ico('check')+' All 14 rewards claimed</p>':'';
    const help=Number.isFinite(past?.coins)?'<p class="daily-help">Received <strong title="+'+exactAmount(past.coins)+' coins">+'+formatCoins(past.coins)+' coins</strong>.</p>':'';
    const detail=preview?'<div class="daily-reward-board"><section class="daily-panel daily-current" aria-labelledby="dailySelectedTitle">'+
     '<header><span class="daily-state">'+(past?ico('check')+' Claimed':ico('clock')+' Up next')+'</span>'+
@@ -86,7 +94,7 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
     '<span>Next reward in <b role="timer" data-daily-countdown></b><small>Resets at '+localTime.format(nextAt)+'</small></span></p>':'';
    const help=current.coinPercent&&Number.isFinite(current.coins)?'<p class="daily-help">'+(isClaimed?'Received ':'Estimated ')+'<strong title="+'+exactAmount(current.coins)+' coins">+'+formatCoins(current.coins)+' coins</strong>'+
      (isClaimed?'.':' at your current balance.')+'</p>':
-    ready&&current.draws?'<p class="daily-help">Ten free draws using your current card unlocks and Luck.</p>':'';
+    ready&&current.draws?'<p class="daily-help">'+current.draws+' free draws using your current card unlocks and Luck.</p>':'';
    content.innerHTML=progress+'<div class="daily-reward-board">'+
     '<section class="daily-panel daily-current" aria-labelledby="dailyCurrentTitle"><header><span class="daily-state">Today’s reward</span>'+
     '<h2 id="dailyCurrentTitle" tabindex="-1">'+gdText('Day '+current.day,'gold')+'</h2></header>'+prizes(isClaimed?(state.history.find(day=>day.day===current.day)||current):current)+'</section>'+
@@ -153,6 +161,7 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
    const gains={coins:result.coins,gems:result.gems,demonKeys:result.keys};
    const tickets=Object.entries(gains).filter(([,amount])=>amount>0).map(([kind,amount])=>rewards.reserve(kind,amount));
    applyWallet(wallet);
+   if(result.luck)document.dispatchEvent(new Event('gdk-daily-luck'));
    for(const ticket of tickets)rewards.launch(ticket,origin);
    notice='Day '+result.day+' claimed.';
    if(screen==='rewards'&&hostVersion===visit&&opening)openPull(opening);

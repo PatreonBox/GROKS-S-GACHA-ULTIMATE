@@ -25,7 +25,9 @@ export function createGachaHistory({enc}){
  function entry(item){
   const banner=demonBanners[item.banner],pack=packs.find(pack=>pack.id===item.packId)||packs[0];
   const art=banner?bannerChestAsset(banner.id,'closed'):packArt(pack);
-  const cost=item.dailyRewardDay?'Day '+item.dailyRewardDay:item.keyCost>0?number(item.keyCost)+' Demon Keys':
+  const cost=item.dailyRewardDay?'Day '+item.dailyRewardDay:item.specialKeyCost?
+   number(item.specialKeyCost)+' Special Key'+(item.specialKeyCost===1?'':'s')+(item.keyCost?' + '+number(item.keyCost)+' Demon Keys':''):
+   item.keyCost>0?number(item.keyCost)+' Demon Keys':
    item.coinCost>0?formatPackPrice(item.coinCost)+' coins':'';
   const unit=banner?'draw':'pack',amount=number(item.quantity)+' '+unit+(item.quantity===1?'':'s')+' · '+number(item.cards)+' cards';
   const best=item.best,rarity=best&&cardRarity(best.row,best.row[10]||0);

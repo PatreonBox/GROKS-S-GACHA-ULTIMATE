@@ -600,6 +600,8 @@ body .hs-room .hs-result h2 {
 }
 .hs-line b{font:400 1.14em/1.2 "Russo One",sans-serif;color:white}
 .hs-line.is-good {--bright:#aeffe5;--mid:#45ffd4;--low:#08cbe9}
+.hs-line.is-nice {--bright:#fff6ff;--mid:#ffb3ff;--low:#ec61ff}
+.hs-line.is-extra {--bright:#ffe0bd;--mid:#ffae62;--low:#fd7828}
 .hs-line.is-missed {--bright:#ffd0b1;--mid:#ff7e78;--low:#ff3861}
 .hs-line.is-streak {--bright:#ffe5ff;--mid:#fda5ff;--low:#e267ff}
 .hs-recap {text-align:center;font-size:clamp(13px,2.6cqi,18px);color:#d0ebff}
@@ -694,3 +696,5 @@ body .hs-room .hs-result .hs-again:has(.hs-next) button{font-size:clamp(10px,2.9
   body .hs-room .hs-result .hs-again button{min-height:34px;font-size:2.15cqi;padding:4px}
   body .hs-room .hs-result .hs-again:has(.hs-next) button{font-size:1.5cqi}
 }
+
+.hs-card .hs-wood span:last-child:nth-child(odd){grid-column:1/-1;background:#0c3c49;color:#caffef}

@@ -24,7 +24,7 @@ const ticking=until=>{
 };
 function tick(){
  if(!snapshot)return;
- const list=snapshot.buffs.filter(b=>byId[b.id]&&b.until>time());
+ const list=snapshot.buffs.filter(b=>byId[b.id]&&b.from<=time()&&b.until>time());
  const key=list.map(b=>b.id+b.until).join(',');
  if(key!==previous){
   previous=key;
@@ -113,12 +113,19 @@ export function openShop(initial='plaza'){
    if(!d.open)return;
    paint(result.bought?byId[result.bought].name+' active!  '+byId[result.bought].description:result.message);
   }catch(error){
-   if(error.code===403){market.innerHTML='<p role="status">Join a clan to shop from its shared stock. Rhythm Shop opens at level 15.</p>';return}
+   if(id!==seq||!d.open)return;
+   if(scope==='clan'&&error.noClan){
+    market.innerHTML='<section class="v13-no-clan"><img src="/community-art/shield.webp" alt=""><h3>You&#39;re not in a clan!</h3>'+
+     '<button type="button" data-find-clan data-community="clans" class="v13-action">'+gdText('Join Clan')+'</button></section>';
+    return;
+   }
+   if(error.code===403){market.innerHTML='<p role="status">Rhythm Shop opens at level 15.</p>';return}
    market.innerHTML='<p role="status">Could not confirm stock. Check your connection.</p><button class="v13-action" data-retry>Retry</button>';
   }finally{locked=false;for(const b of pages)b.disabled=false}
  }
  body.onclick=e=>{
   const b=e.target.closest('button');if(!b||locked)return;
+  if(b.hasAttribute('data-find-clan')){d.close();return}
   if(b.dataset.shelf){request=null;return void load(b.dataset.shelf)}
   if(b.hasAttribute('data-retry'))return void load(scope,request);
   if(!b.hasAttribute('data-pick')||!stockData)return;
@@ -168,6 +175,7 @@ export function installPortal(){
  }
  document.addEventListener('close',e=>{if(e.target.matches?.('.pz-screen,#gameCommunity'))void refresh()},true);
  window.addEventListener('storage',e=>{if(e.key==='gdk-v13-epoch')void refresh()});
+ document.addEventListener('gdk-daily-luck',refresh);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});
  setInterval(tick,1000);void refresh();
 }

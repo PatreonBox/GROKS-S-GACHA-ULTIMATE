@@ -37,7 +37,7 @@ function market(sql,user,data,account,save,now,wallet){
  if(data.op==='effects')return (summary());
  if(!['clan','plaza'].includes(data.scope))return invalidRequest();
  const clan=user.clubId;
- if(club&&!clan)return reject('Join a clan to use its shop.',403);
+ if(club&&!clan)return reject('Join a clan to use its shop.',403,{noClan:true});
  const address=club?'shelf/group/'+clan:'shelf/player/'+user.id;
  const write=()=>sql.prepare('INSERT OR REPLACE INTO game_rhythm_shelves(address,shelf) VALUES(?,?)').run(address,JSON.stringify(shelf));
  let shelf=JSON.parse(sql.prepare('SELECT shelf FROM game_rhythm_shelves WHERE address=?').get(address)?.shelf||'null');
@@ -59,7 +59,15 @@ function market(sql,user,data,account,save,now,wallet){
  const prior=active.find(row=>row.until>now&&byId[row.id]?.effect===item.effect);
  if(prior&&prior.id!==item.id)return view('A different '+item.label+' boost is running. Wait for it to finish.');
  const until=(prior?.until||now)+item.minutes*60000;
- if(prior)prior.until=until;
+ if(prior){
+  // Extend the running boost and move any queued luck behind the extension.
+  if(item.effect==='luck')for(const b of active){
+   if(b.from>=prior.until&&byId[b.id]?.effect==='luck'){
+    b.from+=until-prior.until;b.until+=until-prior.until;
+   }
+  }
+  prior.until=until;
+ }
  else active.push({id:item.id,from:now,until});
  wallet.rhythm=active;
  account.balance-=item.price;
@@ -166,17 +174,18 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     save();
     return ({id});
    }
-   const {id,good,miss,extra,perfect,combo,score}=data;
+   const {id,good,miss,extra,perfect,nice=0,combo,score}=data;
    const past=account.receipts.find(row=>row.id===id);
    if(past)return view(past.award,null,past.eligible);
    const run=account.active;
    if(!run||run.id!==id||mode!==run.mode)return reject('Expired run.',409);
    const seconds=(now-run.at)/1000;
-   if(![good,miss,extra,perfect,combo,score].every(n=>Number.isSafeInteger(n)&&n>=0)
-    ||combo>perfect||perfect>good||(perfect>0&&!combo)||score>perfect*(100+2*Math.min(30,Math.max(0,combo-1)))+65*(good-perfect)
-    ||score<perfect*100+65*(good-perfect)||good+miss>seconds*13+5||extra>seconds*25+50
+   const partial=65*(good-perfect-nice)+40*nice;
+   if(![good,miss,extra,perfect,nice,combo,score].every(n=>Number.isSafeInteger(n)&&n>=0)
+    ||combo>perfect||perfect+nice>good||(perfect>0&&!combo)||score>perfect*(100+2*Math.min(30,Math.max(0,combo-1)))+partial
+    ||score<perfect*100+partial||good+miss>seconds*13+5||extra>seconds*25+50
     ||!Number.isSafeInteger(data.playedMs)||data.playedMs<0||data.playedMs>now-run.at+2000||seconds>86400)return reject('Invalid result.',400);
-   const accuracy=rhythmAccuracy({perfect,good,miss,extra});
+   const accuracy=rhythmAccuracy({perfect,good,nice,miss,extra});
    const damage=good-perfect+5*(miss+extra);
    const rules=levelRules[mode];
    const expected=mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):mode==='hell'?(run.targets??77):rules&&levelCount(mode,run.difficulty);

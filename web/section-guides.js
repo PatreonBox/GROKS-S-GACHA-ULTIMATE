@@ -22,7 +22,7 @@ export const sectionGuides={
  ]},
  'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-hard.webp',steps:[
   ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Draw rewards save as soon as you open a chest.'],
-  ['Unlock stronger banners','At Level '+features.demonSpecial.level+', Special costs two keys per draw and gives your chosen level 20× featured weight. At Level '+features.demonPro.level+', Pro costs five keys and gives up to 10× odds for Legendary through Apex.'],
+  ['Unlock stronger banners','At Level '+features.demonSpecial.level+', Special gives your chosen level 20× featured weight. Each chest uses one yellow Special Key first, or two Demon Keys if you have none. At Level '+features.demonPro.level+', Pro costs five keys and gives up to 10× odds for Legendary through Apex.'],
   ['Check the guarantees','Each banner has separate '+demonPity.legendary+'- and '+demonPity.mythic+'-draw guarantees. Standard starts at Legendary and Mythic, with both rarities rising one step per banner tier.'],
   ['Review past openings','Open Gacha History to revisit completed pulls, including guaranteed cards and foils.']
  ]},

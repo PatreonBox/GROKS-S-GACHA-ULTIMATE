@@ -1,4 +1,4 @@
-import {rhythmGrade,rhythmAccuracy,curtains,tidalChart,waveRevision,waveStep,hellChart,hellCalls,hellRevision,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
+import {timingGrade,swingPlank,swingCell,rhythmGrade,rhythmAccuracy,curtains,tidalChart,waveRevision,waveStep,hellChart,hellCalls,hellRevision,difficulties,levelRules} from '../web/plaza/rhythm/levels.js';
 import {plazaRoster} from '../web/plaza/plaza-store.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {plazaRequest} from '../server/plaza.mjs';
@@ -7,7 +7,7 @@ import {boost,weighted} from '../web/plaza/rates.js';
 import {luckForRoll} from '../web/luck-setting.js';
 import {arenaRanks} from '../web/pvp-ranks.js';
 import {seasonPrize} from '../web/arena-season.js';
-import {spendKeys} from '../web/demon-keys.js';
+import {spendKeys,initDemonKeys,rewardSpecialKeys} from '../web/demon-keys.js';
 import {unlockedBetween} from '../web/level-access.js';
 import {contribute} from '../server/clan-quests.mjs';
 import {roomChat} from '../server/krillion.mjs';
@@ -1080,9 +1080,13 @@ test('Rhythm bonuses expire offline, scale base luck and preserve the Season 1 k
  assert.equal(weighted({rhythm:[{id:'gold',from:100,until:300}]},0,500),1100);
  assert.deepEqual(arenaRanks.map(r=>seasonPrize(r).keys),[3,3,10,10,20,20,30,35,40,40,50,50,55,75,75,80,100,100,100,150,150,165,200,200,250,350,350,500,750]);
  assert.deepEqual(seasonPrize(arenaRanks.at(-1)),{keys:750,gems:9750});
- const w={demonKeys:100,specialKeys:50};spendKeys(w,30);
- assert.equal(w.demonKeys,70);assert.equal(w.specialKeys,20);
- spendKeys(w,40);assert.deepEqual(w,{demonKeys:30});
+ const w={demonKeys:100,specialKeys:50,demonBanner:{}};
+ assert.equal(initDemonKeys(w),true);assert.equal(initDemonKeys(w),false);
+ spendKeys(w,30);
+ assert.equal(w.demonKeys,20);assert.equal(w.specialKeys,50);
+ assert.throws(()=>spendKeys(w,40));
+ rewardSpecialKeys(w,750);
+ assert.equal(w.demonKeys,20);assert.equal(w.specialKeys,800);
 });
 
 test('Market sorts the full catalog by demand or price before splitting 40-card pages',async t=>{
@@ -1183,4 +1187,32 @@ test('Upgraded duplicate cards earn a clan tier without compounding its bonus an
  assert.equal(value().collection_power,base);
  assert.equal(value().base_power,base);
  assert.equal(a.wallet().clanBonus.tier,0);
+});
+
+test('Rhythm timing edges and Hammer Endless swing entry use actual hits',()=>{
+ for(const sign of [-1,1])assert.deepEqual([0,79.999,80,109.999,110,134.999,135,300].map(t=>timingGrade(sign*t/1000)),
+  ['Perfect','Perfect','Good','Good','Nice','Nice','Miss','Miss']);
+ assert.equal(rhythmAccuracy({good:3,perfect:1,nice:1,miss:1,extra:1}),43.4);
+ assert.equal(swingPlank('endless',300,80,0),false);
+ assert.equal(swingPlank('endless',301,80,0),true);
+ assert.equal(swingPlank('endless',306,82,80),false);
+ assert.equal(swingPlank('endless',330,84,80),true);
+ for(const mode of ['hell','boarding','punch'])assert.equal(swingPlank(mode,500,80,0),false);
+ assert.deepEqual(swingCell,[0,4/3,2,10/3]);
+});
+
+test('Nice hits persist in both a stage payout and an Endless score',t=>{
+ const {add,s}=world(t),p=plazaPlayer(s,add('Swing'));
+ const run=p('start',{mode:'fixed'},start);
+ const data={id:run.id,mode:'fixed',perfect:80,good:95,nice:5,miss:0,extra:0,combo:80,score:80*160-930+10*65+5*40,playedMs:44000};
+ assert.throws(()=>p('finish',{...data,nice:16},start+45000));
+ const result=p('finish',data,start+45000);
+ assert.equal(result.levelBests.fixed,94.1);
+ assert.equal(result.award,250);
+ const encore=p('start',{mode:'endless'},start+50000);
+ const completed={id:encore.id,mode:'endless',perfect:0,good:50,nice:50,miss:0,extra:0,combo:0,score:2000,playedMs:30000};
+ const award=p('finish',completed,start+81000);
+ assert.equal(award.eligible,40);
+ assert.equal(award.balance,290);
+ assert.equal(p('finish',completed,start+83000).balance,290);
 });

@@ -124,7 +124,7 @@ export async function createGameSandbox(url,ownerWallet){
     const opening=url.searchParams.get('opening'),source=url.searchParams.get('source');
     if(opening)return {[view]:{opening:structuredClone(history.find(run=>run.id===opening))}};
     const entries=history.filter(run=>!source||source===(run.banner?'banners':'packs')).map(run=>({
-     id:run.id,packId:run.packId,banner:run.banner,quantity:run.quantity,cards:run.rows.length,keyCost:run.keyCost,
+     id:run.id,packId:run.packId,banner:run.banner,quantity:run.quantity,cards:run.rows.length,keyCost:run.keyCost,specialKeyCost:run.specialKeyCost,
      openedAt:run.openedAt,best:orderedPull(run).at(-1)
     }));
     return {[view]:{entries,next:null}};

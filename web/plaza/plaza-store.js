@@ -1,7 +1,10 @@
 import {visitorCube,cubeAppearanceKey} from '../cube-catalog.js';
 export async function studio(data,signal){
  const r=await fetch('/api/game?view=plaza',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data),signal,keepalive:data.op==='leave'});
- if(!r.ok)throw Object.assign(new Error('Plaza service unavailable'),{code:r.status});
+ if(!r.ok){
+  const info=await r.json().catch(()=>null);
+  throw Object.assign(new Error('Plaza service unavailable'),{code:r.status,noClan:info?.noClan===true});
+ }
  return r.json();
 }
 

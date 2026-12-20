@@ -148,3 +148,7 @@
  .daily-header h1{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.daily-menu-entry{transition:none}}
+
+.daily-prize-specialKeys,.daily-prize-standard{color:#ffdc69;background:#392841;border-color:#a97850}
+.daily-prize-luck{color:#bcff93;background:#164134;border-color:#719955}
+.daily-prize-specialKeys img,.daily-prize-standard img{width:clamp(42px,5vw,75px)}

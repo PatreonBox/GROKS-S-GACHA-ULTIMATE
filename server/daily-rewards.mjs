@@ -2,19 +2,28 @@ import {earnGems} from '../web/card-economy.js';
 import {gemTenths,gemBalance} from '../web/card-economy.js';
 import {earnCoins,coinLimit,roundCoins} from '../web/coin-economy.js';
 import {prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
-import {demonKeyRestockMs,initDemonKeys,rewardDemonKeys} from '../web/demon-keys.js';
+import {demonKeyRestockMs,initDemonKeys,rewardDemonKeys,rewardSpecialKeys} from '../web/demon-keys.js';
 import {saveDemonOpening} from '../web/game-rules.js';
 import {mineEarnings,settleMine} from '../web/mine-economy.js';
 
-const rewards=[
- {keys:10,gems:50},
- {keys:15,gems:100},
- {keys:20,gems:100},
- {draws:10},
- {coinPercent:30},
- {keys:25,gems:150},
- {keys:30,gems:200}
-];
+import {dailyPrizes as rewards} from '../web/daily-prizes.js';
+import {byId} from '../web/plaza/catalog.js';
+
+// Give stronger luck priority without burning any remaining purchased minutes.
+function grantLuck(wallet,reward,now){
+ const id=reward.luck===3?'jackpot':'double',others=[],pending=new Map([[id,reward.minutes*60000]]);
+ for(const b of wallet.rhythm||[]){
+  if(byId[b.id]?.effect!=='luck'){others.push(b);continue}
+  const ms=b.until-Math.max(b.from,now);
+  if(ms>0)pending.set(b.id,(pending.get(b.id)||0)+ms);
+ }
+ let from=now;
+ for(const [key,ms] of [...pending].sort(([a],[b])=>byId[b].mult-byId[a].mult)){
+  others.push({id:key,from,until:from+ms});
+  from+=ms;
+ }
+ wallet.rhythm=others;
+}
 
 function progress(wallet,now){
  const {claimed=0,lastClaimDay=-1}=wallet.dailyRewards??{};
@@ -64,7 +73,8 @@ export async function prepareDailyReward(args,getPool){
  const {day}=args;
  const reward=Number.isSafeInteger(day)&&day>=1?rewards[day-1]:null;
  if(!reward||Object.keys(args).length!==1)throw Error('Choose an available daily reward.');
- const opening=reward.draws?await prepareDemonPull({banner:'pro'},getPool):null;
+ const banner=reward.banner||'pro';
+ const opening=reward.draws?await prepareDemonPull({banner},getPool):null;
  return {cards:Boolean(opening),apply(wallet,records,changes,now,_online,mintSerial){
   const {claimed,day:today,claimedToday}=progress(wallet,now);
   if(day!==claimed+1)throw Error('Check the current day in Daily Rewards.');
@@ -73,6 +83,12 @@ export async function prepareDailyReward(args,getPool){
   settleMine(wallet,now);
   const result={day};
   if(reward.keys)result.keys=rewardDemonKeys(wallet,reward.keys);
+  if(reward.specialKeys)result.specialKeys=rewardSpecialKeys(wallet,reward.specialKeys);
+  if(reward.luck){
+   grantLuck(wallet,reward,now);
+   result.luck=reward.luck;
+   result.minutes=reward.minutes;
+  }
   if(reward.gems){
    const balance=gemTenths(wallet.gems);
    const before=wallet.gems;
@@ -81,7 +97,7 @@ export async function prepareDailyReward(args,getPool){
   }
   if(reward.coinPercent)result.coins=earnCoins(wallet,coinBonus(wallet.coins,reward.coinPercent));
   if(opening){
-   const pull=rollDemonBanner('pro',reward.draws,wallet,opening);
+   const pull=rollDemonBanner(banner,reward.draws,wallet,opening);
    saveDemonOpening(wallet,records,changes,{...pull,keyCost:0,dailyRewardDay:day},now,mintSerial);
    result.draws=reward.draws;
   }

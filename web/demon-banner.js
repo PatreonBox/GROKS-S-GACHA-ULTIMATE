@@ -88,10 +88,15 @@ export function bannerPity(wallet,id){
 }
 
 export const bannerDrawLimit=200;
+const specialBalance=(wallet,id)=>id==='special'?(wallet?.specialKeys||0):0;
+export function bannerPayment(wallet,id,count){
+ const specialKeyCost=Math.min(count,specialBalance(wallet,id));
+ return {specialKeyCost,keyCost:bannerPrice(id,count-specialKeyCost)};
+}
 export function maxBannerDraws(wallet,id){
  if(!Object.hasOwn(demonBanners,id))return 0;
  const cap=playerProgress(wallet.playerXp).level>=featureLevel('bulk')?bannerDrawLimit:10;
- return Math.max(0,Math.min(cap,Math.floor((wallet.demonKeys||0)/demonBanners[id].cost)));
+ return Math.max(0,Math.min(cap,specialBalance(wallet,id)+Math.floor((wallet.demonKeys||0)/demonBanners[id].cost)));
 }
 
 const catalogueCache=new WeakMap();

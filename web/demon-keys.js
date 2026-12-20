@@ -12,7 +12,13 @@ export const demonKeyDiscordBonus=15;
 export const boosterKeys=50;
 
 export function initDemonKeys(wallet){
- if(wallet.demonBanner)return false;
+ if(wallet.demonBanner){
+  // Earlier Arena payouts were included in both counters. Split that balance only once.
+  if(!wallet.specialKeys||wallet.demonBanner.splitKeys)return false;
+  wallet.demonKeys=Math.max(0,wallet.demonKeys-wallet.specialKeys);
+  wallet.demonBanner.splitKeys=true;
+  return true;
+ }
  const cleared=campaignStages.filter(stage=>stageCleared(wallet,stage.id)).length;
  wallet.demonKeys=starterDemonKeys+cleared*legacyCampaignKeyReward;
  wallet.demonBanner={};
@@ -67,12 +73,16 @@ export function buyDemonKeys(wallet,args,now){
  return {keys:quantity,gems};
 }
 
-// Season keys are part of the spendable total. Use those first on any key purchase.
+export function rewardSpecialKeys(wallet,count){
+ if(!Number.isSafeInteger(count)||count<0)throw Error('Invalid Special Key reward.');
+ initDemonKeys(wallet);
+ const prior=wallet.specialKeys||0;
+ wallet.specialKeys=prior+Math.min(keyLimit-prior,count);
+ wallet.demonBanner.splitKeys=true;
+ return wallet.specialKeys-prior;
+}
+
 export function spendKeys(wallet,amount){
  if(!Number.isSafeInteger(amount)||amount<0||wallet.demonKeys<amount)throw Error('Invalid key cost.');
  wallet.demonKeys-=amount;
- if(wallet.specialKeys){
-  wallet.specialKeys=Math.max(0,wallet.specialKeys-amount);
-  if(!wallet.specialKeys)delete wallet.specialKeys;
- }
 }
