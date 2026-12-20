@@ -105,7 +105,10 @@ test('Only the owner gets tools. Discord players need the Puzzle unlock for the 
  const publicHtml=await content(await fetch(normal,'/'));
  assert.doesNotMatch(publicHtml,/id="adminTools"|data-open-admin|admin-market|market-admin\.js|\/owner\//i);
  assert.match(publicHtml,/ghess\/games\.js/);
- assert.match(await content(await fetch(owner,'/')),/id="adminTools"/);
+ const ownerHtml=await content(await fetch(owner,'/'));
+ assert.match(ownerHtml,/id="adminTools"/);
+ assert.match(ownerHtml,/id="adminStockfish"/);
+ assert.doesNotMatch(ownerHtml,/id="adminChessReel"|A knight fork, a rook sacrifice/);
  for(const path of ['/admin-tools.js','/market-admin.js','/owner/index.html','/owner/engine.js','/owner/tactics.js','/owner/rage.js','/owner/stockfish-18-lite-single.js','/owner/stockfish-18-lite-single.wasm']){
   assert.equal((await fetch(undefined,path)).status,404,path);
   assert.equal((await fetch(normal,path)).status,404,path);
@@ -684,16 +687,29 @@ test('Bot chat responds to the specific completion mentioned, including differen
  ])assert.equal(say({id,difficulty:id,moves:[]},'chat',{text}),response);
 });
 
-test('Ghess trailer grades the fork and rook sacrifice and ends in a legal Anastasia mate',async()=>{
- const {rookReel}=await import('../client/owner-tactics.js');
+test('Ghess grades a tricky fork followed by a brilliant sacrifice and Anastasia’s mate',async()=>{
  const {Chess}=await import('chess.js');
- const {initial,steps}=await rookReel(),board=new Chess(initial);
- assert.deepEqual(steps.map(s=>s.label),['Tricky','Blunder','Brilliant','Forced','Checkmate']);
- assert.equal(steps[0].move.insight.motif,'fork');
- for(const {move} of steps){
-  assert.equal(board.move(move.san).after,move.after);
-  if(move.san==='Ne7+')for(const sq of ['c6','c8','g8'])assert.ok(board.attackers(sq,'w').includes('e7'));
-  if(move.san==='Rxh7+')assert.deepEqual(board.moves(),['Kxh7']);
+ const {insight}=await import('../client/move-grades.js');
+ // Stockfish MultiPV lines for this study, from the side to move.
+ const rookStart='2r3k1/n4ppp/2r1n3/3N3R/8/4PP2/4K3/R7 w - - 0 30';
+ const analysis=[
+  [[-41,'a1a7 c6c2 e2d3 c2c5'],[-93,'d5e7 g8f8 e7c6 a7c6']],
+  [[105,'g8f8 e7c6 a7c6 h5h7'],[-29998,'g8h8 h5h7 h8h7 a1h1']],
+  [[29998,'h5h7 h8h7 a1h1'],[-141,'a1a7 c6c2 e2f1 c2c1']],
+  [[-29999,'h8h7 a1h1']],
+  [[29999,'a1h1']]
+ ].map(lines=>lines.map(([cp,line])=>({cp,pv:line.split(' '),depth:12})));
+ const board=new Chess(rookStart),moves=[],frames=[{fen:board.fen()}];
+ for(const san of ['Ne7+','Kh8','Rxh7+','Kxh7','Rh1#']){
+  const m=board.move(san);
+  moves.push({...m,uci:m.lan,insight:insight(board,m)});
+  frames.push({fen:board.fen()});
+  if(san==='Ne7+')for(const sq of ['c6','c8','g8'])assert.ok(board.attackers(sq,'w').includes('e7'));
+  if(san==='Rxh7+')assert.deepEqual(board.moves(),['Kxh7']);
  }
+ const record={frames,moves,game:{mode:'classic',end:{winner:'w'}}};
+ const grades=await Promise.all(moves.map((_,i)=>gradeMove(record,i,analysis[i],analysis[i+1]||[])));
+ assert.deepEqual(grades.map(s=>s.label),['Tricky','Blunder','Brilliant','Forced','Checkmate']);
+ assert.equal(moves[0].insight.motif,'fork');
  assert.ok(board.isCheckmate());
 });

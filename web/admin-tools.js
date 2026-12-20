@@ -171,7 +171,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const playtestForm=document.getElementById('adminPlaytestInvite'),testerList=panel.querySelector('.admin-playtest-list');
  const playtestMode=panel.querySelector('[data-admin-playtest-mode]');
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
- const stockfish=panel.querySelector('#adminStockfish'),reel=panel.querySelector('#adminChessReel');
+ const stockfish=panel.querySelector('#adminStockfish');
  const engineNote=panel.querySelector('#stockfishState');
  document.addEventListener('gh-controls',event=>{
   const dialog=event.target;
@@ -199,18 +199,17 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   dialog.addEventListener('close',()=>watch.disconnect(),{once:true});
   sync();
  });
- for(const button of [stockfish,reel])button.onclick=async()=>{
-  if(!canOpen()||button.disabled)return;
-  stockfish.disabled=reel.disabled=true;
+ stockfish.onclick=async()=>{
+  if(!canOpen()||stockfish.disabled)return;
+  stockfish.disabled=true;
   try{
-   const {toggleEngine,showReel}=await import('./owner/engine.js');
+   const {toggleEngine}=await import('./owner/engine.js');
    const {gameSession}=await import('./game-client.js');
    const session=await gameSession();
    if(!canOpen()||!session.admin)return;
-   if(button===stockfish)toggleEngine(stockfish,engineNote,session,canOpen);
-   else if(panel.open)await showReel(panel,sound,canOpen,engineNote);
+   toggleEngine(stockfish,engineNote,session,canOpen);
   }catch{engineNote.textContent='Unable to open the chess engine. Reopen the panel and try again.'}
-  finally{stockfish.disabled=reel.disabled=false}
+  finally{stockfish.disabled=false}
  };
  const infinite=document.getElementById('adminInfiniteCharge');
  document.getElementById('adminArmyComplete').onclick=async()=>{
