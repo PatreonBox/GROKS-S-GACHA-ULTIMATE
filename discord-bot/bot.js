@@ -1,5 +1,6 @@
 import { oldPickerId, pickerId, pickGames, showPickerId, syncLikers } from './liker-roles.js';
 import { announceLikers } from './liker-announcement.js';
+import { startMedia } from './media-posts.js';
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits } from 'discord.js';
 import { syncChatHistory } from './chat-activity.js';
 import { ChatProgressStore } from './chat-progress.js';
@@ -94,6 +95,8 @@ client.once(Events.ClientReady, async (readyClient) => {
 
   try {
     const guild = await readyClient.guilds.fetch(guildId);
+    try { startMedia(guild); }
+    catch (error) { console.error('[media] Could not start YouTube notifications.', describeError(error)); }
     tickets?.start(guild).catch((error) => console.error('Could not start support tickets.', describeError(error)));
     if (chatProgress) {
       const store = chatProgress.gameRoles;

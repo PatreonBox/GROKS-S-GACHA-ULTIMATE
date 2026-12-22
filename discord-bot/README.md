@@ -16,6 +16,14 @@ Deploy the Dockerfile in a separate worker service with a volume mounted at `/da
 
 To move existing chat XP, stop the Windows bot before copying `gdk-chat.sqlite` to the root of the worker's volume. The worker waits for both Discord variables and `/data/gdk-chat.sqlite`. Redeploy after uploading the database, then look for **GDK AI is online.** in the service logs. Use one running copy of the bot so commands and XP are handled once.
 
+## YouTube announcements
+
+The official Railway bot watches @GDKINGDOMs from 22 December 2026 at 13:20:30 UTC+7. It ignores the five videos already public then, including the scheduled SOCIETY premiere. YouTube title and description edits cannot create a second announcement.
+
+Keep one #media-content text or announcement channel. GDK AI needs View Channel, Send Messages, Embed Links and Read Message History there. It posts without role or everyone mentions. A premiere uses a local countdown and changes in place when YouTube reports a new status. If scheduling metadata is unavailable, the bot sends a regular watch link and checks again.
+
+Keep the bot's Railway domain enabled for signed YouTube WebSub notifications. The public uploads feed is also checked every 45 seconds, with backoff during failures. Delivery depends on when YouTube publishes the event or updates its feeds. Keep `/data/gdk-youtube.sqlite` with the volume across restarts. It contains delivery receipts and a private subscription key. Check the bot's Railway logs for `[media]` to confirm the destination, feed and subscription. Run `node --test test/*.test.js` to simulate delivery locally without posting to Discord.
+
 ## Discord server setup
 
 - In **Server Settings → Roles**, move **GDK AI** above **unverified** and **verified**. GDK AI needs **Manage Roles**.

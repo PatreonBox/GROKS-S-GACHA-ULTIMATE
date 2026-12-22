@@ -16,7 +16,9 @@ const hasCredentials = Boolean(process.env.DISCORD_TOKEN?.trim()) &&
 if (hasCredentials && hasDatabase) {
   process.env.GDK_CHAT_DB_PATH = database;
   const { supportReady } = await import('./bot.js');
+  const { handleMedia } = await import('./media-posts.js');
   createServer((request, response) => {
+    if (request.url.startsWith('/youtube/')) return handleMedia(request,response);
     const status = request.url === '/readyz' ? (supportReady() ? 200 : 503) : 404;
     response.writeHead(status, { 'Cache-Control': 'no-store' }).end();
   }).listen(Number(process.env.PORT || 8080), '0.0.0.0');
