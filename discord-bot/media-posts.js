@@ -2,9 +2,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits as P, escapeMarkdown } from 'discord.js';
 import { findTextChannel } from './server-setup.js';
-import { channelURL, watchURL, eligible, readUploads, readWatch, since, webSub } from './youtube.js';
+import { channelURL, watchURL, eligible, readUploads, readPlaylist, readWatch, since, webSub } from './youtube.js';
 
 const officialGuild = '1575128305231859732';
+const mediaChannelId = '1584438338096730214';
 const name = 'media-content';
 const minute = 60_000;
 const noPing = { parse: [], users: [], roles: [], repliedUser: false };
@@ -32,6 +33,7 @@ export function announcement(guild, entry, details) {
 
 export function destination(guild) {
   const channel = findTextChannel(guild.channels.cache, name);
+  if (channel.id !== mediaChannelId) throw Error('The original #media-content channel was replaced.');
   if (!channel.permissionsFor(guild.members.me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks,P.ReadMessageHistory])) {
     throw Error('Check View Channel, Send Messages, Embed Links and Read Message History in #media-content.');
   }
@@ -57,6 +59,7 @@ export function mediaQueue(db, guild, lookup = readWatch, clock = Date.now) {
     'id TEXT PRIMARY KEY, entry TEXT NOT NULL, published INTEGER NOT NULL, attempted INTEGER, ' +
     'message TEXT, channel TEXT, snapshot TEXT, due INTEGER, attempts INTEGER DEFAULT 0)');
   const insert = db.prepare('INSERT OR IGNORE INTO posts (id,entry,published,due) VALUES (?,?,?,0)');
+  const exists = db.prepare('SELECT 1 FROM posts WHERE id=?');
   const due = db.prepare('SELECT * FROM posts WHERE due <= ? ORDER BY published');
   const reserve = db.prepare('UPDATE posts SET attempted=?,channel=? WHERE id=?');
   const done = db.prepare('UPDATE posts SET message=?,snapshot=?,due=?,attempts=0 WHERE id=?');
@@ -125,7 +128,7 @@ export function mediaQueue(db, guild, lookup = readWatch, clock = Date.now) {
     if (!active) active = drain().finally(()=>{ active = null; });
     return active;
   }
-  return { ingest, flush };
+  return { ingest, flush, known:id=>Boolean(exists.get(id)) };
 }
 
 let callbacks;
@@ -146,7 +149,7 @@ export function startMedia(guild) {
     queue.ingest(entries);
     setImmediate(flush);
   });
-  let lastChannel, failures = 0, online = false;
+  let lastChannel, failures = 0, source = '';
   function checkDiscord() {
     try {
       const channel = destination(guild);
@@ -164,16 +167,28 @@ export function startMedia(guild) {
     try {
       const entries = await readUploads();
       queue.ingest(entries);
-      if (!online) console.log('[media] @GDKINGDOMs feed online:', entries.length,
+      if (source !== 'feed') console.log('[media] @GDKINGDOMs feed online:', entries.length,
         'listed,',entries.filter(e=>!eligible(e,Date.now())).length,'excluded by cutoff.');
-      online = true;
+      source = 'feed';
       failures = 0;
       flush();
     } catch(e) {
-      online = false;
-      if (++failures <= 2 || failures%10 === 0) console.warn('[media] Feed retry pending:', e.message);
+      failures++;
+      try {
+        const { entries, total, pending } = await readPlaylist(queue.known);
+        queue.ingest(entries);
+        if (source !== 'playlist' || entries.length || pending) console.log(
+          '[media] @GDKINGDOMs uploads playlist online:',total,'listed,',entries.length,
+          'new,',pending,'awaiting metadata. Feed retry pending:',e.message);
+        source = 'playlist';
+        flush();
+      } catch (backup) {
+        source = '';
+        if (failures <= 2 || failures%10 === 0) console.warn('[media] Feed retry pending:',e.message,backup.message);
+      }
     } finally {
-      setTimeout(poll,Math.min(300_000,45_000*2**Math.min(failures,3))).unref();
+      const backoff = source === 'playlist' ? 120_000 : 300_000;
+      setTimeout(poll,Math.min(backoff,45_000*2**Math.min(failures,3))).unref();
     }
   }
   checkDiscord();

@@ -5,7 +5,8 @@ export const channelId = 'UCa9F94sQuezXsQdbeaI20kQ';
 export const channelURL = 'https://www.youtube.com/@GDKINGDOMs';
 export const watchURL = id => 'https://www.youtube.com/watch?v=' + id;
 export const topic = 'https://www.youtube.com/xml/feeds/videos.xml?channel_id=' + channelId;
-const uploads = 'https://www.youtube.com/feeds/videos.xml?playlist_id=UU' + channelId.slice(2);
+const playlistId = 'UU' + channelId.slice(2);
+const uploads = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + playlistId;
 const hub = 'https://pubsubhubbub.appspot.com/subscribe';
 const videoId = /^[\w-]{11}$/;
 export const since = Date.parse('2026-12-22T06:20:30Z');
@@ -88,6 +89,57 @@ export async function readUploads() {
   throw Error(failures.join(' / '));
 }
 
+// During an Atom outage, use only items from the official public uploads list.
+// Relative times and list order cannot establish when a video went public.
+export function parsePlaylist(html) {
+  const raw = html.match(/ytInitialData\s*=\s*(\{.*?\})\s*;\s*<\/script>/s)?.[1];
+  if (!raw) throw Error('Uploads playlist unavailable');
+  const data = JSON.parse(raw);
+  const header = data.header?.playlistHeaderRenderer;
+  if (header?.playlistId !== playlistId ||
+      !header.ownerText?.runs?.some(r=>r.navigationEndpoint?.browseEndpoint?.browseId === channelId)) {
+    throw Error('Unverified playlist');
+  }
+  const ids = new Set();
+  const tabs = data.contents?.twoColumnBrowseResultsRenderer?.tabs || [];
+  for (const tab of tabs) {
+    const sections = tab.tabRenderer?.content?.sectionListRenderer?.contents || [];
+    for (const section of sections) {
+      for (const card of section.itemSectionRenderer?.contents || []) {
+        const model = card.lockupViewModel;
+        const watch = model?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint;
+        if (model?.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && watch?.playlistId === playlistId &&
+            watch.videoId === model.contentId && videoId.test(model.contentId)) ids.add(model.contentId);
+        for (const video of card.playlistVideoListRenderer?.contents || []) {
+          const row = video.playlistVideoRenderer;
+          if (row?.navigationEndpoint?.watchEndpoint?.playlistId === playlistId &&
+              videoId.test(row.videoId)) ids.add(row.videoId);
+        }
+      }
+      if (ids.size >= 15) break;
+    }
+    if (ids.size) break;
+  }
+  if (!ids.size) throw Error('Empty uploads playlist');
+  return [...ids].slice(0,15);
+}
+
+export async function readPlaylist(known, download = get, lookup = readWatch) {
+  const html = await download('https://www.youtube.com/playlist?list=' + playlistId, 6_000_000);
+  const ids = parsePlaylist(html);
+  const entries = [];
+  let pending = 0;
+  for (const id of ids) {
+    if (baseline.has(id) || known(id)) continue;
+    const meta = await lookup(id).catch(()=>null);
+    if (meta?.hidden) continue;
+    if (!meta?.title || !Number.isFinite(meta.published)) { pending++; continue; }
+    const entry = { id, channel:channelId, published:meta.published, title:meta.title, short:meta.state === 'short' };
+    if (eligible(entry,Date.now())) entries.push(entry);
+  }
+  return { entries, total:ids.length, pending };
+}
+
 // Only enrich public, feed-listed videos. Missing optional page metadata must
 // never keep the feed offline or make us report a premiere has begun.
 export function parseWatch(html, id) {
@@ -124,6 +176,7 @@ export function webSub(db, domain, ingest, post = fetch) {
   db.exec('CREATE TABLE IF NOT EXISTS websub (topic TEXT PRIMARY KEY, secret TEXT NOT NULL, renew INTEGER NOT NULL)');
   db.prepare('INSERT OR IGNORE INTO websub VALUES (?, ?, 0)').run(topic, randomBytes(32).toString('hex'));
   const row = db.prepare('SELECT * FROM websub WHERE topic = ?').get(topic);
+  if (row.renew > Date.now()) console.log('[media] Resumed verified WebSub lease. Renewal at',new Date(row.renew).toISOString());
   const path = '/youtube/' + createHmac('sha256',row.secret).update('callback').digest('hex').slice(0,32);
   let retryAt = 0;
   async function renew() {

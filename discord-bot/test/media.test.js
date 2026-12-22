@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import { ChannelType, Collection } from 'discord.js';
-import { parseFeed, parseWatch, webSub, channelId, since, topic } from '../youtube.js';
+import { parseFeed, parseWatch, webSub, channelId, since, topic, readPlaylist } from '../youtube.js';
 import { mediaQueue, destination } from '../media-posts.js';
 
 const after = since+90_000;
@@ -17,7 +17,7 @@ function setup(t) {
   const db = new DatabaseSync(':memory:');
   t.after(()=>db.close());
   const s = {db, now:after+1000, calls:[], edits:[], meta:null, history:new Collection()};
-  const channel = {id:'123', name:'media-content', type:ChannelType.GuildText,
+  const channel = {id:'1584438338096730214', name:'media-content', type:ChannelType.GuildText,
     permissionsFor:()=>({has:()=>true}),
     messages:{ fetch:async()=>s.history,edit:async (id,payload)=>s.edits.push([id,JSON.parse(JSON.stringify(payload))]) },
     async send(data) {
@@ -28,7 +28,7 @@ function setup(t) {
       return msg;
     }
   };
-  s.guild = {members:{me:{id:'bot'}},channels:{cache:new Collection([['123',channel]])},iconURL:()=>null};
+  s.guild = {members:{me:{id:'bot'}},channels:{cache:new Collection([[channel.id,channel]])},iconURL:()=>null};
   s.start=()=>mediaQueue(db,s.guild,async()=>s.meta,()=>s.now);
   s.q=s.start();
   return s;
@@ -40,6 +40,48 @@ test('Atom accepts only this channel, decodes entities, rejects DTDs and uses pu
   assert.deepEqual(parseFeed(atom({...item,id:'bad?query'})),[]);
   assert.throws(()=>parseFeed('<!DOCTYPE feed>'+atom()));
   assert.throws(()=>parseFeed('<feed><entry>'));
+});
+
+function uploadsPage(ids,owner=channelId) {
+  const playlistId='UU'+channelId.slice(2);
+  const cards=ids.map(videoId=>({lockupViewModel:{
+    contentType:'LOCKUP_CONTENT_TYPE_VIDEO',contentId:videoId,
+    rendererContext:{commandContext:{onTap:{innertubeCommand:{watchEndpoint:{videoId,playlistId}}}}}
+  }}));
+  const sections=[{itemSectionRenderer:{contents:cards}}];
+  const tabs=[{tabRenderer:{content:{sectionListRenderer:{contents:sections}}}}];
+  const runs=[{navigationEndpoint:{browseEndpoint:{browseId:owner}}}];
+  const data={header:{playlistHeaderRenderer:{playlistId,ownerText:{runs}}},contents:{twoColumnBrowseResultsRenderer:{tabs}}};
+  return '<script>var ytInitialData = '+JSON.stringify(data)+';</script>';
+}
+
+test('playlist backup validates the owner, skips old IDs and never guesses publication time',async t=>{
+  const s=setup(t);
+  await assert.rejects(readPlaylist(s.q.known,async()=>uploadsPage([item.id],'other')),/Unverified/);
+  const ids=['mSZB6dtDcH4',item.id,'abcdefghi12','abcdefghi13','abcdefghi14'];
+  const checked=[];
+  const result=await readPlaylist(s.q.known,async()=>uploadsPage(ids),async id=>{
+    checked.push(id);
+    if(id===ids[1]) return {...item,published:since};
+    if(id===ids[2]) return {hidden:true};
+    if(id===ids[3]) return {title:'missing date'};
+    throw Error('Unavailable');
+  });
+  assert.deepEqual(checked,ids.slice(1));
+  assert.deepEqual(result,{entries:[],total:5,pending:2});
+});
+
+test('playlist, signed push and feed overlap without sending twice',async t=>{
+  const s=setup(t);
+  const page=async()=>uploadsPage(['mSZB6dtDcH4',item.id,item.id]);
+  const first=await readPlaylist(s.q.known,page,async()=>({...item,state:'short'}));
+  assert.deepEqual(first.entries,[{...item,short:true}]);
+  s.q.ingest(first.entries);
+  s.q.ingest(parseFeed(atom()));
+  const second=await readPlaylist(s.q.known,page,async()=>item);
+  assert.deepEqual(second,{entries:[],total:2,pending:0});
+  await s.q.flush();
+  assert.equal(s.calls.length,1);
 });
 
 test('never backfill, even for a title edit or an old premiere whose date is changed',async t=>{
@@ -108,6 +150,10 @@ test('missing, ambiguous or unauthorized channel cannot send elsewhere',async t=
   cache.set('124',{...cache.first(),id:'124'});
   assert.throws(()=>destination(s.guild));
   cache.delete('124');
+  const original = cache.first().id;
+  cache.first().id='999';
+  assert.throws(()=>destination(s.guild),/replaced/);
+  cache.first().id=original;
   cache.first().permissionsFor=()=>({has:()=>false});
   assert.throws(()=>destination(s.guild));
   s.q.ingest([item]); await s.q.flush();
