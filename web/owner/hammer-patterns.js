@@ -9,17 +9,42 @@ export const materials=[
   {color:'#79efff',tint:'#27ebff'}, {color:'#d99c70',tint:'#bc8b76'},
   {color:'#72ff93',tint:'#13ec58'}
  ][i]})),
- {name:'Amber',beat:'Gallop',color:'#ffcf39',tint:'#ffc000',rate:1.19},
- {name:'Rose',beat:'Burst',color:'#ff95ea',tint:'#ff58da',rate:1.31}
+ {name:'Amber',beat:'Gallop',color:'#ffcf39',tint:'#ffb000',rate:1.19},
+ {name:'Rose',beat:'Burst',color:'#ff95ea',tint:'#ff41db',rate:1.31}
 ];
 
-// Challenge timings stay on the original recordings. Change the wood at
-// phrase boundaries, never in the middle of a roll.
-const boarding=[[0,0],[8,1],[12,3],[16,3],[17,9],[20,9],[21,6],[25,1],[27,6],[30,8],[31,9],[33,1],[37,2],[40,6],[41.4,9]];
-const replies=[0,1,8,9,3,9,3,2,9,2];
+// Check both sides of each note in beat units, including across bar lines.
+// A roll owns its first AND last nails. Section labels alone miss pickups.
+export function splitRhythms(phrases){
+ const events=phrases.flatMap(p=>p.beats.map(beat=>({beat,kind:p.kind})));
+ const runs=[];
+ for(const [i,event] of events.entries()){
+  const {beat}=event;
+  const gap=Math.min(beat-(events[i-1]?.beat??-Infinity),(events[i+1]?.beat??Infinity)-beat);
+  let kind=event.kind;
+  if(gap<=.25)kind=9;
+  else if(kind===0||kind===9){
+   if(gap===.5)kind=1;
+   else kind=gap<1||!Number.isInteger(beat)?2:0;
+  }
+  if(runs.at(-1)?.kind!==kind)runs.push({at:beat,name:materials[kind].beat,kind,beats:[]});
+  runs.at(-1).beats.push(beat);
+ }
+ return runs;
+}
+
+// Challenge times are measured in seconds on the original recordings.
+const boarding=[[0,0],[8,1],[12,3],[17,9],[21,3],[25,1],[27,3],[30,2],[30.42,9],[33,1],[37,2],[40,3],[41.339,9]];
+// Offsets within each two-second echo. Some calls switch subdivision
+// between the initial pattern and the reply.
+const replies=[
+ [[0,0]],[[0,1]],[[0,8]],[[0,9],[1.72,1]],[[0,3],[1.24,9],[1.65,3]],
+ [[0,2],[.74,9],[1.18,1]],[[0,3]],[[0,2]],[[0,9]],[[0,2]]
+];
 export function challengeWood(mode,t){
- if(mode==='hell')return replies[Math.floor((t-hellStart-2)/4)];
- return boarding.findLast(([start])=>start<=t)[1];
+ const time=mode==='hell'?t-hellStart-2:t;
+ const marks=mode==='hell'?replies[Math.floor(time/4)]:boarding;
+ return marks.findLast(([start])=>start<=(mode==='hell'?time%4:time))[1];
 }
 
 // Practice is deliberately slower than performance. Offsets are in beats
@@ -39,7 +64,7 @@ const practice=[
 const learningOrder=[0,1,2,6,3,4,5,8,7,9];
 export function rhythmKinds(mode,track){
  const kinds=new Set(track?track.phrases.map(p=>p.kind):mode==='fixed'?boarding.map(p=>p[1]):
-  mode==='hell'?replies:woods.map((_,i)=>i));
+  mode==='hell'?replies.flat().map(p=>p[1]):woods.map((_,i)=>i));
  return learningOrder.filter(i=>kinds.has(i));
 }
 export function hammerLessons(mode,track){

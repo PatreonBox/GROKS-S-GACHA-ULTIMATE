@@ -1,7 +1,7 @@
 import {gdText} from '../gd-text.js';
 import {rhythmGrade} from '../plaza/rhythm/levels.js';
 import {materials as wood,rhythmKinds} from './hammer-patterns.js';
-export {materials,hammerLessons,planksFor,challengeWood} from './hammer-patterns.js';
+export {materials,hammerLessons,planksFor,challengeWood,splitRhythms} from './hammer-patterns.js';
 
 // The playtest stylesheet is scoped to this menu and fetched once per session.
 export function loadStyle(){

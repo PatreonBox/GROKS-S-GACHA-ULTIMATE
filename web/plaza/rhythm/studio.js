@@ -25,6 +25,7 @@ export function openStudio(booth,parent,cube=starterCube){
    const data=await response.json();
    if(signal.aborted)return;
    for(const item of data.songs){
+    item.phrases=panel.splitRhythms(item.phrases);
     bonus[item.mode]=item;
     levelRules[item.mode]=item;
     titles[item.mode]=item.title;
@@ -41,7 +42,7 @@ export function openStudio(booth,parent,cube=starterCube){
   }finally{reading=false}
  }
  const badge=(name,cls='')=>`<img class="${cls}" alt="" src="${booklet.icons[name]}">`;
- let picking='songs',lastMain='stage4',selected=false,highs={};
+ let picking='songs',lastMain='stage4x',selected=false,highs={};
  const menu=()=>encore.createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRules,titles,
   lastMain,badge,action,fmt,durationText,title});
  function songMenu(group='songs'){
@@ -950,7 +951,7 @@ export function openStudio(booth,parent,cube=starterCube){
     const prior=notes.at(-1),gap=t-(prior?.t??-10);
     if(gap<=.22)prior.dense=true;
     if(gap<=.115)prior.roll=true;
-    notes.push({t,wood:section.kind,dense:gap<=.22,roll:gap<=.115,offbeat:!Number.isInteger(beat)});
+    notes.push({t,wood:section.kind,dense:gap<=.22,roll:gap<=.115});
    }
   }
   boards=encore.planksFor(notes);
@@ -1589,16 +1590,21 @@ export function openStudio(booth,parent,cube=starterCube){
    }
   }
   if(wood[k].tint){
-   c.save();c.globalCompositeOperation='multiply';rect(x,y,w,77,wood[k].tint);c.restore();
+   c.save();
+   // The yellow grain turns a cyan stain green. Keep the shading, so
+   // offbeats stay distinct from the green swing planks.
+   if(encore&&k===2){c.globalCompositeOperation='saturation';rect(x,y,w,77,'#888')}
+   c.globalCompositeOperation='multiply';rect(x,y,w,77,wood[k].tint);c.restore();
    rect(x,y,w,3,wood[k].color);rect(x,y+69,w,4,wood[k].color);
   }
   rect(x,y+3,w,4,'#fff1af65');rect(x,y+68,w,9,'#43123155');
   c.restore();rect(x,y,w,77,'#0000',11,'#381b20',3);
  }
- function nail(x,y,cap=false,missed=false,dense=false,accent='#f4feff'){
+ function nail(x,y,cap=false,missed=false,dense=false){
   const w=dense==='roll'?(small?10:13):dense?17:28,h=Math.min(146,431-y);
   if(pics.shaft&&h>0)c.drawImage(pics.shaft,0,0,54,289*h/146,x-w/2,y,w,h);
-  rect(x-w/2+1,y,w-2,6,missed?'#fa4a4d':cap?'#ffe333':accent,3,'#102845',1.85);
+  // The owner build uses the metal head already in the sprite, even on a miss.
+  if(!encore)rect(x-w/2+1,y,w-2,6,missed?'#fa4a4d':cap?'#ffe333':'#f4feff',3,'#102845',1.85);
  }
  function hammer(x,y,lift,size=1){
   if(!pics.mallet)return;
@@ -2122,8 +2128,7 @@ export function openStudio(booth,parent,cube=starterCube){
     c.fillStyle='#40232788';c.beginPath();c.ellipse(nx,430,11,2.7,0,0,tau);c.fill();
    }
    if(carried)c.globalAlpha=clamp((span*.6-until)/(.12*span));
-   const accent=track?(n.roll?'#ff6876':n.offbeat?'#ffd053':'#f4feff'):undefined;
-   nail(nx,ny,!n.done&&!carried&&n===next&&d<=.065,n.missed,n.roll?'roll':n.dense,accent);
+   nail(nx,ny,!n.done&&!carried&&n===next&&d<=.065,n.missed,n.roll?'roll':n.dense);
    if(carried)c.globalAlpha=1;
   }
   feeder(grabX,topY-riseBy,open);

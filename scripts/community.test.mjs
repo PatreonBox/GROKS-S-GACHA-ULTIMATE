@@ -1558,12 +1558,41 @@ test('the public Hammer game cannot select the new reward policy',t=>{
  assert.equal(p('scores',{hammerPreview:true}).personalRecords,undefined);
 });
 
+test('Pine gives way to shorter subdivisions and the entire burst changes wood across a phrase seam',async()=>{
+ const {splitRhythms,planksFor,materials}=await import('../web/owner/hammer-patterns.js');
+ const raw=[
+  {kind:0,beats:[8,9,10,10.5,11,12,13,14,15.5,15.75]},
+  {kind:0,beats:[16,16.25,17.5,19,20]},
+  {kind:9,beats:[21,22,22.5,23,24,24.25,24.5,25.5,27]}
+ ];
+ const runs=splitRhythms(raw);
+ assert.deepEqual(runs.flatMap(r=>r.beats),raw.flatMap(r=>r.beats));
+ assert.deepEqual(splitRhythms(runs),runs);
+ const kind=name=>runs.filter(r=>materials[r.kind].name===name).flatMap(r=>r.beats);
+ assert.deepEqual(kind('Pine'),[8,9,12,13,14,19,20,21,27]);
+ assert.deepEqual(kind('Cedar'),[10,10.5,11,22,22.5,23]);
+ assert.deepEqual(kind('Rose'),[15.5,15.75,16,16.25,24,24.25,24.5]);
+ assert.deepEqual(kind('Maple'),[17.5,25.5]);
+ const events=runs.flatMap(r=>r.beats.map(b=>({t:b*.4,wood:r.kind})));
+ const strips=planksFor(events);
+ for(const n of events){
+  const under=strips.filter(b=>b.from<n.t&&n.t<b.to);
+  assert.deepEqual(under.map(b=>b.wood),[n.wood]);
+ }
+});
+
 test('each private Hammer rhythm has its own wood, a playable lesson and a seamless strip',async()=>{
  const {materials,hammerLessons,planksFor,challengeWood,rhythmKinds}=await import('../web/owner/hammer-patterns.js');
  assert.equal(new Set(materials.map(w=>w.tint)).size,materials.length);
  assert.equal(materials[4].beat,'Swing');
  assert.equal(materials[4].tint,'#13ec58');
  const timeline=hellChart.map(t=>({t,wood:challengeWood('hell',t)}));
+ for(const [i,n] of timeline.entries()){
+  if(n.t-timeline[i-1]?.t<.15){
+   assert.equal(materials[n.wood].beat,'Burst');
+   assert.equal(timeline[i-1].wood,n.wood);
+  }
+ }
  const planks=planksFor(timeline);
  assert.ok(planks.every((b,i)=>i===0||b.from>planks[i-1].to));
  for(const n of timeline){
