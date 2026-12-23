@@ -3,6 +3,8 @@ import {setupPresence} from './presence.js';
 import {boosterKeys,demonKeyDiscordBonus} from './demon-keys.js';
 
 const openWiki=target=>document.dispatchEvent(new CustomEvent('gdk-open-wiki',{detail:target}));
+const clanDecisions=new Set(['clan-request','clan-approved','clan-declined','clan-request-closed']);
+const clanInbox=data=>data.list.filter(n=>clanDecisions.has(n.kind)).map(n=>n.id).join(',');
 const kindContent={
  'ghess-report':['Ghess report','book',()=> 'Open the private game review.'],
  'clan-team':['Clan roster','kingdom',(name,_,detail)=>name+' · '+detail],
@@ -10,6 +12,10 @@ const kindContent={
  'clan-bonus':['Clan benefits','star',(name,_,detail)=>name+' · '+detail],
  'clan-update':['Clan updated','kingdom',(name,_,detail)=>name+' · '+detail],
  'clan-invite':['Clan invitation','kingdom',name=>name+' invited you. Review the invitation in Clans.'],
+ 'clan-request':['Clan join request','kingdom',(name,_,player)=>(player||'A player')+' wants to join '+name+'. Review in My clan.'],
+ 'clan-approved':['Request accepted','check',name=>'You joined '+name+'!'],
+ 'clan-declined':['Request declined','cross',name=>name+' declined your join request.'],
+ 'clan-request-closed':['Request closed','kingdom',name=>name+' changed its join settings. Your request is closed.'],
  'clan-viral':['Go viral complete','demonKey',name=>name+' earned you 30 Demon Keys and 60 diamonds.'],
  'clan-rhythm':['Rhythm Clan complete','demonKey',name=>name+' earned you 100 Demon Keys and 500 diamonds.'],
  'clan-relay':['Arcade relay complete','demonKey',name=>name+' earned you 40 Demon Keys and 80 diamonds.'],
@@ -100,7 +106,7 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
   if(document.hidden||panel.matches(':popover-open')||document.querySelector('dialog[open]'))return;
   if(document.body.hasAttribute('data-boot')||document.getElementById('gameMain').hidden)return;
   const recent=next.list.find(n=>n.wikiTarget&&!n.read&&!tabFlag('gdk-wiki:'+n.id))||
-   (seenData&&next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&n.kind.startsWith('friend-')))||
+   (seenData&&next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&(n.kind.startsWith('friend-')||clanDecisions.has(n.kind))))||
    next.list.find(n=>gift(n)&&!n.read&&n.id!==shownGift&&!tabFlag('gdk-thanks:'+n.id));
   if(!recent)return;
   if(recent.wikiTarget)tabFlag('gdk-wiki:'+recent.id,true);
@@ -181,6 +187,8 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
    const next=await load(packet);
    if(version!==serial||!account)return;
    if(packet)presence.apply(next.presence,packet.watch);
+   if(seenData&&clanInbox(state)!==clanInbox(next))
+    document.getElementById('gameCommunity')?.dispatchEvent(new Event('gdk-clan-inbox'));
    announce(next);
    state=next;seenData=true;paint();showStatus();
   }catch{

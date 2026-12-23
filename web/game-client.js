@@ -310,6 +310,10 @@ async function communityCall(input){
  const request=async()=>{
   const data=await exchange('/api/game?view=community'+(input.upload?'&upload=1':''),{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(input),signal:AbortSignal.timeout(12000)});
+  if(input.panel==='clans'&&['request','approve','decline','role','transfer','settings','withdraw','join','leave'].includes(input.op)){
+   notifications?.refresh();
+   updates?.postMessage('notifications');
+  }
   if(data.wallet){
    document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
    updates?.postMessage('changed');

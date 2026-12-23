@@ -390,6 +390,20 @@ body .arc-nav button[data-community=clans]>small{font-family:var(--gd-print-font
 /* Clan hall */
 .club-entry{flex-wrap:wrap;justify-content:flex-end}
 .club-entry>span{margin-right:auto}
+.community-dialog .club-fields label[hidden]{display:none}
+.club-fields select:disabled{opacity:.75}
+.club-fields [data-reviewers] small{font-size:14px;color:#ffdeba}
+.club-pending,.club-requests h3,.club-requests article,.club-requests article>div:last-child{display:flex;align-items:center;gap:10px}
+.club-pending{color:#ffde78}
+.club-requests h3>span:last-child{border-radius:5px;background:#29191b;padding:3px 9px;color:#ffdf70;font-size:18px}
+.club-requests article{padding:10px 0 2px;border-top:2px solid #945032;justify-content:space-between;flex-wrap:wrap}
+.club-requests article>div{min-width:0}
+.club-requests small{color:#9debff;display:block;font-size:14px}
+.club-requests article>div:last-child{flex-wrap:wrap;margin-left:auto}
+@media(max-width:600px){
+ .club-requests article>div:last-child{width:100%}
+ .club-requests article>div:last-child button{flex:1;padding:8px 4px;min-height:42px}
+}
 .club-find .emoji-wrap{flex:1;min-width:0}
 .club-fields textarea{width:100%;min-width:0;padding:10px;border:2px solid #d69750;border-radius:6px;background:#29191b;resize:vertical;font:16px/1.35 var(--game-font);color:#fff5e0}
 .clan-cooldown,.clan-hint{border-radius:5px;background:#35191b;color:#ffe9ad;padding:12px}

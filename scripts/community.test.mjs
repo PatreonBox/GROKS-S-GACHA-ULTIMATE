@@ -675,6 +675,173 @@ test('Daily objectives require separate scores, the right game and an unfinished
 
 const createClan=(a,name='Comets')=>a.cmd('create',{name,visibility:'public',motto:'Together 💀',description:'Arcade team'}).clan.id;
 const inbox=async a=>(await a.post('/api/game?view=notifications')).list;
+const requestAlerts=async a=>(await inbox(a)).filter(n=>n.kind==='clan-request');
+const gate=(owner,clan,reviewRole)=>owner.cmd('settings',{clan,visibility:'public',joinMode:'request',reviewRole});
+
+test('Public approvals use signed-in identities, single-use IDs and the normal membership transaction',async t=>{
+ const {add,s}=world(t),a=add('Captain'),b=add('Co'),c=add('Pilot',32,910),d=add('Stranger');
+ const path='/api/game?view=community',clan=createClan(a);
+ b.cmd('join',{clan});
+ a.cmd('role',{clan,player:b.id,role:'coowner'});
+ assert.equal(gate(a,clan).clan.config.reviewRole,'coowner');
+ const post=(player,op,body={},status)=>player.post(path,{panel:'clans',op,clan,...body},status);
+ await post(c,'join',{joinMode:'open',role:'owner'},409);
+ const applied=await post(c,'request',{player:d.id});
+ assert.equal(applied.clan,null);
+ assert.equal(c.wallet().clanBonus,undefined);
+ const requestId=applied.list[0].requestId;
+ assert.ok(requestId);
+ assert.equal((await post(c,'request')).list[0].requestId,requestId);
+ assert.equal(d.cmd().list[0].requestId,undefined);
+ assert.equal(d.cmd().list[0].requests,undefined);
+ assert.equal((await requestAlerts(a)).length,1);
+ assert.equal((await requestAlerts(b))[0].clanDetail,'Pilot');
+ assert.deepEqual((await requestAlerts(d)),[]);
+ const view=b.cmd().clan;
+ assert.equal(view.count,2);
+ assert.deepEqual(view.requests.map(m=>[m.name,m.id,m.level,m.elo,m.requestId]),[['Pilot',c.id,32,910,requestId]]);
+ await post(d,'approve',{requestId,role:'owner'},403);
+ await post(d,'withdraw',{requestId,player:c.id},409);
+ const approved=await post(b,'approve',{requestId,player:d.id,role:'owner'});
+ assert.equal(approved.clan.count,3);
+ assert.deepEqual(approved.clan.requests,[]);
+ assert.equal(c.cmd().clan.role,'member');
+ assert.equal(d.cmd().clan,null);
+ assert.equal(c.wallet().clanBonus.tier,approved.clan.tier);
+ assert.equal((await inbox(c))[0].kind,'clan-approved');
+ assert.deepEqual(await requestAlerts(a),[]);
+ await post(a,'approve',{requestId},409);
+ await post(b,'decline',{requestId},409);
+ assert.deepEqual(s.prepare('PRAGMA foreign_key_check').all(),[]);
+});
+
+test('The minimum review rank applies to notifications, queue reads, decisions and transfers',async t=>{
+ const {add,s}=world(t),a=add('Founder'),b=add('Deputy'),m=add('Mod'),d=add('Trusted'),e=add('Applicant');
+ const clan=createClan(a);
+ for(const [p,role] of [[b,'coowner'],[m,'moderator'],[d,'trusted']]){
+  p.cmd('join',{clan});a.cmd('role',{clan,player:p.id,role});
+ }
+ for(const role of ['trusted','member','admin',''])assert.throws(()=>gate(a,clan,role),/moderators/);
+ gate(a,clan,'moderator');
+ const requestId=e.cmd('request',{clan}).list[0].requestId;
+ const check=async eligible=>{
+  for(const p of [a,b,m,d]){
+   const ok=eligible.includes(p);
+   assert.equal((await requestAlerts(p)).length,Number(ok));
+   assert.equal(p.cmd().clan.requests?.[0]?.requestId,ok?requestId:undefined);
+   if(!ok)assert.throws(()=>p.cmd('approve',{clan,requestId,role:'owner'}),/permission/);
+  }
+ };
+ await check([a,b,m]);
+ s.prepare("UPDATE game_notifications SET read_at=? WHERE player_id=? AND clan_event='clan-request'").run(start,a.id);
+ a.cmd('role',{clan,player:m.id,role:'member'});await check([a,b]);
+ b.cmd('role',{clan,player:d.id,role:'moderator'});await check([a,b,d]);
+ gate(a,clan,'coowner');await check([a,b]);
+ gate(a,clan,'owner');await check([a]);
+ assert.equal((await requestAlerts(a))[0].read,true);
+ assert.throws(()=>gate(b,clan,'moderator'),/permission/);
+ assert.throws(()=>b.cmd('settings',{clan,visibility:'public',joinMode:'open'}),/permission/);
+ assert.throws(()=>b.cmd('settings',{clan,visibility:'private'}),/permission/);
+ b.cmd('settings',{clan,visibility:'public',motto:'Unaffected'});
+ a.cmd('transfer',{clan,player:b.id,confirm:'Comets'});
+ await check([b]);
+ gate(b,clan,'moderator');
+ d.cmd('decline',{clan,requestId});
+ assert.equal((await inbox(e))[0].kind,'clan-declined');
+ assert.equal(e.cmd().clan,null);
+ assert.deepEqual(await requestAlerts(b),[]);
+});
+
+test('Withdrawal and clan changes invalidate stale approvals, including requests to other clans',async t=>{
+ const {add}=world(t),a=add('Founder'),b=add('Other'),p=add('Visitor');
+ const clan=a.cmd('create',{visibility:'public',name:'First',joinMode:'request',reviewRole:'owner'}).clan.id;
+ const second=createClan(b,'Second');
+ gate(b,second,'moderator');
+ const apply=()=>p.cmd('request',{clan}).list.find(c=>c.id===clan).requestId;
+ const old=apply();
+ p.cmd('withdraw',{clan,requestId:old});
+ assert.deepEqual(await requestAlerts(a),[]);
+ const requestId=apply();
+ assert.notEqual(old,requestId);
+ assert.throws(()=>a.cmd('approve',{clan,requestId:old}),/pending/);
+ assert.throws(()=>b.cmd('approve',{clan:second,requestId}),/pending/);
+ assert.throws(()=>b.cmd('approve',{clan,requestId}),/permission/);
+ p.cmd('request',{clan:second});
+ assert.equal((await requestAlerts(b)).length,1);
+ a.cmd('approve',{clan,requestId});
+ assert.deepEqual(b.cmd().clan.requests,[]);
+ assert.deepEqual(await requestAlerts(b),[]);
+});
+
+test('Pending requests never reserve a slot and all current entry requirements are enforced again',t=>{
+ const {add,s}=world(t),a=add('A'),b=add('B',16,900,4500),c=add('C'),low=add('Low',9);
+ const clan=createClan(a);
+ for(let i=0;i<8;i++)add('Member'+i).cmd('join',{clan});
+ gate(a,clan,'owner');
+ assert.throws(()=>low.cmd('request',{clan}),/unlock/);
+ const requestId=b.cmd('request',{clan}).list[0].requestId;
+ const accept=()=>a.cmd('approve',{clan,requestId});
+ for(const extra of [{level:30},{elo:901},{power:4501},{tower:2}]){
+  a.cmd('settings',{clan,visibility:'public',...extra});
+  assert.throws(accept,/requirements/);
+ }
+ gate(a,clan,'owner');
+ s.prepare('UPDATE game_profiles SET banned_at=? WHERE player_id=?').run(start,b.id);
+ assert.throws(accept,/cannot join/);
+ s.prepare('UPDATE game_profiles SET banned_at=NULL WHERE player_id=?').run(b.id);
+ s.prepare('INSERT INTO game_clan_bans VALUES(?,?,?)').run(clan,b.id,start);
+ assert.throws(accept,/banned/);
+ s.prepare('DELETE FROM game_clan_bans WHERE clan=?').run(clan);
+ s.prepare("INSERT INTO game_clan_cooldowns VALUES(?,?,'leave')").run(b.id,start+100);
+ assert.throws(accept,/48 hours/);
+ s.prepare('DELETE FROM game_clan_cooldowns WHERE player=?').run(b.id);
+ const other=c.cmd('request',{clan}).list[0].requestId;
+ a.cmd('approve',{clan,requestId:other});
+ assert.throws(accept,/full/);
+ assert.equal(a.cmd().clan.requests[0].requestId,requestId);
+ a.cmd('expand',{clan,capacity:10});
+ assert.equal(accept().clan.count,11);
+});
+
+test('Public mode is opt-in, invitations cannot skip review, and private access keeps existing semantics',async t=>{
+ const {add,s}=world(t),a=add('Founder'),b=add('Visitor'),c=add('New');
+ const clan=createClan(a);
+ s.prepare("UPDATE game_clans SET settings=json_remove(settings,'$.joinMode') WHERE id=?").run(clan);
+ assert.throws(()=>b.cmd('request',{clan}),/no longer takes/);
+ c.cmd('join',{clan});
+ for(const visibility of ['invite','private'])assert.throws(()=>a.cmd('settings',{clan,visibility,joinMode:'request'}),/public/);
+ gate(a,clan,'owner');
+ a.cmd('invite',{clan,player:b.id});
+ assert.throws(()=>b.cmd('join',{clan}),/approval/);
+ b.cmd('request',{clan});
+ a.cmd('settings',{clan,visibility:'public',joinMode:'open'});
+ assert.equal((await inbox(b))[0].kind,'clan-request-closed');
+ assert.equal(b.cmd().clan,null);
+ gate(a,clan,'owner');
+ b.cmd('request',{clan});
+ a.cmd('settings',{clan,visibility:'private'});
+ assert.deepEqual(await requestAlerts(a),[]);
+ assert.equal(b.cmd().list[0].requestId,undefined);
+ assert.throws(()=>b.cmd('request',{clan}),/no longer takes/);
+ assert.equal(b.cmd('join',{clan}).clan.id,clan);
+});
+
+test('Joining elsewhere, leaving as a reviewer and disbanding all clean up alerts',async t=>{
+ const {add,s}=world(t),a=add('Founder'),m=add('Mod'),p=add('Applicant');
+ const clan=createClan(a);
+ m.cmd('join',{clan});
+ a.cmd('role',{clan,player:m.id,role:'moderator'});
+ gate(a,clan,'moderator');
+ p.cmd('request',{clan});
+ m.cmd('leave',{clan});
+ assert.deepEqual(await requestAlerts(m),[]);
+ createClan(p,'New club');
+ assert.deepEqual(await requestAlerts(a),[]);
+ add('Second').cmd('request',{clan});
+ a.cmd('leave',{clan,confirm:'Comets'});
+ assert.equal(s.prepare('SELECT count(*) AS n FROM game_clan_join_requests').get().n,0);
+ assert.deepEqual(await requestAlerts(a),[]);
+});
 const privacy=(s,a,settings)=>s.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.social',json(?)) WHERE player_id=?").run(JSON.stringify(settings),a.id);
 
 test('Clan icon is owner only, charges exactly 500 and respects profile visibility',async t=>{

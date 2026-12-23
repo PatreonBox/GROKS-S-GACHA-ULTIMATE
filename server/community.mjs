@@ -5,7 +5,8 @@ import {safeTier} from '../web/clan-safe.js';
 import {features} from '../web/level-access.js';
 import {designFor,customize,reportBanner,reports} from './clan-art.mjs';
 import {clanMissions,clanNotice,contribute,broadcastClan} from './clan-quests.mjs';
-import {unbannedSql} from './ban-status.mjs';
+import {activeBan,unbannedSql} from './ban-status.mjs';
+import {canReview,joinSettings,needsApproval,pendingRequests,requestEntry,routeRequests} from './clan-requests.mjs';
 import {reject,isUuid} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {normalizeWallet} from '../web/pack-engine.js';
@@ -113,9 +114,9 @@ export function syncMembers(sql,clan,now){
   applyTier(w,tier,now,safe);save(sql,m.id,w,now);refreshPower(sql,m.id,w);
  }
 }
-function settings(body,level){
+function settings(body,level,prior){
  if(!['public','invite','private'].includes(body.visibility))reject('Choose an access mode.');
- const value={visibility:body.visibility,motto:clean(body.motto??'',80),description:clean(body.description??'',300),banner:level>=2?clean(body.banner??'',40):''};
+ const value={visibility:body.visibility,...joinSettings(body,prior),motto:clean(body.motto??'',80),description:clean(body.description??'',300),banner:level>=2?clean(body.banner??'',40):''};
  if(level>=2&&typeof body.color==='string'&&/^#[a-fA-F0-9]{6}$/.test(body.color))value.color=body.color;
  if(!['','aurora','volcano','galaxy','ice','sunrise','emerald'].includes(value.banner))reject('Choose a clan banner.');
  for(const key of stats){
@@ -164,6 +165,47 @@ function deduct(w,gems,coins=0,keys=0){
  w.gems=gemBalance(gemTenths(w.gems)-10*gems);changeCoins(w,-coins);spendKeys(w,keys);
 }
 const current=(sql,id)=>sql.prepare('SELECT c.*,m.role FROM game_clan_members m JOIN game_clans c ON m.clan=c.id WHERE m.player=?').get(id);
+
+function checkEntry(sql,id,level,now,membership=current(sql,id)){
+ if(membership)reject('Already in a clan. Leave that clan first.',409);
+ if(cooldown(sql,id,now))reject('Wait 48 hours after leaving a clan before joining or creating one.',409);
+ if(level<features.clans.level)reject('Clans unlock at level '+features.clans.level+'.',403);
+}
+function checkRequirements(sql,target,id,level,power,w){
+ if(banned(sql,target.id,id))reject('This player is permanently banned from this clan.',403);
+ if(target.count>=target.capacity)reject('Clan is full.',409);
+ const elo=sql.prepare('SELECT elo FROM game_pvp_players WHERE player_id=?').get(id)?.elo||0;
+ if(!pass({level,elo,power:power||0,tower:w.kingdom?.towerLevel||1},target.config))reject('Player does not meet the clan requirements.',403);
+}
+function addMember(sql,clan,id,now,source='join'){
+ const created=source==='create';
+ sql.prepare('INSERT INTO game_clan_members VALUES(?,?,?,?)').run(id,clan,created?'owner':'member',now);
+ sql.prepare('DELETE FROM game_clan_invites WHERE player=?').run(id);
+ sql.prepare("UPDATE game_notifications SET read_at=? WHERE player_id=? AND clan_event='clan-invite' AND read_at IS NULL").run(now,id);
+ const joinedName=roster(sql,clan).find(m=>m.id===id).name;
+ // An approved applicant gets a personal decision instead of a second roster alert.
+ broadcastClan(sql,clan,'team',created?'Your clan was created.':joinedName+' joined the clan.',now,source==='approve'?id:'');
+ syncMembers(sql,clan,now);
+ contribute(sql,id,null,null,now);
+}
+function decideRequest(sql,mine,info,requestId,approve,now){
+ permit(canReview(info.config,mine.role));
+ const request=sql.prepare('SELECT player FROM game_clan_join_requests WHERE clan=? AND id=?').get(mine.id,requestId);
+ if(!request)reject('This request is no longer pending.',409);
+ const id=request.player;
+ if(approve){
+  const applicant=sql.prepare('SELECT wallet,collection_power,power_version,banned_at,banned_until FROM game_profiles WHERE player_id=?').get(id);
+  if(!applicant||activeBan(applicant,now))reject('That player cannot join right now.',409);
+  const wallet=normalizeWallet(JSON.parse(applicant.wallet)),level=playerProgress(wallet.playerXp).level;
+  if(wallet.pending)reject('The applicant is opening a pack. Try again shortly.',409);
+  checkEntry(sql,id,level,now);
+  const fresh=applicant.power_version!==rankingVersion?refreshPower(sql,id,wallet):null;
+  checkRequirements(sql,info,id,level,fresh?.power??applicant.collection_power,wallet);
+  // The membership trigger resolves every other application from this player.
+  addMember(sql,mine.id,id,now,'approve');
+ }else sql.prepare('DELETE FROM game_clan_join_requests WHERE id=?').run(requestId);
+ clanNotice(sql,id,mine,approve?'clan-approved':'clan-declined',now);
+}
 
 // Requires community access and a signed-in player, inside BEGIN IMMEDIATE.
 export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
@@ -235,44 +277,45 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
     const active=designFor(sql,report.clan,true);
     if(active.saved!==report.image)sql.prepare('DELETE FROM game_clan_images WHERE id=?').run(report.image);
    }
+  }else if(op==='withdraw'){
+   const done=sql.prepare('DELETE FROM game_clan_join_requests WHERE id=? AND player=? AND clan=?')
+    .run(clean(body.requestId,40,1),id,clean(body.clan,40,1));
+   if(!done.changes)reject('This request is no longer pending.',409);
   }else if(op==='dismiss'){
    const clan=clean(body.clan,40,1);
    sql.prepare('DELETE FROM game_clan_invites WHERE player=? AND clan=?').run(id,clan);
    sql.prepare("UPDATE game_notifications SET read_at=? WHERE player_id=? AND clan_ref=? AND clan_event='clan-invite'").run(now,id,clan);
-  }else if(op==='create'||op==='join'){
-   if(mine)reject('Leave your current clan first.',409);
-   if(cooldown(sql,id,now))reject('Wait 48 hours after leaving a clan before joining or creating one.',409);
-   if(level<features.clans.level)reject('Clans unlock at level '+features.clans.level+'.',403);
-   let clan;
+  }else if(op==='create'||op==='join'||op==='request'){
+   checkEntry(sql,id,level,now,mine);
    if(op==='create'){
     const name=clean(body.name,24,3),config=settings(body,0);
     if(sql.prepare('SELECT 1 FROM game_clan_blocked_names WHERE name=?').get(name))reject('This name is unavailable.',409);
     if(sql.prepare('SELECT 1 FROM game_clans WHERE name=? COLLATE NOCASE').get(name))reject('That clan name is taken.',409);
-    clan=crypto.randomUUID();
+    const clan=crypto.randomUUID();
     deduct(w,1500,100000000,3);save(sql,id,w,now);
     sql.prepare('INSERT INTO game_clans(id,name,owner,settings,created_at) VALUES(?,?,?,?,?)').run(clan,name,id,JSON.stringify(config),now);
+    addMember(sql,clan,id,now,'create');
    }else{
     const found=sql.prepare('SELECT * FROM game_clans WHERE id=?').get(clean(body.clan,40,1));
     if(!found)reject('Clan no longer available.',404);
-    if(banned(sql,found.id,id))reject('You are permanently banned from this clan.',403);
     const target=describe(sql,found,id,now);
     if(target.config.visibility!=='public'&&!target.invited)reject('This clan requires an invitation.',403);
-    if(target.count>=target.capacity)reject('Clan is full.',409);
-    const elo=sql.prepare('SELECT elo FROM game_pvp_players WHERE player_id=?').get(id)?.elo||0;
-    if(!pass({level,elo,power:row.collection_power||0,tower:w.kingdom?.towerLevel||1},target.config))reject('You do not meet the clan requirements.',403);
-    clan=found.id;
+    checkRequirements(sql,target,id,level,row.collection_power,w);
+    if(needsApproval(target.config)){
+     if(op!=='request')reject('This clan requires approval. Send a join request.',409);
+     requestEntry(sql,found.id,target.config,id,now);
+     if(target.invited)sql.prepare("UPDATE game_notifications SET read_at=? WHERE player_id=? AND clan_ref=? AND clan_event='clan-invite' AND read_at IS NULL").run(now,id,found.id);
+    }else{
+     if(op==='request')reject('This clan no longer takes requests.',409);
+     addMember(sql,found.id,id,now);
+    }
    }
-   sql.prepare('INSERT INTO game_clan_members VALUES(?,?,?,?)').run(id,clan,op==='create'?'owner':'member',now);
-   sql.prepare('DELETE FROM game_clan_invites WHERE player=?').run(id);
-   sql.prepare("UPDATE game_notifications SET read_at=? WHERE player_id=? AND clan_event='clan-invite' AND read_at IS NULL").run(now,id);
-   const joinedName=roster(sql,clan).find(m=>m.id===id).name;
-   broadcastClan(sql,clan,'team',op==='create'?'Your clan was created.':joinedName+' joined the clan.',now);
-   syncMembers(sql,clan,now);
-   contribute(sql,id,null,null,now);
   }else if(op!=='read'){
    permit(mine&&body.clan===mine.id);
    const clan=mine.id,rank=roles.indexOf(mine.role),info=describe(sql,mine,id,now,true);
-   if(op==='leave'){
+   if(op==='approve'||op==='decline'){
+    decideRequest(sql,mine,info,clean(body.requestId,40,1),op==='approve',now);
+   }else if(op==='leave'){
     if(rank===4&&info.count>1)reject('Transfer ownership before leaving.',409);
     if(rank===4&&body.confirm!==mine.name)reject('Type the clan name to disband.');
     if(rank!==4)broadcastClan(sql,clan,'team',info.members.find(m=>m.id===id).name+' left the clan.',now,id);
@@ -299,9 +342,14 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
     broadcastClan(sql,clan,'update','Updated the clan '+(parts.join(' and ')||'banner')+'.',now);
    }else if(op==='settings'){
     permit(rank>=3);
-    const value=JSON.stringify({...settings(body,info.tier),banner:info.config.banner,color:info.config.color});
+    const next={...settings(body,info.tier,info.config),banner:info.config.banner,color:info.config.color};
+    // A co-owner cannot switch to open access to bypass an owner-only queue.
+    if(needsApproval(info.config)&&info.config.reviewRole==='owner'&&rank<4)
+     permit(needsApproval(next)&&next.reviewRole==='owner');
+    const value=JSON.stringify(next);
     if(mine.settings!==value){
      sql.prepare('UPDATE game_clans SET settings=? WHERE id=?').run(value,clan);
+     if(needsApproval(info.config)&&(!needsApproval(next)||next.reviewRole!==info.config.reviewRole))routeRequests(sql,clan,next,now);
      broadcastClan(sql,clan,'update','Clan details or entry requirements changed.',now);
     }
    }else if(op==='expand'){
@@ -326,6 +374,7 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
     if(!invitee||current(sql,invitee.id)||banned(sql,clan,invitee.id)||cooldown(sql,invitee.id,now)||
      playerProgress(invitee.xp).level<features.clans.level)reject('That player cannot join right now.',409);
     if(!inviteAllowed(sql,invitee.id,id,invitee.scope))reject('This player limits clan invites.',403);
+    if(sql.prepare('SELECT 1 FROM game_clan_join_requests WHERE clan=? AND player=?').get(clan,invitee.id))reject('That player cannot be invited right now.',409);
     if(info.count>=info.capacity)reject('Clan is full.',409);
     if(sql.prepare(`SELECT 1 FROM game_clan_invites WHERE clan=? AND player=? AND expires>?`).get(clan,invitee.id,now)||
      sql.prepare(`SELECT 1 FROM game_notifications WHERE player_id=? AND clan_ref=? AND clan_event='clan-invite' AND created_at>?`)
@@ -361,6 +410,7 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
     sql.prepare('DELETE FROM game_clan_chat WHERE id=? AND clan=?').run(body.messageId,clan);
    }else reject('Unknown clan action.');
    if(op==='leave'||op==='kick'||op==='ban')syncMembers(sql,clan,now);
+   if((op==='role'||op==='transfer')&&needsApproval(info.config))routeRequests(sql,clan,info.config,now);
   }
   const joined=current(sql,id);
   let clan=joined?describe(sql,joined,id,now,true):null;
@@ -368,17 +418,19 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
    syncMembers(sql,clan.id,now);
    clan=describe(sql,joined,id,now,true);
   }
+  if(clan&&canReview(clan.config,joined.role))clan.requests=pendingRequests(sql,clan.id);
   const search=clean(body.q??'',40);
-  const list=sql.prepare(`SELECT c.* FROM game_clans c LEFT JOIN game_clan_invites i ON c.id=i.clan AND i.player=? AND i.expires>?
+  const list=sql.prepare(`SELECT c.*,r.id requestId FROM game_clans c LEFT JOIN game_clan_invites i ON c.id=i.clan AND i.player=? AND i.expires>?
+   LEFT JOIN game_clan_join_requests r ON r.clan=c.id AND r.player=?
    WHERE (json_extract(c.settings,'$.visibility')!='private' OR i.player IS NOT NULL OR c.id=?)
    AND NOT EXISTS(SELECT 1 FROM game_clan_bans b WHERE b.clan=c.id AND b.player=?)
-   AND instr(lower(c.name),lower(?))>0 ORDER BY i.expires DESC,c.created_at DESC LIMIT 30`).all(id,now,clan?.id??'',id,search);
+   AND instr(lower(c.name),lower(?))>0 ORDER BY r.requested_at DESC,i.expires DESC,c.created_at DESC LIMIT 30`).all(id,now,id,clan?.id??'',id,search);
   const me={level,power:row.collection_power||0,tower:w.kingdom?.towerLevel||1,
    elo:sql.prepare('SELECT elo FROM game_pvp_players WHERE player_id=?').get(id)?.elo||0};
   view={player:id,level,day,tiers,clan,...(admin?{reports:reports(sql)}:{}),serverNow:now,cooldown:cooldown(sql,id,now),list:list.map(item=>{
    const card=describe(sql,item,id,now);
    const missing=stats.filter(key=>me[key]<card.config[key]);
-   return {...card,missing};
+   return {...card,missing,...(item.requestId?{requestId:item.requestId}:{})};
   })};
  }else reject('Choose Quests or Clans.');
  const updated=sql.prepare('SELECT revision,wallet FROM game_profiles WHERE player_id=?').get(id);
