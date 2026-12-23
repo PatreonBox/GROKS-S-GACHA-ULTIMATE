@@ -1,4 +1,5 @@
 import {plazaRequest} from './plaza.mjs';
+import {hammerEnabled} from './hammer-preview.mjs';
 import {publishReview,sharedReview} from './ghess-reviews.mjs';
 import {boardRequest} from './ghess.mjs';
 import {settleSafeKeys} from './clan-safe.mjs';
@@ -723,7 +724,7 @@ export function gameRoutes(readJson,hasArt){
     if(!session.signedIn)reject('Sign in to visit Kingdom Plaza.',401);
     if(request.method!=='POST')reject('Choose a Plaza action.',405);
     const input=await readBody(request,4096);
-    return json(db.immediate(sql=>plazaRequest(sql,session.owner,input,Date.now(),adminOwner)));
+    return json(db.immediate(sql=>plazaRequest(sql,session.owner,input,Date.now(),adminOwner,hammerEnabled(env))));
    }
    if(url.pathname==='/api/game'&&view==='wiki'){
     if(!session.signedIn)reject('Sign in to open the wiki.',401);

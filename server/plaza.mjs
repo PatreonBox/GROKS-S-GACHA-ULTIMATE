@@ -83,7 +83,12 @@ function market(sql,user,data,account,save,now,wallet){
 // Tabs opened before the new chart have no revision, including runs already in play.
 const originalWaveCounts={easy:201,normal:341,hard:460};
 const profileJoin=`LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id`;
-export function plazaRequest(sql,owner,data,now,adminOwner){
+const previewRules={
+ stage3:{duration:265.985,targets:724},
+ stage4:{duration:68.4,targets:169},
+ stage4x:{duration:68.4,targets:253}
+};
+export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
  if(!data||typeof data!=='object')return invalidRequest();
  const row=sql.prepare(`SELECT p.player_id id,p.wallet,p.banned_at,p.banned_until,p.leaderboard_excluded,
   d.display_name,d.username,m.clan clubId,m.joined_at,c.name clubName
@@ -96,6 +101,8 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
  if(playerProgress(wallet.playerXp||0).level<15)reject('Kingdom Plaza opens at level 15.',403);
  const user={id:row.id,username:row.username||'',name:cleanText(row.display_name||row.username||'Player',40),clubId:row.clubId,clubName:row.clubName};
  const {seat,mode,op}=data;
+ const preview=allowPreview&&!!adminOwner&&owner===adminOwner;
+ const trial=preview&&typeof mode==='string'&&Object.hasOwn(previewRules,mode)?previewRules[mode]:null;
  const load=()=>JSON.parse(sql.prepare('SELECT account FROM game_rhythm WHERE player=?').get(user.id)?.account||'null')||{balance:0,paid:0,receipts:[]};
  const save=()=>sql.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(user.id,JSON.stringify(account));
  for(const [id,p] of people)if(now-p.seen>12500)people.delete(id);
@@ -125,7 +132,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
    return ({self:info(p),others:[...people.values()].filter(a=>a.seat!==seat).map(info)});
   }
   if(!marketOps.has(op)&&!['scores','start','finish','plaza-claim'].includes(op))return invalidRequest();
-  if((op==='start'||op==='finish')&&!['fixed','hell','tidal','endless','punch'].includes(mode))return invalidRequest();
+  if((op==='start'||op==='finish')&&!trial&&!['fixed','hell','tidal','endless','punch'].includes(mode))return invalidRequest();
   if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet);
   const day=Math.floor(now/dayMs),limit=rhythmLimit;
   const quest=today(account,day);
@@ -146,6 +153,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
     return ({balance:account.balance,paid:account.paid,runs,award,eligible,
+     ...(preview?{hammerPreview:true,previewBests:account.previewBests||{}}:{}),
      boarded:boardingDone(account),hellPaid:account.hellPaid||0,tidalPaid:!!account.tidalPaid,levelBests:account.levelBests||{},
      quest:{...quest,reward:questPrize},limit,earned:account.earned,reset:(day+1)*86400000});
    };
@@ -187,13 +195,22 @@ export function plazaRequest(sql,owner,data,now,adminOwner){
     ||!Number.isSafeInteger(data.playedMs)||data.playedMs<0||data.playedMs>now-run.at+2000||seconds>86400)return reject('Invalid result.',400);
    const accuracy=rhythmAccuracy({perfect,good,nice,miss,extra});
    const damage=good-perfect+5*(miss+extra);
-   const rules=levelRules[mode];
-   const expected=mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):mode==='hell'?(run.targets??77):rules&&levelCount(mode,run.difficulty);
+   const rules=trial||levelRules[mode];
+   const expected=trial?trial.targets:mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):mode==='hell'?(run.targets??77):rules&&levelCount(mode,run.difficulty);
    const complete=rules?good+miss===expected&&
     (mode==='fixed'?seconds>=43&&data.playedMs>=41000:
      seconds>=rules.duration-.15&&data.playedMs>=1000*(rules.duration-.15)&&data.playedMs<=1000*(rules.duration+4)):
     damage>=50&&damage<55;
    if(!complete)reject('Run incomplete.',400);
+   // Preview clears have personal records only. Never pay out, progress a
+   // quest, contribute to a clan, or submit a public score from a test run.
+   if(trial){
+    const bests=account.previewBests??={};
+    bests[mode]=Math.max(bests[mode]||0,Math.floor(accuracy*10)/10);
+    delete account.active;
+    account.receipts=[{id,award:0,eligible:0},...account.receipts.slice(0,7)];
+    save();return view();
+   }
    if(good&&run.clan&&run.clan===user.clubId&&row.joined_at<=run.at){
     const rhythmMs=Math.min(data.playedMs,now-run.at,10000+(good+miss)*3000);
     contribute(sql,user.id,null,{rhythmPoints:score,rhythmMs},now);

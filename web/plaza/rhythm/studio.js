@@ -1,5 +1,5 @@
 import {ashley,hammerBeat as ashDt,woods as wood,createHammerPhrases,percussionBuffer} from './hammer-endless.js';
-import {timingGrade,rhythmAccuracy,rhythmGrade,levelRules,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
+import {timingGrade,rhythmAccuracy,rhythmGrade,levelRules as regularLevels,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
 import {oceanStage,makeCargo,breaker,oceanCamera} from './ocean.js';
 import {gdText} from '../../gd-text.js';
 import {studio} from '.././plaza-store.js';
@@ -8,6 +8,55 @@ import {starterCube} from '../../cube-catalog.js';
 export function openStudio(booth,parent,cube=starterCube){
 
  const base='/plaza/rhythm/';
+ const levelRules={...regularLevels},bonus=Object.create(null);
+ let booklet=null,reading=false,personal={};
+ const assetRoot='/owner/hammer/';
+ // Only a private server response advertises a booklet. Guests do not
+ // download the extra menu, its artwork, the audio or the charts.
+ async function loadBooklet(){
+  if(reading||booklet||signal.aborted)return;
+  reading=true;
+  try{
+   const response=await fetch(assetRoot+'book.bin',{signal,cache:'no-store'});
+   if(!response.ok)throw Error('Level list unavailable');
+   const data=await response.json();
+   if(signal.aborted)return;
+   for(const item of data.songs){
+    bonus[item.mode]=item;
+    levelRules[item.mode]=item;
+    titles[item.mode]=item.title;
+   }
+   booklet=data;
+   if(page==='lobby'&&!boxing())lobby(false);
+  }catch{
+   if(!signal.aborted&&page==='lobby'&&!boxing())post($('[data-msg]'),'Private levels unavailable. Reopen Hammer to retry.');
+  }finally{reading=false}
+ }
+ const badge=(name,cls='')=>`<img class="${cls}" alt="" src="${booklet.icons[name]}">`;
+ function songMenu(){
+  if(!booklet||boxing())return;
+  view('songs');topText.textContent='Hammer Showdown';
+  const tracks=['fixed','hell','stage3','stage4'];
+  overlay.innerHTML=`<section class="hs-card hs-list" aria-labelledby="hammer-choices">
+   <header>${badge('music')}<h2 id="hammer-choices">${title('Hammer Levels')}</h2>
+   <button data-act="back" aria-label="Close levels">${badge('close')}</button></header>
+   <div class="hs-tracks">
+   ${tracks.map((k,i)=>{
+    const active=k===mode||k==='stage4'&&mode==='stage4x';
+    const name=active?mode:k,locked=k==='hell'&&!boarded;
+    const best=(bonus[name]?personal:levelBests)[name];
+    const detail=locked?'Finish Boarding to unlock':k==='stage3'?'NITRO Remix':k==='stage4'?'Standard / Extreme Demon':k==='hell'?'Listen and echo':'Tap on the beat';
+    return `<button class="hs-track" data-act="${name}" aria-pressed="${active}" ${locked?'disabled':''}>
+     ${badge(name,'hs-face')}<span class="hs-tracklabel"><b>${gdText(titles[k])}</b>
+      <small>${detail}</small><small>${bonus[k]?.bpm||120} BPM &nbsp; · &nbsp; ${durationText(Math.round(levelRules[k].duration))}${best!=null?' &nbsp; · &nbsp; Best '+best+'%':''}</small></span>
+     <span class="hs-no">${locked?badge('lock'):active?badge('check'):title(String(i+1))}</span>
+    </button>`;
+   }).join('')}</div>
+   <footer>${badge('lock')} Levels 3 and 4 are private playtests</footer>
+  </section>`;
+  overlay.scrollTop=0;
+  $('.hs-list [data-act=back]').focus({preventScroll:true});
+ }
  const chart=[4.048,4.549,5.05,5.549,8.3,8.551,9.3,9.55,12.049,12.55,12.715,12.882,13.298,13.798,16.049,16.215,16.382,16.548,17.049,17.171,17.296,17.423,17.546,17.924,18.049,20.3,20.422,20.548,20.673,21.048,21.381,21.715,24.05,24.382,24.715,25.048,25.298,25.547,25.795,26.049,26.55,27.049,27.382,27.715,30.173,30.423,30.547,30.673,30.924,31.05,31.146,31.247,31.348,31.447,31.546,31.631,31.713,31.799,31.88,31.963,33.048,33.298,33.548,33.798,37.882,40.338,40.674,41.007,41.34,41.423,41.507,41.59,41.673,41.757,41.84,41.923,42.007,42.09,42.173,42.257,42.34,42.423,42.507,42.59,42.673,42.757,42.84,42.923,43.007,43.09,43.173,43.257,43.34,43.423,43.507],doc=document,el=doc.createElement('dialog'),lifetime=new AbortController(),signal=lifetime.signal;
  const $=s=>el.querySelector(s),on=(node,type,fn,capture=false)=>node.addEventListener(type,fn,{signal,capture});
  let earned=0,paid=0,limit=1800,reset=0,practice=false,drillReady=false;
@@ -36,6 +85,10 @@ export function openStudio(booth,parent,cube=starterCube){
  let records=[];
  function updateBalance(data){
   balance=data.balance;records=data.runs||[];
+  if(data.hammerPreview){
+   personal=data.previewBests||{};
+   loadBooklet();
+  }
   boarded=!!data.boarded;tidalPaid=!!data.tidalPaid;hellPaid=data.hellPaid||0;levelBests=data.levelBests||{};
   earned=data.earned||0;paid=data.paid||0;limit=data.limit||1800;reset=data.reset||0;
   if(page==='lobby'){showScores();status()}
@@ -46,6 +99,11 @@ export function openStudio(booth,parent,cube=starterCube){
   if(pocket)pocket.innerHTML=daily()+'<span>'+fmt(balance)+' total</span>';
   const lock=$('[data-act=hell]');
   if(lock){lock.disabled=!boarded;lock.setAttribute('aria-label',boarded?'Rhythm Hell':'Finish Supermarket Boarding to unlock Rhythm Hell')}
+  if(bonus[mode]){
+   box.innerHTML=`<header><b>Private playtest</b><span>${personal[mode]!=null?'Best '+personal[mode]+'%':'No score yet'}</span></header>
+    <small>${bonus[mode].phrases.reduce((n,p)=>n+p.beats.length,0)} nails &nbsp; · &nbsp; 80% to clear &nbsp; · &nbsp; No tokens</small>`;
+   return;
+  }
   if(mode==='tidal'){
    box.innerHTML=`<header><b>${tidalPaid?'Cleared ✓':'First clear'}</b><span>${rewardIcon} ${tidalPaid?'300 earned':'300 tokens'}</span></header>
    <div><small>70% to pass</small><b>${levelBests[difficulty]!=null?'Best '+levelBests[difficulty]+'%':'No score yet'}</b></div>
@@ -125,33 +183,40 @@ export function openStudio(booth,parent,cube=starterCube){
  function status(){
   if(page!=='lobby')return;
   const b=$('[data-act=play]');if(!b)return;
-  b.disabled=!ready&&!failed;
+  const song=bonus[mode],waiting=song&&!available.has(recording(mode));
+  b.disabled=(!ready||waiting)&&!failed;
   $('[data-act=practice]').disabled=!ready;
-  if(ready&&!failed)b.innerHTML=gdText('Play');
+  if(waiting&&!failed)b.textContent=localNeeded.has(recording(mode))?'Choose audio first':'Loading track…';
+  else if(ready&&!failed)b.innerHTML=gdText('Play');
   else b.textContent=failed?'Retry download':'Loading audio…';
-  $('[data-msg]').textContent=failed?loadError:mode!=='tidal'&&earned>=limit?'Daily limit reached. Rewards reset at midnight UTC.':'';
+  $('[data-msg]').textContent=failed?loadError:!bonus[mode]&&mode!=='tidal'&&earned>=limit?'Daily limit reached. Rewards reset at midnight UTC.':'';
  }
  let dataRequest=0;
  function lobby(refresh=true){
   stopSong();held.clear();charging=null;setTraining(false);view('lobby');hit=judge=null;ashes=[];burst=[];lesson=null;
   const punch=boxing(),endless=mode==='endless',wave=mode==='tidal',hell=mode==='hell';
   backdrop=null;
-  const info=wave?'Tap when an object reaches your glove. Hold on the low tone. Release on the high chime as the shard lands.':
+  const extra=bonus[mode],picker=!punch&&booklet?.songs?.length;
+  const info=extra?extra.info:wave?'Tap when an object reaches your glove. Hold on the low tone. Release on the high chime as the shard lands.':
    hell?'Listen, then echo each note with a tap. Alternate F and J for fast rolls. Reach 80% to clear.':
    mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold on the low tone and release when the shard lands.':
    endless?'Ashley Wave Trials · 164 BPM. Tap when each nail reaches the hammer.':
    'Tap at the hammer face. Finish all 95 nails and hit 80% accuracy to earn tokens.';
   overlay.innerHTML=`<section class="hs-card hs-selection">
    <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown',punch?'':'on')}${action('punch','Cube Break',punch?'on':'')}</div>
-   <div class="hs-levels hs-mode">${action(punch?'tidal':'fixed','Levels',timed()?'on':'')}${action(punch?'punch-loop':'endless','Endless',timed()?'':'on')}</div>
-   ${timed()?`${!punch?`<div class="hs-deck hs-songs" role="group" aria-label="Hammer levels">
+   <div class="hs-levels hs-mode">${action(punch?'tidal':picker?'songs':'fixed','Levels',timed()?'on':'')}${action(punch?'punch-loop':'endless','Endless',timed()?'':'on')}</div>
+   ${timed()?`${picker?`<div class="hs-deck hs-songs hs-more"><button data-act="songs" aria-haspopup="dialog">${badge('music')}${gdText('Choose level')}<span>${(extra?.slot||(hell?2:1))} / 4</span></button></div>`:!punch?`<div class="hs-deck hs-songs" role="group" aria-label="Hammer levels">
      <button data-act="fixed" aria-pressed="${!hell}">1 · Boarding</button>
      <button data-act="hell" aria-pressed="${hell}">2 · Rhythm Hell</button></div>`:''}
     <section class="hs-song" data-title="${mode}">
-     <small>Level ${hell?2:1} &nbsp; · &nbsp; ${wave?'150':'120'} BPM &nbsp; · &nbsp; ${durationText(Math.ceil(levelRules[mode].duration))}</small>
+     <small>Level ${extra?.slot||(hell?2:1)} &nbsp; · &nbsp; ${extra?.bpm||(wave?'150':'120')} BPM &nbsp; · &nbsp; ${durationText(extra?Math.round(extra.duration):Math.ceil(levelRules[mode].duration))}</small>
      <h2>${title(titles[mode])}</h2>
+     ${extra?`<span>${extra.mix}</span>`:''}
      ${wave?'<span>Shiawase VIP · Vorlex Remix</span>':''}
     </section>`:`<h2>${title(punch?'Cube Break':'Hammer Showdown')}</h2>`}
+   ${extra?.slot===4?`<div class="hs-deck hs-versions" role="group" aria-label="Chart">
+    ${['stage4','stage4x'].map(v=>`<button data-act="${v}" aria-pressed="${mode===v}">${badge(v)}${gdText(bonus[v].mix)}</button>`).join('')}
+   </div>`:''}
    ${wave?`<div class="hs-deck hs-difficulties" role="group" aria-label="Difficulty">${difficulties.map((d,i)=>`<button data-act="${d}" aria-pressed="${difficulty===d}">${gdText(['Easy','Normal','Hard'][i])}</button>`).join('')}</div>`:''}
    <p>${info}</p>
    ${endless?`<div class="hs-wood" aria-label="Plank rhythms">
@@ -160,9 +225,11 @@ export function openStudio(booth,parent,cube=starterCube){
    ${mode==='punch'?'<div class="hs-deck" role="group" aria-label="Cube Break soundtrack">'+mixButton('lofi','Lo-fi')+mixButton('funk','Funk Pop')+'</div>':''}
    ${!timed()?'<div class="hs-costs"><img src="/card-art/heart.webp" alt="Heart loss"> 5 hearts · Early or late −0.1 <span>Miss or extra −0.5</span></div>':''}
    <div data-runs></div>
+   ${extra?'<div data-file hidden></div>':''}
    <div class="hs-pocket" data-pocket></div>
    <div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div><small data-msg role="status"></small></section>`;
-  if(mode!=='fixed')cacheTrack(timed()?mode:punch?playlists[style][0]:'ashley').catch(()=>{});
+  if(extra)prepareTrack(mode);
+  else if(mode!=='fixed')cacheTrack(timed()?mode:punch?playlists[style][0]:'ashley').catch(()=>{});
   showScores();
   if(refresh){
    const request=++dataRequest;
@@ -181,7 +248,7 @@ export function openStudio(booth,parent,cube=starterCube){
   ${action('done','Done','hs-go')}</section>`;
  }
  on(el,'input',e=>{
-  if(!e.target.matches('input')||e.target.name==='suggestion')return;
+  if(!e.target.matches('input[type=range],input[name=steady]')||e.target.name==='suggestion')return;
   if(e.target.name==='steady'){quiet=e.target.checked;save('steady',quiet);return}
   const v=+e.target.value;
   if(e.target.name==='level'){gain=v/100;if(mix)mix.gain.value=gain;save('level',gain)}
@@ -316,6 +383,10 @@ export function openStudio(booth,parent,cube=starterCube){
     const quest=d.quest;
     const bonus=quest?.played&&!quest.claimed&&d.earned<d.limit?'<small class="hs-ready">Plaza soundcheck is ready to claim in Daily Quests.</small>':'';
     if(!note.isConnected)return;
+    if(bonus[result.mode]){
+     note.textContent='Private playtest · Best '+d.previewBests[result.mode]+'%';
+     return;
+    }
     const detail=result.mode==='tidal'?(d.award?'First clear · Outside daily limit':cleared?'First clear already paid':''):d.eligible>d.award?'Daily limit reached':cleared&&!d.award?'Tier already paid':'';
     note.innerHTML=`<div class="hs-payout"><div class="hs-pocket"><span>${rewardIcon} <b>+${fmt(d.award)}</b> · ${fmt(d.balance)} total</span>${detail?'<small>'+detail+'</small>':''}</div>${daily()}</div>${timed()&&mode!=='tidal'?tiers():''}${bonus}`;
     if(result.mode==='fixed'&&d.boarded)note.nextElementSibling.insertAdjacentHTML('beforeend',action('hell','Next level','hs-next'));
@@ -331,19 +402,61 @@ export function openStudio(booth,parent,cube=starterCube){
  const trackLabels={ashley:'Ashley Wave Trials',dance:'Dance',mountain:'Mountain',pop:'Loop Beat',drums:'Percussion',velvet:'Lo-fi Loop',chill:'Chill Beat',freestyle:'Freestyle'};
  let style=read('mix','funk')==='lofi'?'lofi':'funk';
  const mixButton=(id,name)=>'<button data-act="'+id+'" aria-pressed="'+(style===id)+'"><img src="/interface-art/music-note.png" alt="">'+gdText(name)+'</button>';
- const trackData=new Map(),audio=new Map();
+ const trackData=new Map(),audio=new Map(),available=new Set(),localNeeded=new Set();
+ // An offline source can be supplied on this device if a private recording
+ // cannot be reached. Never copy the server's private responses into caches.
+ const localKey=key=>'/owner/local-hammer/'+key;
+ async function prepareTrack(modeAtSelection){
+  const key=recording(modeAtSelection),box=$('[data-file]');
+  if(available.has(key))return;
+  try{
+   if(!trackData.has(key)&&typeof caches!=='undefined'){
+    const saved=await caches.match(localKey(key),{cacheName:'hammer-local-v1'}).catch(()=>null);
+    if(saved)trackData.set(key,saved.arrayBuffer());
+   }
+   await cacheTrack(key);
+   available.add(key);localNeeded.delete(key);status();
+  }catch{
+   if(!box?.isConnected||signal.aborted)return;
+   localNeeded.add(key);status();box.hidden=false;
+   box.innerHTML=`<label>${gdText('Choose audio')}<input type="file" accept=".mp3,.mp4,audio/mpeg,video/mp4"></label><small role="status"></small>`;
+   const msg=box.querySelector('small'),input=box.querySelector('input');
+   msg.textContent='Select your '+bonus[key].mix+' file. It stays on this device.';
+   input.onchange=async()=>{
+    const file=input.files[0];if(!file)return;
+    input.value='';
+    if(file.size>100*1024*1024){msg.textContent='Select a file under 100 MB.';return}
+    msg.textContent='Checking audio…';
+    try{
+     const bytes=await file.arrayBuffer();
+     const decoded=await new OfflineAudioContext(2,1,32000).decodeAudioData(bytes.slice(0));
+     if(!box.isConnected)return;
+     const duration=bonus[key].duration;
+     if(Math.abs(decoded.duration-duration)>.14&&!(key==='stage4'&&Math.abs(decoded.duration-80.457)<.14)){
+      msg.textContent='Wrong track length. Choose the '+durationText(Math.round(duration))+' recording.';return;
+     }
+     if(typeof caches!=='undefined')caches.open('hammer-local-v1').then(c=>c.put(localKey(key),new Response(bytes))).catch(()=>{});
+     trackData.set(key,Promise.resolve(bytes));available.add(key);localNeeded.delete(key);
+     box.hidden=true;status();
+    }catch{msg.textContent='Select the original song or gameplay recording.'}
+   };
+  }
+ }
  let segments=[],section=0,deckTimer=0,deckGain=null,punchCount=0,burst=[],iceCount=0;
  const scheduled=new Set();
- function cacheTrack(name){
+ const recording=k=>k==='stage4x'?'stage4':k;
+ function cacheTrack(track){
+  const name=recording(track);
   if(!trackData.has(name))trackData.set(name,(async()=>{
-   const r=await fetch(base+name+'.mp3'+(name==='hell'?'?mix='+hellRevision:''),{signal,cache:'default'});
+   const r=bonus[name]?await fetch(assetRoot+'0'+bonus[name].slot+'.bin',{signal,cache:'no-store'}):
+    await fetch(base+name+'.mp3'+(name==='hell'?'?mix='+hellRevision:''),{signal,cache:'default'});
    if(!r.ok)throw Error('Audio '+name+' unavailable');
    return r.arrayBuffer();
   })().catch(e=>{trackData.delete(name);throw e}));
   return trackData.get(name);
  }
  async function loadDeck(){
-  const names=practice?(boxing()?['velvet','ringside']:['velvet']):mode==='tidal'?['tidal','ringside']:mode==='hell'?['hell']:mode==='endless'?['ashley']:[...playlists[style],'ringside'];
+  const names=practice?(boxing()?['velvet','ringside']:['velvet']):bonus[mode]?[recording(mode)]:mode==='tidal'?['tidal','ringside']:mode==='hell'?['hell']:mode==='endless'?['ashley']:[...playlists[style],'ringside'];
   if(boxing()&&!clips.size)names.push('tidal-hits');
   for(const key of audio.keys())if(!names.includes(key))audio.delete(key);
   await Promise.all(names.map(async key=>{
@@ -858,6 +971,32 @@ export function openStudio(booth,parent,cube=starterCube){
   const b=ac.createBufferSource();b.buffer=knock;b.playbackRate.value=rate;
   voice(b,Math.max(when,ac.currentTime),level);
  }
+ // Keep audio and animation on the same transport. The song's beat
+ // positions are absolute so neither tempo nor the frame rate can drift.
+ function prepareBonus(track){
+  const dt=60/track.bpm;
+  for(const section of track.phrases){
+   let plank;
+   for(const beat of section.beats){
+    const t=track.phase+beat*dt;
+    const prior=notes.at(-1),gap=t-(prior?.t??-10);
+    if(gap<=.22)prior.dense=true;
+    if(gap<=.115)prior.roll=true;
+    notes.push({t,wood:section.kind,dense:gap<=.22,roll:gap<=.115,offbeat:!Number.isInteger(beat)});
+    if(!plank||gap>.61){
+     plank={from:t-.18,to:t+.18,wood:section.kind,ticks:[]};
+     const prev=boards.at(-1);
+     if(prev&&prev.to>=plank.from){
+      prev.to=t-gap/2-.005;plank.from=t-gap/2+.005;
+     }
+     boards.push(plank);
+    }
+    plank.to=t+.18;
+    plank.ticks.push({t,strong:Number.isInteger(beat)});
+   }
+  }
+  chartEnd=Math.min(audio.get(recording(mode)).duration,track.duration);
+ }
  function prepare(){
   tally={score:0,good:0,perfect:0,nice:0,combo:0,best:0,miss:0,extra:0,hp:timed()||practice?null:5};
   notes=[];boards=[];cues=[];cueIndex=0;settled=false;roundStart=0;chartEnd=0;resumeTime=0;hit=judge=null;swingTime=-10;ashes=[];pulse=null;
@@ -865,7 +1004,8 @@ export function openStudio(booth,parent,cube=starterCube){
   if(practice){
    segments=[{i:0,t:0,end:Infinity,dt:trainingBeat,beats:32,track:'practice'}];
    stageLesson(0,0);
-  }else if(mode==='tidal')waveNotes();
+  }else if(bonus[mode])prepareBonus(bonus[mode]);
+  else if(mode==='tidal')waveNotes();
   else if(timed()){
    const timeline=mode==='hell'?hellChart:chart;
    timeline.forEach((t,i)=>{
@@ -913,9 +1053,17 @@ export function openStudio(booth,parent,cube=starterCube){
    const when=ac.currentTime+(resume?1.02:.12);
    start=when-pos;lastBuzz=-10;
    if(!boxing()&&timed()&&!practice){
-    music=ac.createBufferSource();music.buffer=mode==='hell'?audio.get('hell'):song;
-    music.connect(musicBus);
-    music.start(when,Math.min(pos,music.buffer.duration));
+    music=ac.createBufferSource();music.buffer=mode==='fixed'?song:audio.get(recording(mode));
+    if(bonus[mode]&&music.buffer.duration>chartEnd+.14){
+     // A local gameplay recording includes post-level sounds after the last chord.
+     const end=when+chartEnd-pos,tail=ac.createGain();
+     tail.gain.setValueAtTime(clamp((chartEnd-pos)/1.3),Math.max(when,end-1.3));
+     tail.gain.linearRampToValueAtTime(0,end);
+     music.connect(tail).connect(musicBus);music.start(when,pos,chartEnd-pos);
+    }else{
+     music.connect(musicBus);
+     music.start(when,Math.min(pos,music.buffer.duration));
+    }
    }else launchDeck(pos);
    if(resume)for(const dt of [1,.5])noise(1.28,.22,when-dt);
    view('play');lastPaint=-1;
@@ -931,7 +1079,7 @@ export function openStudio(booth,parent,cube=starterCube){
  let lastKnock;
  function driveNail(n){
   const at=ac.currentTime,rate=wood[n.wood].rate*(1+Math.sin(n.t*38)*.018);
-  if(mode!=='hell'||practice){soundAt(knock,at,rate);return}
+  if(practice||mode!=='hell'&&!bonus[mode]){soundAt(knock,at,rate);return}
   if(lastKnock&&lastKnock.until>at){
    const gain=lastKnock.gain;
    gain.cancelScheduledValues(at);gain.setTargetAtTime(0,at,.002);
@@ -983,7 +1131,7 @@ export function openStudio(booth,parent,cube=starterCube){
   loseHealth(5);
   judge={t,label:extra?'Off beat':'Miss',color:'#ff9689'};scoreboard();
   if(tally.hp===0)return finish();
-  if(mode!=='hell'&&t-lastBuzz>.21){
+  if(mode!=='hell'&&t-lastBuzz>(bonus[mode]?.45:.21)){
    soundAt(wrong,ac.currentTime,1.12);
    lastBuzz=t;
   }
@@ -1063,6 +1211,7 @@ export function openStudio(booth,parent,cube=starterCube){
  }
  function back(){
   if(page==='calibrate'){stopCalibration();return calBack==='tutorial'?lobby():settings(calBack)}
+  if(page==='songs'){lobby(false);$('[data-act=songs]')?.focus();return}
   if(page==='lobby'){el.close();return}
   if(page==='settings'){if($('.hs-card')?.dataset.return==='pause')paused();else lobby();return}
   if(page==='play'){pause();return}
@@ -1092,6 +1241,7 @@ export function openStudio(booth,parent,cube=starterCube){
   if(key==='resume')return play(true);
   if(key==='practice')return calibrate('tutorial');
   if(key==='begin'){save(learnKey(),true);return play()}
+  if(key==='play'&&bonus[mode]&&!available.has(recording(mode)))return;
   if(key==='play')return read(learnKey(),false)?play():calibrate('tutorial');
   if(key==='restart')return page==='pause'?requestExit(true):play(false,practice);
   if(difficulties.includes(key)){
@@ -1099,8 +1249,9 @@ export function openStudio(booth,parent,cube=starterCube){
    for(const b of el.querySelectorAll('.hs-difficulties button'))b.setAttribute('aria-pressed',String(b.dataset.act===key));
    showScores();return;
   }
+  if(key==='songs')return songMenu();
   if(key==='hell'&&!boarded)return;
-  if(['fixed','hell','tidal','endless','punch','hammer','punch-loop'].includes(key)){
+  if(bonus[key]||['fixed','hell','tidal','endless','punch','hammer','punch-loop'].includes(key)){
    mode=key==='hammer'?'fixed':key==='punch'?'tidal':key==='punch-loop'?'punch':key;lobby(false);
   }
  });
@@ -1484,10 +1635,10 @@ export function openStudio(booth,parent,cube=starterCube){
   rect(x,y+3,w,4,'#fff1af65');rect(x,y+68,w,9,'#43123155');
   c.restore();rect(x,y,w,77,'#0000',11,'#381b20',3);
  }
- function nail(x,y,cap=false,missed=false,dense=false){
+ function nail(x,y,cap=false,missed=false,dense=false,accent='#f4feff'){
   const w=dense==='roll'?(small?10:13):dense?17:28,h=Math.min(146,431-y);
   if(pics.shaft&&h>0)c.drawImage(pics.shaft,0,0,54,289*h/146,x-w/2,y,w,h);
-  rect(x-w/2+1,y,w-2,6,missed?'#fa4a4d':cap?'#ffe333':'#f4feff',3,'#102845',1.85);
+  rect(x-w/2+1,y,w-2,6,missed?'#fa4a4d':cap?'#ffe333':accent,3,'#102845',1.85);
  }
  function hammer(x,y,lift,size=1){
   if(!pics.mallet)return;
@@ -1928,9 +2079,10 @@ export function openStudio(booth,parent,cube=starterCube){
  function hammerFrame(t,fx){
   const endless=mode==='endless',x=small?425:512,topY=295,bottom=423;
   const right=screenX+W/scale,left=screenX;
-  const speed=practice?(small?195:258):endless?(small?393:475)+Math.min(170,t*1.3):(small?202:270);
-  const dt=practice?trainingBeat:endless?locate(t).dt:.5;
-  const lead=practice?2*trainingBeat:endless?ashDt*2:2;
+  const track=!practice&&bonus[mode];
+  const speed=practice?(small?195:258):track?(small?308:396):endless?(small?393:475)+Math.min(170,t*1.3):(small?202:270);
+  const dt=practice?trainingBeat:track?60/track.bpm:endless?locate(t).dt:.5;
+  const lead=practice?2*trainingBeat:track?4*dt:endless?ashDt*2:2;
 
   c.save();
   if(fx){
@@ -1939,7 +2091,7 @@ export function openStudio(booth,parent,cube=starterCube){
   }
   belt(t,speed);
   const at=s=>x+(s-t)*speed;
-  const beat=quiet?0:Math.pow(.5+.5*Math.cos(tau*(practice||endless?phaseAt(t):(t-(mode==='hell'?hellStart:.048))*2)),3);
+  const beat=quiet?0:Math.pow(.5+.5*Math.cos(tau*(practice||endless?phaseAt(t):track?(t-track.phase)/dt:(t-(mode==='hell'?hellStart:.048))*2)),3);
   const since=hit?t-hit.t:10,fast=!!hit?.fast;
   const next=notes.find(n=>!n.done);
   const active=next?.t??t+10;
@@ -1956,7 +2108,12 @@ export function openStudio(booth,parent,cube=starterCube){
    if(hi<left-10||lo>right+10)continue;
    board(lo,hi-lo,b.wood);
    const material=wood[b.wood];
-   if(material.unlock)for(const beat of b.beats){
+   if(b.ticks)for(const tick of b.ticks){
+    const pos=at(tick.t);
+    if(pos<left-8||pos>right+8)continue;
+    rect(pos-6,433,12,tick.strong?14:8,tick.strong?'#fffde7':material.color,3,'#0e1c46',1.5);
+   }
+   else if(material.unlock)for(const beat of b.beats){
     const tick=at(b.at+beat*ashDt);
     if(tick<left-8||tick>right+8)continue;
     const strong=material.accent(beat);
@@ -2003,7 +2160,8 @@ export function openStudio(booth,parent,cube=starterCube){
     c.fillStyle='#40232788';c.beginPath();c.ellipse(nx,430,11,2.7,0,0,tau);c.fill();
    }
    if(carried)c.globalAlpha=clamp((span*.6-until)/(.12*span));
-   nail(nx,ny,!n.done&&!carried&&n===next&&d<=.065,n.missed,n.roll?'roll':n.dense);
+   const accent=track?(n.roll?'#ff6876':n.offbeat?'#ffd053':'#f4feff'):undefined;
+   nail(nx,ny,!n.done&&!carried&&n===next&&d<=.065,n.missed,n.roll?'roll':n.dense,accent);
    if(carried)c.globalAlpha=1;
   }
   feeder(grabX,topY-riseBy,open);
@@ -2031,7 +2189,22 @@ export function openStudio(booth,parent,cube=starterCube){
   const cx=small?565:640;
   const wait=practice?0:endless?ashley.phase+4*ashDt:notes[0].t;
   const opening=!endless||segments[0].i===0;
-  if(mode==='hell'&&!practice&&t<42.78){
+  if(track){
+   const pos=(t-track.phase)/dt;
+   const phrase=track.phrases[clamp(Math.floor(pos/8)-1,0,track.phrases.length-1)];
+   const px=small?769:997,pigment=wood[phrase.kind].color;
+   rect(px-120,128,240,66,'#071833e8',12,pigment,2);
+   print(pos<4?'Get ready':pos<8?'Count in':phrase.name,px,150,22,pigment);
+   if(pos<8){
+    for(let i=0;i<4;i++)circle(px-36+i*24,177,5,i===Math.floor(pos%4)?pigment:'#6585ae');
+    if(pos>=4)print(String(Math.ceil(8-pos)),x+26,198,45,'#ffe568');
+   }else{
+    for(let i=0;i<8;i++)rect(px-104+26*i,170,2,12,'#587899');
+    for(const hit of phrase.beats)rect(px-107+26*(hit-phrase.at),169,7,15,hit<pos?'#6883a9':Number.isInteger(hit)?'#fff':pigment,2);
+    if(pos<phrase.at+8)rect(px-104+26*(pos%8),166,3,21,pigment,1);
+    showJudge(t,x+58,205);
+   }
+  }else if(mode==='hell'&&!practice&&t<42.78){
    const call=(t-hellStart)%4,listen=t<hellStart||call<2;
    const cx=small?686:911;
    const color=listen?'#8afaff':'#ffd658';

@@ -1459,3 +1459,51 @@ test('Nice hits persist in both a stage payout and an Endless score',t=>{
  assert.equal(award.balance,290);
  assert.equal(p('finish',completed,start+83000).balance,290);
 });
+
+test('only the configured game owner can opt into bonus Hammer charts or read their assets',async t=>{
+ const {s,add}=world(t),me=add('Owner',28),guest=add('Member',28);
+ const key='a'.repeat(64)+':'+ 'b'.repeat(64);
+ const base={discordEnabled:true,adminDiscordId:admin,discordUser:admin,hammerPreview:key};
+ for(const changed of [{discordUser:null},{discordUser:'1490000000000000001'},{discordEnabled:false},{hammerPreview:undefined},{adminDiscordId:''}]){
+  for(const asset of ['book','03','04']){
+   const resp=await worker.fetch(new Request(url+'/owner/hammer/'+asset+'.bin',{headers:{Range:'bytes=0-2'}}),{...base,...changed});
+   assert.equal(resp.status,404);
+   assert.match(resp.headers.get('Cache-Control'),/no-store/);
+  }
+ }
+ const other=s.prepare('select owner from game_profiles where player_id=?').get(guest.id).owner;
+ const own='discord:'+admin;
+ for(const [who,enabled] of [[own,false],[other,true]]){
+  const ask=data=>plazaRequest(s,who,data,start,own,enabled);
+  const view=ask({op:'scores',hammerPreview:true});
+  assert.equal(view.hammerPreview,undefined);
+  assert.equal(view.previewBests,undefined);
+  for(const mode of ['stage3','stage4','stage4x'])for(const op of ['start','finish'])
+   assert.throws(()=>ask({op,mode,hammerPreview:true}),/Invalid Plaza action/);
+ }
+ assert.equal((await me.post('/api/game?view=plaza',{op:'scores'})).hammerPreview,undefined);
+});
+
+test('private Hammer runs require the complete chart and only affect the owner’s personal records',t=>{
+ const {s,add}=world(t),me=add('Owner',28),own='discord:'+admin;
+ const request=(data,now=start)=>plazaRequest(s,own,data,now,own,true);
+ const state=request({op:'scores'});
+ assert.equal(state.hammerPreview,true);
+ assert.deepEqual(state.previewBests,{});
+ let at=start;
+ for(const [mode,good,playedMs] of [['stage3',724,265985],['stage4',169,68400],['stage4x',253,68400]]){
+  const {id}=request({op:'start',mode},at);
+  const result={id,op:'finish',mode,playedMs,good,perfect:good,nice:0,combo:good,extra:0,miss:0,score:good*100};
+  assert.throws(()=>request(result,at+1000),/Invalid result/);
+  at+=playedMs;
+  assert.throws(()=>request({...result,miss:1},at),/Run incomplete/);
+  for(const d of [request(result,at),request(result,at+100)]){
+   assert.equal(d.previewBests[mode],100);
+   assert.equal(d.award,0);assert.equal(d.eligible,0);
+   assert.equal(d.balance,state.balance);
+   assert.deepEqual(d.quest,state.quest);
+   assert.deepEqual(d.levelBests,state.levelBests);
+  }
+ }
+ assert.equal(s.prepare('select count(*) n from game_rhythm_best where player=?').get(me.id).n,0);
+});

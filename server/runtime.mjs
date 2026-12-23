@@ -365,7 +365,8 @@ const server=http.createServer(async(req,res)=>{
     if(target)testers.change(target,grant,adminDiscordId);
     return {privateMode:ownerOnly,testers:testers.roster(adminDiscordId)};
    }),
-   adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
+   adminDiscordId,hammerPreview:owner?process.env.GDK_HAMMER_PREVIEW:undefined,
+   discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });
   if(watchingArena&&lockedApi&&!restricted){

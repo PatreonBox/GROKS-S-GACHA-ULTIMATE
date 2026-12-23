@@ -725,3 +725,79 @@ body .hs-room .hs-result .hs-again:has(.hs-next) button{font-size:clamp(10px,2.9
   body .hs-room .hs-result .hs-again:has(.hs-next) button{font-size:1.5cqi}
 }
 
+/* The fourth track has two charts. Only the owner gets the extra song list. */
+body dialog.hs-room .hs-deck.hs-more{grid-template-columns:1fr}
+body dialog.hs-room .hs-more [data-act=songs]{
+ display:flex;align-items:center;justify-content:center;gap:13px;min-width:0;
+ background:linear-gradient(#36b6ff,#1966c3 62%,#134795);box-shadow:inset 0 2px #a7edff,0 3px #071d38;
+}
+body dialog.hs-room .hs-more [data-act=songs] img{width:21px;height:22px;object-fit:contain}
+body dialog.hs-room .hs-more [data-act=songs] .gd-text-art{font-size:min(15px,5.6cqw)}
+body dialog.hs-room .hs-more [data-act=songs]>span:last-child{border-radius:6px;background:#05143491;padding:3px 8px;font-size:14px;color:#ffed7a}
+body dialog.hs-room[data-view=songs] .hs-overlay{align-items:safe center;background:#041331a8;padding:14px 15px 23px}
+body dialog.hs-room[data-view=songs] .hs-card.hs-list{
+ width:min(510px,100%);max-width:none;padding:14px;gap:13px;container-type:inline-size;
+ background:linear-gradient(160deg,#2366a8,#14356a 38%,#161a49);border-color:#b3f9ff;
+}
+body .hs-room .hs-list header{display:grid;grid-template-columns:40px 1fr 40px;gap:10px;align-items:center}
+body .hs-room .hs-list header>img{width:31px;margin-left:5px;filter:drop-shadow(0 3px #041733)}
+body .hs-room .hs-list header h2{font-size:min(28px,5.5cqw);white-space:nowrap}
+body dialog.hs-room .hs-list header button[data-act]{
+ padding:0;min-height:0;height:40px;width:40px;border:0;background:transparent;box-shadow:none;
+}
+body .hs-room .hs-list header button img{width:100%;height:100%;display:block}
+body .hs-room .hs-tracks{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+body dialog.hs-room .hs-list button.hs-track{
+ --band:#4379bb;--shade:#234275;--edge:#91cdff;
+ box-sizing:border-box;width:100%;height:auto;min-height:0;padding:11px 10px;
+ text-align:left;display:grid;grid-template-columns:14cqw minmax(0,1fr) 8.5cqw;gap:2.6cqw;
+ align-items:center;border-radius:13px;background:linear-gradient(165deg,var(--band),var(--shade) 75%);
+ border:2px solid #071028;box-shadow:inset 0 2px #ffffff52,inset 0 -5px #0302283b,0 0 0 2px var(--edge),0 5px 0 #081022;
+}
+body dialog.hs-room .hs-list .hs-track[data-act=hell]{--band:#924fb7;--shade:#442467;--edge:#ecafff}
+body dialog.hs-room .hs-list .hs-track[data-act=stage3]{--band:#c8449b;--shade:#641c66;--edge:#ff9fdd}
+body dialog.hs-room .hs-list .hs-track:is([data-act=stage4],[data-act=stage4x]){--band:#5047c2;--shade:#201b63;--edge:#a899ff}
+body dialog.hs-room .hs-list button.hs-track[aria-pressed=true]{--edge:#ffe758;box-shadow:inset 0 2px #ffffff70,inset 0 -5px #0302283b,0 0 0 3px var(--edge),0 5px 0 #081022}
+body dialog.hs-room .hs-list .hs-track:disabled{opacity:.8;filter:saturate(.55);cursor:not-allowed}
+body dialog.hs-room .hs-list .hs-track:not(:disabled):hover{filter:brightness(1.15)}
+body .hs-room .hs-track img{display:block;width:100%;height:auto;filter:drop-shadow(0 3px #0a062a96)}
+body .hs-room .hs-no img{max-width:31px;margin:auto}
+body .hs-room .hs-no{text-align:center;font-size:min(30px,6cqw)}
+body .hs-room .hs-tracklabel{display:grid;gap:4px;white-space:nowrap}
+body .hs-room .hs-tracklabel b{line-height:1;font-size:min(4.5cqw,22px);margin-bottom:3px}
+body .hs-room [data-act=fixed] .hs-tracklabel b{font-size:min(3.58cqw,18px)}
+body .hs-room .hs-tracklabel small{font:600 clamp(11px,3.6cqw,16px)/1.05 Barlow,sans-serif;color:#e6fcff;text-shadow:0 1px 2px #040928}
+body .hs-room .hs-tracklabel small+small{font-size:clamp(11px,3.28cqw,15px);color:#ffefad}
+body .hs-room .hs-list footer{display:flex;justify-content:center;gap:6px;align-items:center;color:#c2ecff;font:600 clamp(12px,3.8cqw,16px)/1.1 Barlow,sans-serif}
+body .hs-room .hs-list footer img{width:16px}
+body .hs-room .hs-song:is([data-title=stage3],[data-title=stage4],[data-title=stage4x]){
+ background:radial-gradient(ellipse at 50% -35%,#eb75cb77,transparent 75%),linear-gradient(160deg,#571363,#210c3d);
+}
+body .hs-room .hs-song:is([data-title=stage4],[data-title=stage4x]){background:radial-gradient(ellipse at 80% -20%,#5128a6,transparent 68%),linear-gradient(155deg,#0d1036,#231555)}
+body .hs-room .hs-song:is([data-title=stage3],[data-title=stage4],[data-title=stage4x]) h2{font-size:min(5.32vw,3.3vh,28px)}
+body dialog.hs-room .hs-deck.hs-versions{grid-template-columns:1fr 1.35fr;gap:9px}
+body dialog.hs-room .hs-versions button{display:flex;align-items:center;gap:4px;container-type:inline-size}
+body dialog.hs-room .hs-versions button img{width:min(16cqw,26px)}
+body dialog.hs-room .hs-versions button .gd-text-art{font-size:min(9.4cqw,16px)}
+body dialog.hs-room .hs-versions button[data-act=stage4x] .gd-text-art{font-size:min(6.9cqw,16px)}
+body dialog.hs-room .hs-versions button[aria-pressed=true]{background:linear-gradient(#74de44,#279721);box-shadow:inset 0 2px #d8ffae,0 3px #084321}
+body dialog.hs-room .hs-versions [data-act=stage4x][aria-pressed=true]{background:linear-gradient(#ff6169,#c41032);box-shadow:inset 0 2px #ffa5ad,0 3px #561125}
+@media (orientation:landscape) and (max-height:624px) and (min-width:640px){
+ body dialog.hs-room[data-view=songs] .hs-card.hs-list{width:min(800px,100%);gap:10px;padding:10px}
+ body .hs-room .hs-tracks{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body dialog.hs-room .hs-card.hs-list .hs-track{grid-template-columns:6cqw minmax(0,1fr) 4cqw;gap:1.2cqw;padding:7px}
+ body .hs-room .hs-tracklabel{gap:2px}
+ body .hs-room .hs-tracklabel b{font-size:2.12cqw}
+ body .hs-room [data-act=fixed] .hs-tracklabel b{font-size:1.7cqw}
+ body .hs-room .hs-tracklabel small,body .hs-room .hs-tracklabel small+small{font-size:13px}
+ body .hs-room .hs-list header h2{font-size:21px}
+ body .hs-room .hs-list header button[data-act]{height:32px;width:32px}
+ body .hs-room .hs-no{font-size:20px}
+}
+
+body dialog.hs-room .hs-list footer{height:auto;padding:0 0;margin:0;min-height:0}
+body dialog.hs-room .hs-selection [data-file]:not([hidden]){display:flex;align-items:center;gap:10px}
+body dialog.hs-room .hs-selection [data-file] label{position:relative;display:block;cursor:pointer;background:linear-gradient(#26a8ff,#1456bd);border-radius:8px;border:2px solid #83daff;font-size:13px;padding:9px 8px;white-space:nowrap}
+body dialog.hs-room .hs-selection [data-file] label:focus-within{outline:2px solid #ffe75f}
+body dialog.hs-room .hs-selection [data-file] input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+body dialog.hs-room .hs-selection [data-file] small{font:600 14px/1.2 Barlow,sans-serif;color:#f9f3b4;text-align:left}
