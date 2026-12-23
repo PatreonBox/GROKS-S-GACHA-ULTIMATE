@@ -46,6 +46,18 @@ export function displayCardRank(card){
  return row?.[10]??card?.rank??0;
 }
 
+// The row in a saved print is a snapshot from the pull. Resolve the live
+// position once for the entire collection view, including sorting and stats.
+export function currentCollectionCard(record){
+ const row=record.row;
+ if(row?.[6]!=='Extreme Demon')return record;
+ const rank=displayCardRank(row);
+ if(rank===row[10])return record;
+ const live=row.slice();
+ live[10]=rank;
+ return {...record,row:live};
+}
+
 export function cardRarity(card,rank){
  const row=Array.isArray(card)?card:card?.row;
  const difficulty=row?.[6]??card?.difficulty;

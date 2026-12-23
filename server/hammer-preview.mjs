@@ -7,7 +7,7 @@ export function hammerEnabled(env){
 
 export async function hammerAsset(env,path){
  if(!hammerEnabled(env))return null;
- const name=/^\/owner\/hammer\/(book|03|04)\.bin$/.exec(path)?.[1];
+ const name=/^\/owner\/hammer\/(book|03|04|set2|glamour)\.bin$/.exec(path)?.[1];
  if(!name)return null;
  const [secret,ticket]=env.hammerPreview.split(':');
  try{

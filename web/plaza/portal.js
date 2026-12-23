@@ -44,6 +44,7 @@ function sync(data,notify=false){
  if(notify)try{localStorage.setItem('gdk-v13-epoch',String(data.now))}catch{}
  for(const label of document.querySelectorAll('[data-v13-money]'))label.textContent=num(data.balance);
  for(const label of document.querySelectorAll('[data-v13-daily]'))label.textContent=num(data.earned)+' / '+num(data.limit);
+ for(const label of document.querySelectorAll('[data-hammer-summary]'))label.textContent=data.hammerPreview?'Levels, Challenges & Endless':'2 levels & Endless';
  for(const meter of document.querySelectorAll('.v13-daily meter')){meter.max=data.limit;meter.value=data.earned}
  tick();
 }
@@ -155,7 +156,7 @@ export function paintPortal(view,enter){
   <div class="v13-daily">${bank()}<span>Rhythm tokens</span><meter min="0" max="1800" value="0"></meter><small><b data-v13-daily>…</b> today</small></div>${corners}
  </div>
  <div class="v13-links">
-  <button data-launch="hammer"><svg viewBox="191 84 340 580" aria-hidden="true"><clipPath id="v13-hammer"><path d="M221 206Q240 164 257 145Q290 104 349 102L397 101Q405 102 415 111Q432 123 457 115L472 107L503 107Q509 115 507 149Q507 162 502 163L470 163Q443 151 422 158Q407 160 401 186L403 246L401 290Q402 320 404 347Q407 389 406 426Q404 514 410 625Q411 640 374 641Q339 641 331 630L335 409Q337 318 341 271L339 187Q325 136 303 142Q274 145 230 205Z"/></clipPath><image width="740" height="740" clip-path="url(#v13-hammer)" href="/plaza/rhythm/hammer.webp"/></svg><span>${gdText('Hammer Showdown')}<small>2 levels &amp; Endless</small></span></button>
+  <button data-launch="hammer"><svg viewBox="191 84 340 580" aria-hidden="true"><clipPath id="v13-hammer"><path d="M221 206Q240 164 257 145Q290 104 349 102L397 101Q405 102 415 111Q432 123 457 115L472 107L503 107Q509 115 507 149Q507 162 502 163L470 163Q443 151 422 158Q407 160 401 186L403 246L401 290Q402 320 404 347Q407 389 406 426Q404 514 410 625Q411 640 374 641Q339 641 331 630L335 409Q337 318 341 271L339 187Q325 136 303 142Q274 145 230 205Z"/></clipPath><image width="740" height="740" clip-path="url(#v13-hammer)" href="/plaza/rhythm/hammer.webp"/></svg><span>${gdText('Hammer Showdown')}<small data-hammer-summary>2 levels &amp; Endless</small></span></button>
   <button data-launch="punch"><svg viewBox="48 115 470 812" aria-hidden="true"><image width="1536" height="1024" href="/plaza/rhythm/gear.webp"/></svg><span>${gdText('Cube Break')}<small>Tidal Wave &amp; Endless</small></span></button>
   <button data-launch="shop">${token}<span>${golden('Rhythm Shop')}<small>Daily power-ups</small></span></button>
  </div>

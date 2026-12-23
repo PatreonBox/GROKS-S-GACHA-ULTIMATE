@@ -11,7 +11,8 @@ const people=new Map();
 const invalidRequest=()=>reject('Invalid Plaza action.',400);
 const validSeat=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
 const cleanText=(s,n)=>[...String(s||'').replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,' ').trim()].slice(0,n).join('');
-const rhythmLimit=1800,questPrize=75;
+const questPrize=75;
+const rhythmLimit=preview=>preview?1500:1800;
 function today(account,day){
  if(account.rewardDay!==day){account.rewardDay=day;account.earned=0}
  if(account.plazaQuest?.day!==day)account.plazaQuest={day,visited:false,played:false,claimed:false,paid:0};
@@ -29,11 +30,11 @@ function rotate(rng=Math.random){
  return slots;
 }
 const marketOps=new Set(['shop','buy','effects']);
-function market(sql,user,data,account,save,now,wallet){
+function market(sql,user,data,account,save,now,wallet,preview){
  const club=data.scope==='clan',period=dayMs*(club?3:1);
  const day=Math.floor(now/dayMs),rotation=Math.floor(now/period),reset=(rotation+1)*period;
  const active=(wallet.rhythm||[]).filter(b=>b.until>now-2*dayMs);
- const summary=()=>({now,reset,balance:account.balance,earned:account.rewardDay===day?account.earned:0,limit:rhythmLimit,buffs:active});
+ const summary=()=>({now,reset,balance:account.balance,earned:account.rewardDay===day?account.earned:0,limit:rhythmLimit(preview),...(preview?{hammerPreview:true}:{}),buffs:active});
  if(data.op==='effects')return (summary());
  if(!['clan','plaza'].includes(data.scope))return invalidRequest();
  const clan=user.clubId;
@@ -84,6 +85,12 @@ function market(sql,user,data,account,save,now,wallet){
 const originalWaveCounts={easy:201,normal:341,hard:460};
 const profileJoin=`LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id`;
 const previewRules={
+ stage3:{duration:132,targets:395},
+ stage4:{duration:68.4,targets:181},
+ stage4x:{duration:68.4,targets:253}
+};
+// Keep an in-flight playtest playable across the chart revision.
+const originalPreviewRules={
  stage3:{duration:265.985,targets:724},
  stage4:{duration:68.4,targets:169},
  stage4x:{duration:68.4,targets:253}
@@ -133,8 +140,8 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
   }
   if(!marketOps.has(op)&&!['scores','start','finish','plaza-claim'].includes(op))return invalidRequest();
   if((op==='start'||op==='finish')&&!trial&&!['fixed','hell','tidal','endless','punch'].includes(mode))return invalidRequest();
-  if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet);
-  const day=Math.floor(now/dayMs),limit=rhythmLimit;
+  if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet,preview);
+  const day=Math.floor(now/dayMs),limit=rhythmLimit(preview);
   const quest=today(account,day);
   const roomLeft=()=>Math.max(0,limit-account.earned);
   const view=(award=0,entry=null,eligible=award)=>{
@@ -153,7 +160,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
     return ({balance:account.balance,paid:account.paid,runs,award,eligible,
-     ...(preview?{hammerPreview:true,previewBests:account.previewBests||{}}:{}),
+     ...(preview?{hammerPreview:true,previewBests:account.previewBests||{},previewRecords:account.previewRecords||{},personalRecords:account.personalRecords||{}}:{}),
      boarded:boardingDone(account),hellPaid:account.hellPaid||0,tidalPaid:!!account.tidalPaid,levelBests:account.levelBests||{},
      quest:{...quest,reward:questPrize},limit,earned:account.earned,reset:(day+1)*86400000});
    };
@@ -170,6 +177,10 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     const difficulty=mode==='tidal'?data.difficulty??'normal':null;
     if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();
     account.active={id,mode,at:now,clan:user.clubId,difficulty};
+    if(trial){
+     if(data.chartRevision!==undefined&&data.chartRevision!==2)return invalidRequest();
+     account.active.chartRevision=data.chartRevision??1;
+    }
     if(mode==='hell'){
      if(data.hellRevision!==undefined&&data.hellRevision!==hellRevision)return invalidRequest();
      // An already open game can finish on the earlier 77-note arrangement.
@@ -195,13 +206,23 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     ||!Number.isSafeInteger(data.playedMs)||data.playedMs<0||data.playedMs>now-run.at+2000||seconds>86400)return reject('Invalid result.',400);
    const accuracy=rhythmAccuracy({perfect,good,nice,miss,extra});
    const damage=good-perfect+5*(miss+extra);
-   const rules=trial||levelRules[mode];
-   const expected=trial?trial.targets:mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):mode==='hell'?(run.targets??77):rules&&levelCount(mode,run.difficulty);
+   const rules=trial?(run.chartRevision===2?trial:originalPreviewRules[mode]):levelRules[mode];
+   const expected=trial?rules.targets:mode==='tidal'?(run.targets??originalWaveCounts[run.difficulty]):mode==='hell'?(run.targets??77):rules&&levelCount(mode,run.difficulty);
    const complete=rules?good+miss===expected&&
     (mode==='fixed'?seconds>=43&&data.playedMs>=41000:
      seconds>=rules.duration-.15&&data.playedMs>=1000*(rules.duration-.15)&&data.playedMs<=1000*(rules.duration+4)):
     damage>=50&&damage<55;
    if(!complete)reject('Run incomplete.',400);
+   if(preview){
+    // Personal highs are independent. A higher combo must not replace
+    // the best accuracy. Old saves may have accuracy but no score or combo.
+    const records=trial?(account.previewRecords??={}):(account.personalRecords??={});
+    const recordKey=run.difficulty||mode;
+    const previous=records[recordKey]||{};
+    const accuracyBest=(trial?account.previewBests:account.levelBests)?.[recordKey]??0;
+    records[recordKey]={score:Math.max(previous.score??0,score),combo:Math.max(previous.combo??0,combo),
+     accuracy:Math.max(previous.accuracy??0,accuracyBest,Math.floor(accuracy*10)/10)};
+   }
    // Preview clears have personal records only. Never pay out, progress a
    // quest, contribute to a clan, or submit a public score from a test run.
    if(trial){
@@ -231,11 +252,14 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     entry={mode,score,good,combo,accuracy:Math.floor(accuracy*10)/10,at:now};
    }
    const eligible=award;
-   if(mode!=='tidal'){
+   // Only the signed-in playtester gets the challenge policy. Keep the
+   // production cap and tier settlement for everyone else until release.
+   const challenge=mode==='fixed'||mode==='hell';
+   if(!rules||challenge&&!preview){
     award=Math.min(eligible,roomLeft());
     account.earned+=award;
-    if(rules)account[tierKey]=(account[tierKey]||0)+award;
    }
+   if(challenge)account[tierKey]=(account[tierKey]||0)+award;
    account.balance+=award;delete account.active;
    account.receipts=[{id,award,eligible},...account.receipts.slice(0,7)];
    save();

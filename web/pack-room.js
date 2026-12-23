@@ -54,7 +54,7 @@ import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
 import {demonBanners,bannerPayment,maxBannerDraws} from './demon-banner.js';
 import {packAvailability,packStockLimit} from './pack-stock.js';
 import {roundCoins} from './coin-economy.js';
-import {cardRarities,cardRarity,rarityBadge,rarityGroupLabel} from './card-rarity.js';
+import {cardRarities,cardRarity,rarityBadge,rarityGroupLabel,currentCollectionCard,indexCardRanks} from './card-rarity.js';
 import {createMergeStation} from './merge-station.js';
 import {createMergeHistory} from './merge-history.js';
 import {createGachaHistory,historyDate,openingTitle} from './gacha-history.js';
@@ -720,8 +720,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      catch(error){
       if(/collection changed|no longer in your collection/i.test(error.message)){
        const [latest,inventory]=await Promise.all([readWallet(),readCollection()]);
-       cards=inventory;applyWallet(latest);if(view==='collection')binder(args.id);
-       error.latestCopy={wallet:latest,card:inventory.find(c=>c.id===args.id)};
+       cards=inventory.map(currentCollectionCard);applyWallet(latest);if(view==='collection')binder(args.id);
+       error.latestCopy={wallet:latest,card:cards.find(c=>c.id===args.id)};
       }
       throw error;
      }
@@ -733,6 +733,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
       sound.playSaleSound(false,origin?(origin.x/Math.max(1,innerWidth)-.5)*.9:0);
       rewards.launch(ticket,origin,{small:true,onLand:()=>sound.playSaleSound(true,.24)});
      }
+     data.result.card=currentCollectionCard(data.result.card);
      cards=cards.map(c=>c.id===args.id?data.result.card:c).filter(c=>c.copies>0);
      if(view==='collection')binder(args.id);
      if(sold&&!data.result.card.copies)announce('Copy sold',{coins:paid});
@@ -761,8 +762,14 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(!results.firstElementChild)results.innerHTML=loadingMarkup('Loading cards…');
   try{
    const data=await readCollection();
+   if(data.some(c=>c.row[6]==='Extreme Demon')){
+    // Share the catalog promise with boot and the detail dialog. Allow
+    // offline snapshots if the catalog is temporarily unavailable.
+    const rows=rankedPool||await pool('Extreme Demon').catch(()=>null);
+    if(rows){rankedPool=rows;indexCardRanks(rows)}
+   }
    if(stamp!==version||view!=='collection')return;
-   cards=data;binder();
+   cards=data.map(currentCollectionCard);binder();
    const through=cards.reduce((latest,card)=>Math.max(latest,card.last||0),0);
    if(through>Math.max(acknowledging,wallet?.collectionSeenThrough||0)){
     acknowledging=through;
@@ -798,7 +805,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     }
     result.innerHTML=loadingMarkup('Loading card odds…');
     if(!rarityLoading)rarityLoading=pool('Extreme Demon')
-     .then(rows=>{rankedPool=rows}).catch(()=>{rarityFailure=true})
+     .then(rows=>{rankedPool=rows;indexCardRanks(rows);cards=cards.map(currentCollectionCard)}).catch(()=>{rarityFailure=true})
      .finally(()=>{rarityLoading=null;if(view==='collection')binder()});
     return;
    }

@@ -1167,7 +1167,7 @@ test('Kingdom Plaza authorizes level, isolates seats, caps tokens and excludes o
  assert.equal(submitRun(owner,'punch',start).runs.length,0);
  for(let i=0;i<6;i++)submitRun(p,'punch',start+130_000+61_000*i);
  const scores=p('scores',{},start+500_000);
- assert.equal(scores.earned,1800);assert.equal(scores.balance,1800);
+ assert.equal(scores.limit,1800);assert.equal(scores.earned,1800);assert.equal(scores.balance,1800);
  assert.deepEqual(scores.runs.map(r=>r.id),[b.id]);
  const after=p('scores',{},start+dayMs);
  assert.equal(after.earned,0);assert.equal(after.balance,1800);
@@ -1465,7 +1465,12 @@ test('only the configured game owner can opt into bonus Hammer charts or read th
  const key='a'.repeat(64)+':'+ 'b'.repeat(64);
  const base={discordEnabled:true,adminDiscordId:admin,discordUser:admin,hammerPreview:key};
  for(const changed of [{discordUser:null},{discordUser:'1490000000000000001'},{discordEnabled:false},{hammerPreview:undefined},{adminDiscordId:''}]){
-  for(const asset of ['book','03','04']){
+  for(const asset of ['hammer-menu.js','hammer-menu.css','hammer-patterns.js']){
+   const resp=await worker.fetch(new Request(url+'/owner/'+asset),{...base,...changed});
+   assert.equal(resp.status,404);
+   assert.match(resp.headers.get('Cache-Control'),/no-store/);
+  }
+  for(const asset of ['book','03','04','set2','glamour']){
    const resp=await worker.fetch(new Request(url+'/owner/hammer/'+asset+'.bin',{headers:{Range:'bytes=0-2'}}),{...base,...changed});
    assert.equal(resp.status,404);
    assert.match(resp.headers.get('Cache-Control'),/no-store/);
@@ -1476,8 +1481,8 @@ test('only the configured game owner can opt into bonus Hammer charts or read th
  for(const [who,enabled] of [[own,false],[other,true]]){
   const ask=data=>plazaRequest(s,who,data,start,own,enabled);
   const view=ask({op:'scores',hammerPreview:true});
-  assert.equal(view.hammerPreview,undefined);
-  assert.equal(view.previewBests,undefined);
+  assert.equal(view.hammerPreview,undefined);assert.equal(view.limit,1800);assert.equal(view.personalRecords,undefined);
+  assert.equal(view.previewBests,undefined);assert.equal(view.previewRecords,undefined);
   for(const mode of ['stage3','stage4','stage4x'])for(const op of ['start','finish'])
    assert.throws(()=>ask({op,mode,hammerPreview:true}),/Invalid Plaza action/);
  }
@@ -1491,14 +1496,16 @@ test('private Hammer runs require the complete chart and only affect the ownerâ€
  assert.equal(state.hammerPreview,true);
  assert.deepEqual(state.previewBests,{});
  let at=start;
- for(const [mode,good,playedMs] of [['stage3',724,265985],['stage4',169,68400],['stage4x',253,68400]]){
-  const {id}=request({op:'start',mode},at);
+ for(const [mode,good,playedMs] of [['stage3',395,132000],['stage4',181,68400],['stage4x',253,68400]]){
+  const {id}=request({op:'start',mode,chartRevision:2},at);
   const result={id,op:'finish',mode,playedMs,good,perfect:good,nice:0,combo:good,extra:0,miss:0,score:good*100};
   assert.throws(()=>request(result,at+1000),/Invalid result/);
   at+=playedMs;
   assert.throws(()=>request({...result,miss:1},at),/Run incomplete/);
   for(const d of [request(result,at),request(result,at+100)]){
    assert.equal(d.previewBests[mode],100);
+   assert.deepEqual(d.previewRecords[mode],{score:good*100,combo:good,accuracy:100});
+   assert.equal(d.personalRecords[mode],undefined);
    assert.equal(d.award,0);assert.equal(d.eligible,0);
    assert.equal(d.balance,state.balance);
    assert.deepEqual(d.quest,state.quest);
@@ -1506,4 +1513,72 @@ test('private Hammer runs require the complete chart and only affect the ownerâ€
   }
  }
  assert.equal(s.prepare('select count(*) n from game_rhythm_best where player=?').get(me.id).n,0);
+});
+
+for(const earned of [0,1500,1800]){
+ test('owner challenge tiers pay once outside the cap with '+earned+' already earned',t=>{
+  const {s,add}=world(t),player=add('Owner',28),own='discord:'+admin;
+  const p=(op,input={},now=start)=>plazaRequest(s,own,{op,...input},now,own,true);
+  assert.equal(p('effects').limit,1500);
+  s.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(player.id,
+   JSON.stringify({earned,rewardDay:Math.floor(start/dayMs),balance:earned,receipts:[],paid:0}));
+  assert.equal(submitRun(p,'fixed',start,75).award,0);
+  const clear=submitRun(p,'fixed',start+61000,76);
+  assert.equal(clear.award,200);assert.equal(clear.earned,earned);assert.equal(clear.limit,1500);
+  assert.deepEqual(clear.personalRecords.fixed,{score:76*160-930,combo:76,accuracy:80});
+  assert.equal(submitRun(p,'fixed',start+122000,76).award,0);
+  const better=submitRun(p,'fixed',start+183000,86);
+  assert.equal(better.award,50);assert.equal(better.paid,250);
+  assert.equal(better.earned,earned);assert.equal(better.personalRecords.fixed.accuracy,90.5);
+  const mode='hell',at=start+244000;
+  const echo=t=>{
+   const {id}=p('start',{mode,hellRevision},t);
+   const payload={id,mode,perfect:61,good:61,miss:hellChart.length-61,extra:0,combo:61,score:61*160-930,playedMs:43580};
+   const a=p('finish',payload,t+44000);
+   assert.equal(p('finish',payload,t+44001).balance,a.balance);
+   return a;
+  };
+  const first=echo(at);
+  assert.equal(first.award,200);assert.equal(first.earned,earned);
+  assert.equal(first.balance,earned+450);assert.equal(echo(at+45000).award,0);
+  const later=p('scores',{},start+dayMs);
+  assert.equal(later.earned,0);assert.equal(later.hellPaid,200);
+  assert.equal(later.personalRecords.hell.combo,61);assert.equal(later.personalRecords.fixed.combo,86);
+ });
+}
+
+test('the public Hammer game cannot select the new reward policy',t=>{
+ const {s,add}=world(t),player=add('Member'),p=plazaPlayer(s,player);
+ s.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(player.id,
+  JSON.stringify({earned:1800,rewardDay:Math.floor(start/dayMs),balance:1800,receipts:[],paid:0}));
+ const result=submitRun(p,'fixed',start,76);
+ assert.equal(result.award,0);assert.equal(result.eligible,200);
+ assert.equal(result.earned,1800);assert.equal(result.balance,1800);assert.equal(result.paid,0);
+ assert.equal(p('effects',{hammerPreview:true}).limit,1800);
+ assert.equal(p('scores',{hammerPreview:true}).personalRecords,undefined);
+});
+
+test('each private Hammer rhythm has its own wood, a playable lesson and a seamless strip',async()=>{
+ const {materials,hammerLessons,planksFor,challengeWood,rhythmKinds}=await import('../web/owner/hammer-patterns.js');
+ assert.equal(new Set(materials.map(w=>w.tint)).size,materials.length);
+ assert.equal(materials[4].beat,'Swing');
+ assert.equal(materials[4].tint,'#13ec58');
+ const timeline=hellChart.map(t=>({t,wood:challengeWood('hell',t)}));
+ const planks=planksFor(timeline);
+ assert.ok(planks.every((b,i)=>i===0||b.from>planks[i-1].to));
+ for(const n of timeline){
+  assert.ok(materials[n.wood]);
+  assert.equal(planks.filter(b=>b.from<n.t&&b.to>n.t&&n.wood===b.wood).length,1);
+ }
+ for(const mode of ['fixed','hell','endless','stage4x']){
+  const track=mode==='stage4x'?{phrases:[{kind:0},{kind:8},{kind:9}]}:null;
+  const steps=hammerLessons(mode,track);
+  assert.equal(steps[0].wood,0);
+  assert.deepEqual(new Set(steps.map(s=>s.wood)),new Set(rhythmKinds(mode,track)));
+  for(const lesson of steps){
+   const times=lesson.groups.flatMap(([at,hits])=>hits.map(t=>t+at));
+   assert.ok(lesson.hammer&&times.length&&times[0]>=2&&times.at(-1)<=7);
+   assert.ok(times.slice(1).every((t,i)=>t>times[i]));
+  }
+ }
 });

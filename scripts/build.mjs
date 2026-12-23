@@ -198,7 +198,7 @@ const entry=`
 import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
-import {hammerAsset} from './server/hammer-preview.mjs';
+import {hammerAsset,hammerEnabled} from './server/hammer-preview.mjs';
 import {pullResponse} from './server/pull-links.mjs';
 import {gameRoutes} from './server/game.mjs';
 import {chessAssetAllowed} from './server/ghess-access.mjs';
@@ -240,11 +240,12 @@ export default {async fetch(request,env){
  if(key==='/index.html'&&canManage)key='/owner/index.html';
  const unavailable=()=>new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
  if(ownerRoute(key)&&!canManage)return unavailable();
+ if(key.startsWith('/owner/hammer-')&&!hammerEnabled(env))return unavailable();
  if(key.startsWith('/owner/hammer/')){
   if(request.method!=='GET'&&request.method!=='HEAD')return unavailable();
   const bytes=await hammerAsset(env,key);
   if(!bytes)return unavailable();
-  return mediaResponse(request,bytes,{'Content-Type':key.endsWith('/book.bin')?'application/json':'audio/mpeg',
+  return mediaResponse(request,bytes,{'Content-Type':(key.endsWith('/book.bin')||key.endsWith('/set2.bin'))?'application/json':'audio/mpeg',
    'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff'});
  }
  const chess=key.startsWith('/ghess/');
