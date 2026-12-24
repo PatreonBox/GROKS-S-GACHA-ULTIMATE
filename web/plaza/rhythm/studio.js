@@ -382,6 +382,14 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   }
   status();
  }
+ function selectLobbyTab(key,keyboard){
+  // The switch replaces the pressed button. Finish the bounce on its new copy.
+  lobby(false);
+  const tab=$('.hs-landing button[data-act="'+key+'"]');
+  if(!tab)return;
+  tab.classList.add('hs-picked');
+  if(keyboard)tab.focus({preventScroll:true});
+ }
  const setting=t=>course()?gdText(t):t;
  function settings(back){
   view('settings');overlay.innerHTML=`<section class="hs-card" data-return="${back}"><h2>${title('Sound and timing')}</h2>
@@ -1132,7 +1140,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function briefLesson(){
   held.clear();stopSong();view('briefing');
   const step=lessons[lesson.index],box=boxing();
-  const name=box?'Cube Break':wood[step.wood].name;
+  const name=box?'Cube Break':step.mixed?'Mixed':wood[step.wood].name;
   const tip=step[box?'punch':'hammer'];
   const first=lesson.targets[0].t;
   const slots=lesson.targets.filter(n=>n.t<8*trainingBeat);
@@ -1170,7 +1178,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   el.insertAdjacentHTML('beforeend',`<section class="hs-lesson" role="status">
     <div><b>${course()?gdText((lesson.retry?'Retry ':'')+(lesson.index+1)+' / '+steps(),'gold'):(lesson.retry?'Retry ':'')+(lesson.index+1)+' / '+steps()}</b><strong>${title(step.title)}</strong>
     <span class="hs-pulse" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
-    <p>${box||!encore?'':`<b style="color:${wood[step.wood].color}">${wood[step.wood].name} · </b>`}${tip}</p></section>`);
+    <p>${box||!encore||step.mixed?'':`<b style="color:${wood[step.wood].color}">${wood[step.wood].name} · </b>`}${tip}</p></section>`);
   lesson.pips=[...el.querySelectorAll('.hs-pulse i')];
  }
  function report(){
@@ -1604,7 +1612,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    runId++;if(hasPicker())return returnToLevel();hammerHome=true;return lobby();
   }
   if(key==='pause')return pause();
-  if(key==='lofi'||key==='funk'){style=key;save('mix',style);lobby(false);return}
+  if(key==='lofi'||key==='funk'){style=key;save('mix',style);return selectLobbyTab(key,e.detail===0)}
   if(key==='resume')return play(true);
   if(key==='practice')return enterPlay(true);
   if(key==='drill'&&page==='briefing')return startLesson();
@@ -1626,8 +1634,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    hammerHome=key==='hammer'||key==='punch';
    mode=key==='hammer'?'fixed':key==='punch'?'tidal':key==='punch-loop'?'punch':key;
    if(course())loadTiming();
-   lobby(false);
-
+   selectLobbyTab(key,e.detail===0);
   }
  });
  on(el,'pointerdown',e=>{

@@ -1,6 +1,7 @@
 // Reuse the actual notes of each arrangement. The middle numbers are
 // positions on the source chart. A bracketed section ends before the cut.
 import {rhythmAccuracy} from '../plaza/rhythm/levels.js';
+import {materials} from './hammer-patterns.js';
 const curriculum={
  stage3a:[[0,8,13],[2,215.5,219.5],['final',154,160]],
  stage3:[[0,8,13],[1,16,19.5],[2,65.5,68.5],[5,128,135],[8,160,165],[9,222.5,223],['final',304,309]],
@@ -25,6 +26,23 @@ export function graduate(mode,prior,marks){
  return [...new Set([...prior,...missing])];
 }
 
+// Describe one round of the selected excerpt, including returns to an earlier wood.
+function songCheck(part){
+ const runs=[];
+ for(const {wood} of part){
+  if(wood!==runs.at(-1)?.wood)runs.push({wood,count:0});
+  runs.at(-1).count++;
+ }
+ if(runs.length>1)return {
+  mixed:true,
+  hammer:'Hit '+runs.map(r=>r.count+' on '+materials[r.wood].name).join(', then ')+'.'
+ };
+ const gallop=part[0].wood===8&&part.length>=6&&part.length%3===0&&
+  part.every(({beat},i)=>!i||beat-part[i-1].beat===(i%3===0?1:.5));
+ return {hammer:gallop?'Play '+part.length/3+' groups of 3 taps. Pause briefly between groups.':
+  'Hit each nail as it reaches the line.'};
+}
+
 export function songCourse(mode,track,drills,mastered){
  const pending=missingLessons(mode,mastered),dt=60/track.bpm;
  const notes=track.phrases.flatMap(s=>s.beats.map(beat=>({beat,wood:s.kind})));
@@ -41,9 +59,9 @@ export function songCourse(mode,track,drills,mastered){
   const from=Math.floor(first)-4;
   return [{...drill,key,wood,clip:track.phase+from*dt,
    title:kind==='final'?'Song check':kind==='roll'?'Fast rolls':drill.title,
-   hammer:kind==='final'?'Follow this part of the level. Watch the plank changes.':
-    kind==='roll'?'Alternate fingers through both quick groups.':
+   hammer:kind==='roll'?'Alternate fingers through both quick groups.':
     kind===9?(part.length===3?'Alternate F, J, F for the three quick nails.':'Three quick taps, a short rest, then three more.'):drill.hammer,
+   ...(kind==='final'?songCheck(part):{}),
    groups:[[(first-from)/2,part.map(n=>(n.beat-first)/2)]],kinds:part.map(n=>n.wood)}];
  });
 }

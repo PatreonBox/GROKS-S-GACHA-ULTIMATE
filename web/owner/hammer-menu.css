@@ -349,7 +349,34 @@ body dialog.hs-room .hs-detail-top button[data-act=challenges]{
  padding:.35em .7em;font-size:clamp(9px,2.8cqw,15px)
 }
 .hs-detail-top [data-act=challenges] i{width:1.42em;aspect-ratio:1;background:var(--pad-back) center/contain no-repeat}
-.hs-room .hs-landing .hs-mode button,.hs-room .hs-landing .hs-tabs button{transition:filter .15s,transform .15s}
+/* Keep the lobby grid still while its controls lift and press. */
+body dialog.hs-room .hs-landing button[data-act]{
+ position:relative;touch-action:manipulation;transform:none;transform-origin:bottom center;
+ transition:filter .13s,background-color .13s
+}
+body dialog.hs-room .hs-landing :is(.hs-tabs,.hs-deck) button:is(:focus-visible,:active) .gd-text-art{opacity:1}
+@media (hover:hover) and (pointer:fine){
+ body dialog.hs-room .hs-landing :is(.hs-tabs,.hs-deck) button:enabled:hover .gd-text-art{opacity:1}
+ body dialog.hs-room .hs-landing .hs-tabs button:enabled:not(.on):hover{background-color:#27558b}
+}
+body dialog.hs-room[data-art] .hs-card.hs-landing button[data-act]:enabled:active{
+ filter:brightness(.89) drop-shadow(0 1px #06102d);transition-duration:45ms
+}
+@media (prefers-reduced-motion:no-preference){
+ .hs-room[data-steady=false] .hs-landing button[data-act]:enabled{
+  transition:transform .17s cubic-bezier(.2,.85,.3,1.35),filter .13s,background-color .13s
+ }
+ @media (hover:hover) and (pointer:fine){
+  .hs-room[data-steady=false] .hs-landing button[data-act]:enabled:hover{transform:scale(1.018,1.055)}
+ }
+ .hs-room[data-steady=false] .hs-landing button[data-act]:enabled:active{transform:scale(.96,.92)}
+ /* Cover the rim during compression so releasing on the original edge still clicks. */
+ .hs-room[data-steady=false] .hs-landing button[data-act]:enabled:active::before{
+  content:"";position:absolute;inset:-15px calc(-3% - 8px) -8px
+ }
+ .hs-room[data-steady=false] .hs-landing button.hs-picked:not(:active){animation:hs-pop-tab .21s ease-out}
+ @keyframes hs-pop-tab{from{scale:.96 .92}55%{scale:1.01 1.035}to{scale:1}}
+}
 @media(max-height:700px) and (min-aspect-ratio:11/10){
  .hs-room .hs-jukebox{--gap:9px;--pad:3.6vw}
  .hs-jukebox .hs-pick-bar{min-height:55px}

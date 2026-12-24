@@ -1546,6 +1546,8 @@ test('Hammer drills separate the beat grid, preserve mixed checks and include ex
  assert.deepEqual(full.kinds,[0,0,0,0,0,0]);
  assert.deepEqual(off.kinds,[2,2,2,2,2]);
  assert.deepEqual(check.kinds,[0,2]);
+ assert.equal(check.mixed,true);
+ assert.equal(check.hammer,'Hit 1 on Pine, then 1 on Maple.');
  assert.deepEqual(full.groups[0][1],[0,.5,1,1.5,2,2.5]);
  assert.deepEqual(off.groups[0][1],[0,.5,1,1.5,2]);
  assert.equal(new Set([full.clip,off.clip,check.clip]).size,3);
@@ -1553,6 +1555,17 @@ test('Hammer drills separate the beat grid, preserve mixed checks and include ex
  const atCut={good:13,perfect:13,nice:0,miss:7,extra:0};
  assert.equal(markLesson(atCut),65);
  assert.ok(markLesson({...atCut,extra:1})<65);
+});
+
+test('Song check describes the actual Amber groups and only calls out real wood changes',()=>{
+ const track={phase:0,bpm:150,phrases:[{kind:8,beats:[304,304.5,305,306,306.5,307,308,308.5,309]}]};
+ const check=()=>songCourse('stage3',track,[{wood:8}],missingLessons('stage3').slice(0,-1))[0];
+ assert.equal(check().hammer,'Play 3 groups of 3 taps. Pause briefly between groups.');
+ assert.ok(!check().mixed);
+ track.phrases=[{kind:8,beats:[304,304.5,305]},{kind:0,beats:[306]},{kind:8,beats:[308,308.5,309]}];
+ assert.equal(check().hammer,'Hit 3 on Amber, then 1 on Pine, then 3 on Amber.');
+ track.phrases=[{kind:8,beats:[304,305,306,307,308,309]}];
+ assert.equal(check().hammer,'Hit each nail as it reaches the line.');
 });
 
 test('private Hammer runs require the complete chart and only affect the owner’s personal records',t=>{
