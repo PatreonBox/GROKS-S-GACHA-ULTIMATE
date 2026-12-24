@@ -1,6 +1,6 @@
 import {ashley,hammerBeat as ashDt,woods,createHammerPhrases,percussionBuffer} from './hammer-endless.js';
-import {timingGrade,rhythmAccuracy,rhythmGrade,levelRules as regularLevels,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
-import {oceanStage,makeCargo,breaker,oceanCamera} from './ocean.js';
+import {clearAccuracy,timingGrade,rhythmAccuracy,rhythmGrade,levelRules as regularLevels,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
+import {oceanStage,makeCargo,makeSpeedboat,breaker,oceanCamera} from './ocean.js';
 import {gdText} from '../../gd-text.js';
 import {studio} from '.././plaza-store.js';
 import {cubeFaceUrl} from '../../cube-appearance.js';
@@ -26,13 +26,13 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  const introCalibration=()=>calBack==='tutorial'||calBack==='run';
  const hasPicker=()=>!!bonus[mode]||course()&&mode==='tidal';
- function accuracyBoard(){
+ function pointsBoard(){
   if(!encore||dismissRanks)return;
-  const choice=picker?.state().key;
+  const choice=page==='catalog'?picker?.state().key:null;
   const wave=boxing()&&page==='catalog',key=wave?'tidal':choice||mode;
   const diff=wave?choice:difficulty;
   dismissRanks=encore.rankings({host:el,signal,name:titles[key]+(wave?' · '+diff:bonus[key]?' · '+bonus[key].mix:''),
-   request:offset=>studio({op:'rhythm-accuracy',mode:key,difficulty:diff,offset},signal),
+   request:offset=>studio({op:'rhythm-points',mode:key,difficulty:diff,offset},signal),
    gradeLogo:menu().gradeLogo,close:()=>{dismissRanks=null}});
  }
  async function waveArt(){
@@ -59,8 +59,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  const required=()=>bonus[mode]?encore.missingLessons(mode,learnedParts).length>0:!read(learnKey(),false);
  const assetRoot='/owner/hammer/';
- // Only a private server response advertises a booklet. Guests do not
- // download the extra menu, its artwork, the audio or the charts.
+ // The Plaza server advertises the level pack after checking the player's access.
  async function loadBooklet(){
   if(reading||booklet||signal.aborted)return;
   reading=true;
@@ -78,6 +77,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    data.songs.push(panel.glamourIntro(glamour));
    data.icons.stage3a='/assets/faces/harder.webp';
    for(const item of data.songs){
+    item.pass=clearAccuracy;
     item.phrases=panel.splitRhythms(item.phrases);
     bonus[item.mode]=item;
     levelRules[item.mode]=item;
@@ -99,12 +99,26 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    previewPending=false;
    if(!signal.aborted&&page==='lobby'){
     lobby(false);
-    post($('[data-msg]'),'Private levels unavailable. Reopen Hammer to retry.');
+    post($('[data-msg]'),'Levels unavailable. Reopen the rhythm menu to retry.');
    }
   }finally{reading=false}
  }
  const badge=(name,cls='')=>`<img class="${cls}" alt="" src="${booklet.icons[name]}">`;
  let picking='songs',lastMain='stage4x',lastGlamour='stage3',hammerHome=true,highs={};
+ let pickKey;
+ function restorePicks(player){
+  const key='level-picks-'+(player||'local');
+  if(pickKey===key)return;
+  pickKey=key;
+  const picks=read(key,{});
+  difficulty=difficulties.includes(picks.wave)?picks.wave:'normal';
+  lastGlamour=picks.glamour==='stage3a'?'stage3a':'stage3';
+  lastMain=picks.main==='stage4'?'stage4':'stage4x';
+  selection=picks.index===1?1:0;
+ }
+ function rememberPicks(){
+  if(pickKey)save(pickKey,{wave:difficulty,glamour:lastGlamour,main:lastMain,index:selection});
+ }
  const menu=()=>encore.createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRules,titles,
   fresh:!read('seen-levels-5-'+deviceKey(),false),mixButton,lastMain,lastGlamour,badge,action,fmt,durationText,title});
  function catalog(chosen=selection,selected=false){
@@ -119,14 +133,14 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   overlay.innerHTML='<section class="hs-jukebox" aria-label="Rhythm levels"></section>';
   const root=$('.hs-jukebox');
   picker=encore.openPicker({root,chosen,selected,choices:cube?[difficulty]:[lastGlamour,lastMain],bonus:tracks,badge,fmt,durationText,
-   cube,waveArt,accuracyButton:encore.accuracyButton,
+   cube,waveArt,pointsButton:encore.pointsButton,
    scenes,deck:lounge,gradeLogo:menu().gradeLogo,progress:()=>cube?!required():learnedParts,
    personal:k=>({...highs[k],accuracy:highs[k]?.accuracy??(cube?levelBests:personal)[k]}),
    choose:k=>{
-    if(cube){difficulty=k;status();return}
+    if(cube){difficulty=k;rememberPicks();status();return}
     mode=k;el.dataset.game=k;selection=bonus[k].slot===2?0:1;
     if(selection)lastMain=k;else lastGlamour=k;
-    prepareTrack(k);status();
+    rememberPicks();prepareTrack(k);status();
    }});
  }
  function returnToLevel(){
@@ -159,7 +173,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function tiers(){
   return `<section class="hs-tiers" aria-label="${titles[mode]} rewards">
    <header>${rewardIcon} Best clear <small>${tierValue()?fmt(tierValue())+' earned':'One-time rewards'}</small></header>
-   <div>${[[80,200],[90,250],[95,300],[98,700]].map(([a,b])=>`<span class="${tierValue()>=b?'won':''}">${a}%${a<100?'+':''}<strong>${b}${tierValue()>=b?' ✓':''}</strong></span>`).join('')}</div>
+   <div>${[[clearAccuracy,200],[90,250],[95,300],[98,700]].map(([a,b])=>`<span class="${tierValue()>=b?'won':''}">${a}%${a<100?'+':''}<strong>${b}${tierValue()>=b?' ✓':''}</strong></span>`).join('')}</div>
    <small>${encore?'Outside the daily limit. Higher tiers pay the difference.':'Earn the difference when you improve your best tier.'}</small></section>`;
  }
  function setTraining(on){practice=on;el.dataset.training=on?'yes':'no'}
@@ -172,6 +186,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   highs={...data.personalRecords,...(data.hammerPreview?data.previewRecords:{})};
   if(previewPending&&!data.hammerPreview){previewPending=false;if(page==='lobby')lobby(false)}
   if(data.hammerPreview){
+   restorePicks(data.rhythmPlayer);
    personal=data.previewBests||{};
    if(data.hammerLearned)learnedParts=[...new Set([...learnedParts,...data.hammerLearned])];
    loadBooklet();
@@ -191,8 +206,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const lock=$('[data-act=hell]');
   if(lock){lock.disabled=!boarded;lock.setAttribute('aria-label',boarded?'Rhythm Hell':'Finish Supermarket Boarding to unlock Rhythm Hell')}
   if(bonus[mode]){
-   box.innerHTML=`<header>${badge('lock','hs-key')} <b>Private playtest</b><span>${bonus[mode].phrases.reduce((n,p)=>n+p.beats.length,0)} nails</span></header>
-    <small>80% to clear &nbsp; · &nbsp; 99% for S+ &nbsp; · &nbsp; No tokens</small>`;
+   box.innerHTML=`<header><b>Level</b><span>${bonus[mode].phrases.reduce((n,p)=>n+p.beats.length,0)} nails</span></header>
+    <small>${clearAccuracy}% to clear &nbsp; · &nbsp; 99% for S+ &nbsp; · &nbsp; No tokens</small>`;
    return;
   }
   if(mode==='tidal'){
@@ -327,10 +342,10 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const extra=bonus[mode];
   const loading=previewPending&&!encore;
   const info=extra?extra.info:wave?'Tap when an object reaches your glove. Hold on the low tone. Release on the high chime as the shard lands.':
-   hell?'Listen, then echo each note with a tap. Alternate F and J for fast rolls. Reach 80% to clear.':
+   hell?'Listen, then echo each note with a tap. Alternate F and J for fast rolls. Reach '+clearAccuracy+'% to clear.':
    mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold on the low tone and release when the shard lands.':
    endless?'Ashley Wave Trials · 164 BPM. Tap when each nail reaches the hammer.':
-   'Tap at the hammer face. Finish all 95 nails and hit 80% accuracy to earn tokens.';
+   'Tap at the hammer face. Finish all 95 nails and hit '+clearAccuracy+'% accuracy to earn tokens.';
   overlay.innerHTML=loading?'<div class="hs-load" role="status">'+gdText('Loading','gold')+'</div>':
    encore?menu().hammerLobby(info,hammerHome):`<section class="hs-card hs-selection">
    <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown',punch?'':'on')}${action('punch','Cube Break',punch?'on':'')}</div>
@@ -402,6 +417,10 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
      try{await image(key,url)}finally{URL.revokeObjectURL(url)}
     }));
    };
+   // A missing cosmetic sprite should never block a song.
+   const pilot={...starterCube,kit:'1',palette:{primary:'#00ffff',secondary:'#ffffff'}};
+   void Promise.all([picture('zoink'),cubeFaceUrl(pilot).then(url=>image('pilot',url))])
+    .then(()=>{pics.speedboat=makeSpeedboat(pics.zoink,pics.pilot)}).catch(()=>{});
    [songData,knockData,missData]=await Promise.all([load('boarding.mp3'),load('knock.mp3'),load('miss.mp3'),atlas('shelves.bin',stock),atlas('fx.bin',fx),
     ...['hammer','nail','boards','gear','ground','claw'].map(picture),image('arrow','/assets/ui/nav-arrow.webp'),image('heart','/card-art/heart.webp'),image('gdGold','/assets/ui/pusab-gold.webp'),
     image('cube',await cubeFaceUrl(cube).catch(()=>cube.icon)),image('coin','/assets/packs/coin.png'),
@@ -516,7 +535,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     ${encore?'<div class="hs-vinyl">'+menu().gradeLogo(accuracy)+'</div>':record}
     <div class="hs-numbers">
      <div class="hs-points${score.length>7?' is-long':''}"><b class="hs-ink" data-label="${score}">${score}</b> <small>points</small></div>
-     <div class="hs-precision"><b class="hs-ink" data-label="${accuracy}%">${accuracy}%</b> <small>accuracy</small></div>
+     <div class="hs-precision"><b class="hs-ink" data-label="${accuracy}%">${accuracy}%</b> <small>${encore&&accuracy===100?encore.perfectLabel:'accuracy'}</small></div>
     </div>
     <div class="hs-breakdown">
      ${stat('Perfect',tally.perfect,'is-perfect')}${stat('Good',tally.good-tally.perfect-tally.nice,'is-good')}
@@ -539,7 +558,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     const questNotice=quest?.played&&!quest.claimed&&d.earned<d.limit?'<small class="hs-ready">Plaza soundcheck is ready to claim in Daily Quests.</small>':'';
     if(!note.isConnected)return;
     if(bonus[result.mode]){
-     note.textContent='Private playtest · Best '+d.previewBests[result.mode]+'%';
+     note.innerHTML='Personal best · '+fmt(d.previewRecords[result.mode].score)+' points'+questNotice;
      return;
     }
     const detail=encore&&(result.mode==='hell'||result.mode==='fixed')?(d.award?'Challenge bonus · Outside daily limit':cleared?'Tier already paid':''):result.mode==='tidal'?(d.award?'First clear · Outside daily limit':cleared?'First clear already paid':''):d.eligible>d.award?'Daily limit reached':cleared&&!d.award?'Tier already paid':'';
@@ -1562,7 +1581,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   void lounge.tap(['play','begin','drill','restart'].includes(button.dataset.act)?'accept':'click');
  },true);
  on(el,'click',e=>{
-  if(e.target.closest('[data-accuracy]'))return accuracyBoard();
+  if(e.target.closest('[data-points-board]'))return pointsBoard();
   if(e.target.closest('[data-sound]'))return lounge?.toggle();
   const key=e.target.closest('[data-act]')?.dataset.act;if(!key)return;
   if(['back','done'].includes(key))return back();
@@ -1597,7 +1616,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(key==='play')return enterPlay(required());
   if(key==='restart')return page==='pause'?requestExit(true):play(false,practice);
   if(difficulties.includes(key)){
-   difficulty=key;
+   difficulty=key;rememberPicks();
    for(const b of el.querySelectorAll('.hs-difficulties button'))b.setAttribute('aria-pressed',String(b.dataset.act===key));
    showScores();return;
   }
@@ -2384,7 +2403,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    c.save();c.translate(target+fx.pan*.46,ground-fx.lift);
    c.rotate(fx.tilt);c.scale(1+fx.zoom,1+fx.zoom);c.translate(-target,-ground);
   }
-  if(ocean)oceanStage(c,left,right,screenY-112,screenY+H/scale+112,ground,phase,beat,quiet,decal);
+  if(ocean)oceanStage(c,left,right,screenY-112,screenY+H/scale+112,ground,phase,beat,quiet,decal,live&&!practice&&!!pics.speedboat);
   else stageSky(t,left,right,ground,phase,beat,live,wallop,finale);
   if(fx)c.restore();
   if(!stockReady)return;
@@ -2649,7 +2668,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    post(hudNodes.tip,'Plank '+(next?.stage??1)+'  ·  '+tally.good+' nails');
   }else{
    const progress=tally.good+tally.miss;
-   post(hudNodes.tip,(progress?accuracyOf(tally)+'%':'Aim for 80%')+'  ·  '+progress+' / '+notes.length);
+   post(hudNodes.tip,(progress?accuracyOf(tally)+'%':'Aim for '+levelRules[mode].pass+'%')+'  ·  '+progress+' / '+notes.length);
   }
  }
  let wasSmall;

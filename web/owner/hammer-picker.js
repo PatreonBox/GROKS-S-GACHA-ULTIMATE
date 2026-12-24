@@ -1,4 +1,5 @@
 import {gdText as gd} from '../gd-text.js';
+import {clearAccuracy} from '../plaza/rhythm/levels.js';
 import {missingLessons} from './hammer-training.js';
 import {materials,rhythmKinds} from './hammer-patterns.js';
 const bars=Array.from({length:9},(_,i)=>'<i style="--r:'+([.39,.66,.92,.51,.8,1,.61,.41,.72][i])+ '"></i>').join('');
@@ -17,10 +18,11 @@ const icon=k=>['note','timer','play','back','up','down','tick'].includes(k)?`<i 
 
 // The order of the setlist is independent of storage keys, artwork reels and scores.
 export const sets=[['stage3a','stage3'],['stage4','stage4x']];
-export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,durationText,choose,personal,gradeLogo,progress,scenes,deck,cube,accuracyButton,waveArt}){
+export const perfectLabel='<span class="hs-perfect" data-label="PERFECT">PERFECT</span>';
+export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,durationText,choose,personal,gradeLogo,progress,scenes,deck,cube,pointsButton,waveArt}){
  const playlist=cube?['tidal']:['stage3','stage4'];
  const groups=cube?[['easy','normal','hard']]:sets;
- const unit=cube?'objects':'nails',target=cube?70:80;
+ const unit=cube?'objects':'nails',target=clearAccuracy;
  let now=chosen,open=selected,announced,scrollAt=0,touch,art,scrollSum=0,hover;
  const keys=choices;
  const cover=i=>cube?0:i===0?4:1;
@@ -41,10 +43,10 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  function strip(i){
   const s=part(i);
   return `<span class="hs-lp" data-img="${cover(i)}"><b>${num(i)}</b></span>
-   <span class="hs-cut"><strong>${gd(s.title)}</strong><span class="hs-mix">${badge(keys[i])}${s.mix}</span>${meta(i)}</span>
+   <span class="hs-cut"><strong>${gd(s.title)}</strong><span class="hs-mix">${badge(keys[i])}${s.mix}${perfect(keys[i])?perfectLabel:''}</span>${meta(i)}</span>
    ${rank(keys[i])}${icon('next')}`;
  }
- const stat=(label,value)=>`<span><small>${gd(label)}</small><b>${value}</b></span>`;
+ const stat=(label,value)=>`<span><small>${gd(label)}${label==='Accuracy'&&perfect(keys[now])?perfectLabel:''}</small><b>${value}</b></span>`;
  function details(){
   const k=keys[now],s=part(now),best=personal(k);
   const rail=root.querySelector('.hs-beatline');
@@ -58,7 +60,7 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
     <div class="hs-attr">${badge(k)}<b>${s.mix}</b><i></i>${meta(now)}<i></i>${hits} ${unit}</div>`;
   root.querySelector('.hs-best').innerHTML=`
     <article>${rank(k)}<div><h3>${gd('Personal best')}</h3>
-     <p>${best.accuracy==null?'No score yet':best.accuracy>=target?'Stage cleared':'Best attempt'} &nbsp;·&nbsp; ${s.mix}</p></div>${accuracyButton()}</article>
+     <p>${perfect(k)?perfectLabel:best.accuracy==null?'No score yet':best.accuracy>=target?'Stage cleared':'Best attempt'} &nbsp;·&nbsp; ${s.mix}</p></div>${pointsButton()}</article>
     <div class="hs-points-grid">${stat('Score',best.score==null?'–':fmt(best.score))}${stat('Accuracy',best.accuracy==null?'–':best.accuracy+'%')}${stat('Combo',best.combo==null?'–':fmt(best.combo)+'×')}</div>`;
   const pane=root.querySelector('.hs-mix-panel');
   if(!open){
@@ -103,7 +105,6 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
   ${playlist.map((_,i)=>`<div class="hs-screen ${swatch(i)}" data-img="${poster(i)}"></div>`).join('')}<div class="hs-shade"></div>
   <header class="hs-pick-bar"><button data-act="back" aria-label="Back to rhythm games">${icon('back')}</button>
     <div class="hs-branded">${badge('music')}<b>${gd(cube?'Cube Levels':'Hammer Levels')}</b></div>
-    <span class="hs-private">${badge('lock')}Private playtest</span>
     ${soundChip('Preview · 40%')}
   </header>
   <div class="hs-grid">

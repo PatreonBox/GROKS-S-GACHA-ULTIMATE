@@ -113,16 +113,135 @@ function blend(a,b,p){
  const channel=i=>((a>>i&255)*(1-p)+(b>>i&255)*p)|0;
  return 'rgb('+channel(16)+','+channel(8)+','+channel(0)+')';
 }
-function skiff(c,x,y,z){
- c.save();c.translate(x,y);c.rotate(sin(z*.81)*.067);
- poly(c,[-92,9,42,9,89,-10,64,26,-66,26],'#07245d','#a7feff',4);
- poly(c,[-5,0,-5,-107,2,-107,2,0],'#062056');
- poly(c,[8,-86,63,-3,8,-3],grad(c,-80,0,'#ffee88','#ff7336'),'#fffeaa',3);
- poly(c,[-9,-101,-9,0,-75,0],grad(c,-99,0,'#a6fcff','#0d86ef'),'#c0ffff',4);
- poly(c,[-12,-70,-25,-46,-12,-46],'white');
- for(let i=0;i<4;i++)disc(c,i*22-49,17,3.4,'#feec67');
+// Distance compresses the ripples at the horizon. Each band travels at a
+// different speed and follows the song clock, including after pause/resume.
+function surface(c,left,width,sea,ground,p,sky,sunset,sunX,beat){
+ const depth=ground-sea;
+ const horizon=sky===1?blend(0x56eafa,0xffc479,sunset):blend(0x1278ca,0x56eafa,sky);
+ c.fillStyle=grad(c,sea,ground,horizon,blend(0x095cb2,0x008ed6,sky),blend(0x073680,0x00bade,sky),blend(0x061d5c,0x5df2d6,sky));
+ c.fillRect(left,sea,width,depth+2);
+ c.fillStyle='#e9ffffb0';c.fillRect(left,sea-1,width,2+beat);
+ c.save();
+ // A broad band of light under the moving sun, broken by the wave faces.
+ const light=c.createLinearGradient(sunX-235,0,sunX+235,0);
+ light.addColorStop(0,'#ffdd6b00');light.addColorStop(.5,sunset>.3?'#ffb04583':'#fffed46a');light.addColorStop(1,'#ffdd6b00');
+ c.globalAlpha=sky;
+ c.fillStyle=light;c.fillRect(sunX-235,sea,470,depth);
+ c.globalAlpha=1;
+ for(let layer=0;layer<3;layer++){
+  const step=9+layer*7,span=76+layer*40;
+  const facets=new Path2D();
+  for(let i=0;i<6;i++){
+   const d=(i+layer*6+1)/19;
+   const y=sea+depth*d*d;
+   const drift=p*(1.5+8*d);
+   const start=left-span-wrap(drift+247*i,span);
+   for(let x=start;x<left+width+span;x+=span){
+    const t=(x+drift)*.023+i*4.2;
+    const h=y+step*.22*sin(p*.52+t),s=span*(.5+.29*cos(t*2+p*.39));
+    const lift=(1+3*d)*sin(t-p*.68);
+    facets.moveTo(x,h);
+    facets.quadraticCurveTo(x+s*.35,h-1.3-layer+lift,x+s,h);
+    facets.quadraticCurveTo(x+s*.58,h+1.8+layer*1.2+lift,x,h);
+   }
+  }
+  c.fillStyle='#022a7733';c.fill(facets);
+  c.save();c.translate(3,-1.6-layer);c.fillStyle='#acfff966';c.fill(facets);c.restore();
+ }
+ c.globalAlpha=sky*.77+.12;
+ c.fillStyle=sunset>.3?'#ffe986':'#e0fffb';
+ for(let i=0;i<39;i++){
+  const u=i/39,d=u*u,t=p*.76+i*4.17;
+  const x=sunX+(39+d*132)*sin(i*7.81)+15*cos(t);
+  const y=sea+3+depth*d+2*d*sin(t);
+  const r=(6+22*u)*(.73+.37*sin(t));
+  c.beginPath();c.ellipse(x,y,r,.9+d,0,0,tau);c.fill();
+  if(i%7===3)sparkle(c,x+r*.25,y,(1+2*u)*(1+sin(t*1.8)));
+ }
  c.restore();
 }
+
+// Use the game's two-colour cube mask. Its white centre floats in a clear
+// opening, so the sea and reflections remain visible through the frame.
+export function makeSpeedboat(hull,pilot){
+ const cv=document.createElement('canvas');
+ cv.width=800;cv.height=381;
+ const c=cv.getContext('2d');
+ c.save();c.translate(230,24);c.scale(1.46,1.46);
+ c.drawImage(pilot,0,0,120,120);
+ const shade=c.createLinearGradient(10,10,100,100);
+ shade.addColorStop(0,'#00374b76');shade.addColorStop(.38,'#00586800');
+ shade.addColorStop(.62,'#00586800');shade.addColorStop(1,'#00374b76');
+ c.globalCompositeOperation='source-atop';c.fillStyle=shade;c.fillRect(11,11,98,98);
+ c.beginPath();c.moveTo(4,116);c.lineTo(31,89);c.moveTo(89,31);c.lineTo(116,4);
+ shape(c,null,'#02050b',5.2);c.restore();
+ c.drawImage(hull,0,0,cv.width,cv.height);
+ return cv;
+}
+
+// One continuous pass during Full Sail. The same beat is used on every
+// difficulty and never wraps back to the other edge of the screen.
+export function boatPass(phase){
+ const progress=(phase-52*4)/(9*4);
+ return progress>=0&&progress<1?progress:null;
+}
+function speedboat(c,left,width,ground,phase,quiet,decal){
+ const u=boatPass(phase);
+ if(u===null)return;
+ const p=quiet?0:phase;
+ const x=left+width*(quiet ? .72 : u);
+ const w=Math.min(244,width*.235),y=ground-44+3.4*sin(p*1.43)+1.3*cos(p*2.1);
+ const tilt=quiet?0:.034*sin(p*1.43+.62)-.028;
+ c.save();
+ c.globalAlpha=ramp(u,0,.06)*(1-ramp(u,.92,1));
+ c.translate(x,y);c.scale(w/244,w/244);
+ // Compress the reflection vertically. The propeller sits below the water.
+ c.save();c.scale(1,-.38);decal('speedboat',0,-36,244,117,tilt,.26);c.restore();
+ c.beginPath();c.ellipse(-18,1,112,6,0,0,tau);shape(c,'#003b7882');
+ const foam=c.createLinearGradient(-306,0,-80,0);
+ foam.addColorStop(0,'#a5ffff00');foam.addColorStop(1,'#d8ffffee');
+ c.beginPath();c.moveTo(-64,2);
+ for(let j=0;j<=32;j++){
+  const v=j/32;
+  c.lineTo(-84-225*v,(-9-10*sin(v*28+p*2)-6*sin(v*52+p))*(1-v)+6*v);
+ }
+ c.lineTo(-213,12);c.lineTo(-54,5);shape(c,foam);
+ decal('speedboat',0,-36,244,117,tilt);
+ c.beginPath();c.moveTo(-126,2);
+ for(let i=0;i<=30;i++){
+  const x=i*6-120;
+  c.lineTo(x,1+2*sin(i*.65+p*2)-4*cos(i*.95+p)*Math.abs(x/119));
+ }
+ c.quadraticCurveTo(84,-12,87,-5);c.quadraticCurveTo(71,-2,68,4);
+ c.lineTo(-128,7);shape(c,'#85edffcc','#ecffff',1.6);
+ for(let i=0;i<18;i++){
+  const v=wrap(i*.618+p*.69,1);
+  disc(c,-91-v*(62+6*i),3-4*v*(1-v)*(12+i%6*6),1.2+(i%4)*(1-v),'#f0ffffdc');
+ }
+ c.restore();
+}
+function shore(c,left,right,ground,p,beat){
+ c.save();
+ for(let j=0;j<3;j++){
+  const crest=x=>ground-32+j*12+(6+2*beat)*sin(x*.022+p*(.46+.09*j)+j*1.26)
+   +3.6*sin(x*.052+p*.82+j*2.47)+1.6*sin(x*.101+p*.64);
+  c.beginPath();c.moveTo(left,ground+2);
+  for(let x=left;x<=right+9;x+=8)c.lineTo(x,crest(x));
+  c.lineTo(right+10,ground+2);c.closePath();
+  const tint=['#0bbfe6bb','#48eff6de','#b7fff9'][j];
+  shape(c,grad(c,ground-43+j*12,ground,tint,'#018bd4'),['#74ffff9b','#b3ffffda','#f6ffff'][j],2.6);
+  if(j!==1)continue;
+  c.fillStyle='#eaffffc4';c.beginPath();
+  for(let i=0;i<48;i++){
+   const t=i*2.71+p*.66,x=left+wrap(i*357-10*p,right-left);
+   const y=crest(x)-Math.max(0,7*sin(t));
+   c.moveTo(x+2,y);c.arc(x,y,1.45+.74*sin(t*.58),0,tau);
+  }
+  c.fill();
+ }
+ c.restore();
+}
+
 // A wave covers the approach for the second of two identical measures.
 // Leave the glove, score and time readouts clear.
 export function breaker(c,phase,target,right,ground,decal){
@@ -156,7 +275,7 @@ export function oceanCamera(phase,beat){
  return {pan:sin(phase*.3927)*(4+bass*11),tilt:sin(phase*.7854)*(.002+.017*bass),
   zoom:.007+(.009+.043*bass)*beat+.01*bass,lift};
 }
-export function oceanStage(c,left,right,top,bot,ground,phase,beat,quiet,decal){
+export function oceanStage(c,left,right,top,bot,ground,phase,beat,quiet,decal,withBoat=false){
  const b=phase/4,width=right-left,sea=ground-161;
  const sky=ramp(b,10,26),day=ramp(b,39,53),gold=ramp(b,70,81),sand=ramp(b,87,105);
  const p=quiet?0:phase;
@@ -187,18 +306,7 @@ export function oceanStage(c,left,right,top,bot,ground,phase,beat,quiet,decal){
   poly(c,[x-198,sea,x,y,x+217,sea],sky>.64?'#0087bd4f':'#085fc361');
   poly(c,[x,y,x+217,sea,x+28,sea],'#0a48862f');
  }
- if(b>=12&&b<25||b>=50&&b<65){
-  const travel=b<25?(b-12)/13:(b-50)/15;
-  skiff(c,left-90+travel*(width+180),sea-30+4*sin(p*.87),p);
- }
- across(sea,ground-sea+9,grad(c,sea,ground,blend(0x0f69c2,0x1189e6,sky),blend(0x031c64,0x05ccf4,sky),blend(0x021b49,0x6ffddf,sky)));
- across(sea-1,3+beat*3,'#d0fcff98');
- for(let j=0;j<80;j++){
-  const y=wrap(j*37,151),x=left+wrap(j*421-(.6+y*.032)*p,width);
-  const light=Math.abs(x-sunX)<y+38;
-  c.fillStyle=light?'#fffedd9e':'#b5feff55';
-  c.fillRect(x,sea+y+2*sin(p+j),14+(j%6)*6,1+y/80);
- }
+ surface(c,left,width,sea,ground,p,sky,sunset,sunX,beat);
  // Saw-toothed overhangs, lit from the inside. Fade into the open beach.
  c.save();c.globalAlpha=1-.83*sand;
  const lip=61+37*(1-sky)+9*sin(p*.15);
@@ -234,11 +342,8 @@ export function oceanStage(c,left,right,top,bot,ground,phase,beat,quiet,decal){
   const opacity=1-ramp(b,3,10);
   across(top,ground-top,'rgba(0,6,34,'+opacity*.43+')');
  }
- for(let j=0;j<2;j++){
-  c.beginPath();c.moveTo(left,ground+1);
-  for(let x=left;x<right+21;x+=16)c.lineTo(x,ground-23+j*10+(5+3*beat)*sin(x*.021+p*.5+j)+6*sin(x*.05+p*.72));
-  c.lineTo(right,ground+3);c.closePath();shape(c,j?'#89f9ff':'#22e3ffb8',j?'#dfffff':'#77ffff',4);
- }
+ if(withBoat)speedboat(c,left,width,ground,phase,quiet,decal);
+ shore(c,left,right,ground,p,beat);
  across(ground,bot-ground+20,grad(c,ground,ground+303,blend(0x0d83e3,0xffec90,sand),blend(0x002665,0xffb745,sand),blend(0x020a33,0xf17d38,sand)));
  const rim=blend(0x64f8ff,0xffee62,gold);
  across(ground-4,6,ink);across(ground-4,3,'#fff');across(ground+3,5,rim);

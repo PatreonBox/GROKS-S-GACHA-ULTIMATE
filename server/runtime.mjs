@@ -365,7 +365,9 @@ const server=http.createServer(async(req,res)=>{
     if(target)testers.change(target,grant,adminDiscordId);
     return {privateMode:ownerOnly,testers:testers.roster(adminDiscordId)};
    }),
-   adminDiscordId,hammerPreview:owner?process.env.GDK_HAMMER_PREVIEW:undefined,
+   adminDiscordId,
+   hammerPreview:account&&(url.pathname.startsWith('/owner/hammer')||url.pathname==='/api/game'&&view==='plaza')?
+    process.env.GDK_HAMMER_PREVIEW:undefined,
    discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });

@@ -1,14 +1,16 @@
 
+import {perfectLabel} from './hammer-picker.js';
+export {perfectLabel};
 export {openPicker,soundChip} from './hammer-picker.js';
 export {jukebox} from './hammer-audio.js';
 export {songCourse,practiceLoop,sampleGrid,missingLessons,markLesson,minimum} from './hammer-training.js';
 export {presentation,focusState} from './hammer-stage.js';
 import {gdText} from '../gd-text.js';
-import {rhythmGrade} from '../plaza/rhythm/levels.js';
+import {rhythmGrade,clearAccuracy} from '../plaza/rhythm/levels.js';
 import {materials as wood,rhythmKinds} from './hammer-patterns.js';
 export {materials,hammerLessons,planksFor,challengeWood,splitRhythms} from './hammer-patterns.js';
 
-// The playtest stylesheet is scoped to this menu and fetched once per session.
+// The rhythm stylesheet is scoped to this menu and fetched once per session.
 export function loadStyle(){
  if(document.querySelector('[data-hammer-style]'))return;
  const link=document.createElement('link');
@@ -30,8 +32,8 @@ export function glamourIntro(song){
   phrases:[{kind:0,beats}]};
 }
 
-export function accuracyButton(){
- return '<button type="button" class="hs-chart-icon" data-accuracy aria-label="Accuracy leaderboard" title="Accuracy leaderboard"><i></i></button>';
+export function pointsButton(){
+ return '<button type="button" class="hs-chart-icon" data-points-board aria-label="Points leaderboard" title="Points leaderboard"><i></i></button>';
 }
 
 export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRules,titles,
@@ -39,8 +41,10 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
  function gradeLogo(accuracy,locked){
   if(locked)return badge('lock','hs-lock');
   const rank=accuracy==null?'–':rhythmGrade(accuracy).rank;
+  const stars={S:rank==='S+'?4:3,A:2,B:2,C:1}[rank[0]]||0;
+  const glints='<span class="hs-glint-star" aria-hidden="true"></span>'.repeat(stars);
   return `<span class="hs-medal hs-disc" data-grade="${rank[0]}" data-rank="${rank}" aria-label="${accuracy==null?'Unranked':'Rank '+rank}">
-   <i aria-hidden="true" style="background-image:var(--pad-disc${accuracy==null?'B':rank[0]})"></i><strong data-label="${rank}" aria-hidden="true">${rank}</strong></span>`;
+   <i aria-hidden="true" style="background-image:var(--pad-disc${accuracy==null?'B':rank[0]})"></i><strong data-label="${rank}" aria-hidden="true">${rank}</strong>${glints}</span>`;
  }
  function chartTile(k,main=false){
   const track=bonus[k],locked=k==='hell'&&!boarded;
@@ -62,7 +66,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
      <b>${title(titles[k])}</b>
      <em>${label}${track?.slot===2?' &nbsp;·&nbsp; NITRO Remix':''}</em>
     </span>
-    <span class="hs-rank">${gradeLogo(accuracy,locked)}<small>${gdText(locked?'Locked':'Rank')}</small></span>
+    <span class="hs-rank">${gradeLogo(accuracy,locked)}<small>${!locked&&accuracy===100?perfectLabel:gdText(locked?'Locked':'Rank')}</small></span>
     ${locked?'<span class="hs-unlock">Finish Supermarket Boarding to unlock</span>':totals}
    </button>`;
  }
@@ -80,7 +84,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
    <header>${badge('music')}<h2 id="hammer-choices">${title('Challenges')}</h2>
    <button data-act="back" aria-label="Return to Hammer menu">${badge('close')}</button></header>
    <div class="hs-tracks">${['fixed','hell'].map(k=>chartTile(k)).join('')}</div>
-   <footer>First 80% clear · 200 tokens outside the daily limit</footer>
+   <footer>First ${clearAccuracy}% clear · 200 tokens outside the daily limit</footer>
   </section>`;
  }
  function hammerLobby(info,home){
@@ -92,7 +96,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
     <div class="hs-levels hs-mode" aria-label="Game modes">
      ${action('songs','Levels',(endless?'':'on ')+(fresh?'hs-new':''))}${cube?'':action('challenges','Challenges')}${action(cube?'punch-loop':'endless','Endless',endless?'on':'')}
     </div>
-    ${endless?`<div class="hs-inline-info"><div class="hs-end-title"><h2>${title('Endless')}</h2>${cube?'<span>Cube Break</span>':'<span>Ashley Wave Trials · 164 BPM</span>'}${accuracyButton()}</div>
+    ${endless?`<div class="hs-inline-info"><div class="hs-end-title"><h2>${title('Endless')}</h2>${cube?'<span>Cube Break</span>':'<span>Ashley Wave Trials · 164 BPM</span>'}${pointsButton()}</div>
      <div class="hs-lives"><img alt="" src="/card-art/heart.webp">5 hearts &nbsp; · &nbsp; Early or late −0.1 &nbsp; · &nbsp; Miss or extra −0.5</div>
      ${cube?`<div class="hs-deck" role="group" aria-label="Cube Break soundtrack">${mixButton('lofi','Lo-fi')}${mixButton('funk','Funk Pop')}</div>`:`<details class="hs-patterns"><summary>${gdText('Plank rhythms')}</summary>${woodGuide()}</details>`}
      <div data-runs></div></div>`:
@@ -107,7 +111,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
   }
   return `<section class="hs-card hs-encore hs-detail" aria-labelledby="hs-choice">
    <div class="hs-detail-top">
-    <button type="button" data-act="challenges" aria-label="All challenges">‹ ${gdText('Challenges')}</button>
+    <button type="button" data-act="challenges" aria-label="All challenges"><i aria-hidden="true"></i>${gdText('Challenges')}</button>
     <h2 id="hs-choice">${title('Challenge')}</h2>
     <button class="hs-cross" data-act="hammer" aria-label="Close to Hammer menu">${badge('close')}</button>
    </div>
@@ -115,7 +119,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
     <div class="hs-chart"><div data-tile>${chartTile(mode,true)}</div>
      <p>${info}</p><details class="hs-patterns"><summary>${gdText('Plank rhythms')}</summary>${woodGuide()}</details>
     </div>
-    <div class="hs-progress-box"><div class="hs-charts">${gdText('Accuracy')}${accuracyButton()}</div><div data-runs></div><div class="hs-pocket" data-pocket></div></div>
+    <div class="hs-progress-box"><div class="hs-charts">${gdText('Points')}${pointsButton()}</div><div data-runs></div><div class="hs-pocket" data-pocket></div></div>
    </div>
    <div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div>
    <small data-msg role="status"></small>
@@ -128,8 +132,8 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
 export function rankings({host,request,gradeLogo,name,signal,close}){
  const panel=document.createElement('section');
  panel.className='hs-ranks';
- panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Accuracy leaderboard');
- panel.innerHTML=`<div class="hs-card hs-chart-sheet"><header><i></i><h2>${gdText('Accuracy','gold')}</h2><button data-dismiss aria-label="Close rankings"></button></header>
+ panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Points leaderboard');
+ panel.innerHTML=`<div class="hs-card hs-chart-sheet"><header><i></i><h2>${gdText('Points','gold')}</h2><button data-dismiss aria-label="Close rankings"></button></header>
   <h3>${name}</h3><div class="hs-rank-rows" aria-live="polite"></div>
   <footer><button data-prev aria-label="Previous page"></button><b></b><button data-next aria-label="Next page"></button></footer></div>`;
  const get=s=>panel.querySelector(s),list=get('.hs-rank-rows'),back=get('[data-prev]'),more=get('[data-next]');
@@ -157,7 +161,7 @@ export function rankings({host,request,gradeLogo,name,signal,close}){
    list.replaceChildren();
    for(const r of rows){
     const row=document.createElement('article');
-    row.innerHTML=`<b>#${r.place}</b><button data-profile-source="social" aria-haspopup="dialog"><img alt="" referrerpolicy="no-referrer"><span></span></button><strong>${r.accuracy}%</strong>${gradeLogo(r.accuracy)}`;
+    row.innerHTML=`<b>#${r.place}</b><button data-profile-source="social" aria-haspopup="dialog"><img alt="" referrerpolicy="no-referrer"><span></span></button><strong class="hs-run-score">${r.accuracy===100?perfectLabel:''}${r.score.toLocaleString('en-US')}</strong>${gradeLogo(r.accuracy)}`;
     const button=row.querySelector('button');
     button.dataset.rankedProfile=r.id;
     button.querySelector('span').textContent=r.name;

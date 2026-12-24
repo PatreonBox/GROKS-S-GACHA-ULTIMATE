@@ -119,10 +119,11 @@ export const hellCalls=[
  [1.875]
 ];
 export const hellChart=hellCalls.flatMap((row,i)=>row.map(beat=>hellStart+2+i*4+beat));
+export const clearAccuracy=70;
 export const levelRules={
- tidal:{duration:181.66,pass:70,reward:300},hell:{duration:43.58,pass:80},fixed:{duration:44.05,pass:80}
+ tidal:{duration:181.66,pass:clearAccuracy,reward:300},hell:{duration:43.58,pass:clearAccuracy},fixed:{duration:44.05,pass:clearAccuracy}
 };
 export const levelCount=(mode,difficulty)=>mode==='fixed'?95:mode==='hell'?hellChart.length:tidalChart(difficulty).length;
 export const boardingDone=account=>Boolean(account.boarded||account.paid);
-export const tierPayout=accuracy=>accuracy>=98?700:accuracy>=95?300:accuracy>=90?250:accuracy>=80?200:0;
+export const tierPayout=accuracy=>accuracy>=98?700:accuracy>=95?300:accuracy>=90?250:accuracy>=clearAccuracy?200:0;
 

@@ -1,4 +1,5 @@
 import {reject} from './game-http.mjs';
+import {plazaLevel} from './hammer-preview.mjs';
 import {requireUnbanned} from './ban-status.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {contribute} from './clan-quests.mjs';
@@ -13,7 +14,7 @@ const invalidRequest=()=>reject('Invalid Plaza action.',400);
 const validSeat=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
 const cleanText=(s,n)=>[...String(s||'').replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,' ').trim()].slice(0,n).join('');
 const questPrize=75;
-const rhythmLimit=preview=>preview?1500:1800;
+const boardKey=(mode,difficulty)=>mode==='tidal'?'tidal:'+difficulty:mode;
 function today(account,day){
  if(account.rewardDay!==day){account.rewardDay=day;account.earned=0}
  if(account.plazaQuest?.day!==day)account.plazaQuest={day,visited:false,played:false,claimed:false,paid:0};
@@ -31,11 +32,11 @@ function rotate(rng=Math.random){
  return slots;
 }
 const marketOps=new Set(['shop','buy','effects']);
-function market(sql,user,data,account,save,now,wallet,preview){
+function market(sql,user,data,account,save,now,wallet,preview,limit){
  const club=data.scope==='clan',period=dayMs*(club?3:1);
  const day=Math.floor(now/dayMs),rotation=Math.floor(now/period),reset=(rotation+1)*period;
  const active=(wallet.rhythm||[]).filter(b=>b.until>now-2*dayMs);
- const summary=()=>({now,reset,balance:account.balance,earned:account.rewardDay===day?account.earned:0,limit:rhythmLimit(preview),...(preview?{hammerPreview:true}:{}),buffs:active});
+ const summary=()=>({now,reset,balance:account.balance,earned:account.rewardDay===day?account.earned:0,limit,...(preview?{hammerPreview:true}:{}),buffs:active});
  if(data.op==='effects')return (summary());
  if(!['clan','plaza'].includes(data.scope))return invalidRequest();
  const clan=user.clubId;
@@ -107,10 +108,13 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
  if(!row)reject('Sign in to visit the Plaza.',401);
  requireUnbanned(row,now);
  const wallet=JSON.parse(row.wallet);
- if(playerProgress(wallet.playerXp||0).level<15)reject('Kingdom Plaza opens at level 15.',403);
+ if(playerProgress(wallet.playerXp||0).level<plazaLevel)reject('Kingdom Plaza opens at level '+plazaLevel+'.',403);
  const user={id:row.id,username:row.username||'',name:cleanText(row.display_name||row.username||'Player',40),clubId:row.clubId,clubName:row.clubName};
  const {seat,mode,op}=data;
- const preview=allowPreview&&!!adminOwner&&owner===adminOwner;
+ // The server supplies this flag after sign-in. Keep the pre-release owner's
+ // daily allowance separate from the existing player allowance.
+ const preview=allowPreview;
+ const limit=preview&&owner===adminOwner?1500:1800;
  const trial=preview&&typeof mode==='string'&&Object.hasOwn(previewRules,mode)?previewRules[mode]:null;
  const load=()=>JSON.parse(sql.prepare('SELECT account FROM game_rhythm WHERE player=?').get(user.id)?.account||'null')||{balance:0,paid:0,receipts:[]};
  const save=()=>sql.prepare('INSERT OR REPLACE INTO game_rhythm(player,account) VALUES(?,?)').run(user.id,JSON.stringify(account));
@@ -140,29 +144,22 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
    const info=({air,last,chat,seen,...a})=>({...a,jump:now-air<600?now-air:null,chat:now-last<3400?chat:''});
    return ({self:info(p),others:[...people.values()].filter(a=>a.seat!==seat).map(info)});
   }
-  if(op==='rhythm-accuracy'&&preview){
-   const wave=mode==='tidal',loop=mode==='endless'||mode==='punch',offset=data.offset??0;
+  if(op==='rhythm-points'&&preview){
+   const offset=data.offset??0;
    if(!trial&&!['fixed','hell','tidal','endless','punch'].includes(mode)||
-     wave&&!difficulties.includes(data.difficulty)||!Number.isSafeInteger(offset)||offset<0)return invalidRequest();
-   // Read best percentages directly from the old saves. For Endless, include the
-   // best-score run saved before we tracked accuracy independently.
-   const path=(trial?'$.previewBests.':'$.levelBests.')+(wave?data.difficulty:mode);
-   const page=sql.prepare(`WITH results AS (
-     SELECT player,json_extract(account,?) accuracy FROM game_rhythm
-     UNION ALL SELECT player,accuracy FROM game_rhythm_best WHERE mode=?
-    ), bests AS (
-     SELECT player,max(accuracy) accuracy FROM results
-     WHERE typeof(accuracy) IN ('integer','real') AND accuracy BETWEEN 0 AND 100 GROUP BY player
-    )
-    SELECT b.player id,b.accuracy,rank() OVER(ORDER BY b.accuracy DESC) place,
+     mode==='tidal'&&!difficulties.includes(data.difficulty)||!Number.isSafeInteger(offset)||offset<0)return invalidRequest();
+   // A historical percentage alone is not a score. Rank only recorded runs,
+   // keeping the grade from that same run and a stable order across pages.
+   const page=sql.prepare(`SELECT b.player id,b.score,b.accuracy,rank() OVER(ORDER BY b.score DESC) place,
      count(*) OVER() total,coalesce(nullif(d.display_name,''),d.username,'Player') name,
      d.avatar_hash,d.discord_id,d.default_avatar_index
-    FROM bests b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
-    WHERE p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
+    FROM game_rhythm_best b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
+    WHERE b.mode=? AND p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
     AND coalesce(json_extract(p.wallet,'$.legacyTransfer'),0)=0
-    ORDER BY b.accuracy DESC,b.player LIMIT 25 OFFSET ?`).all(path,loop?mode:'',adminOwner,now,offset);
-   const rows=page.map(({id,accuracy,place,name,discord_id,avatar_hash,default_avatar_index})=>({
-    id,accuracy,place,name:cleanText(name,40),avatar:avatar_hash?
+    ORDER BY b.score DESC,b.accuracy DESC,b.at,b.player LIMIT 25 OFFSET ?`)
+    .all(boardKey(mode,data.difficulty),adminOwner||'',now,offset);
+   const rows=page.map(({id,score,accuracy,place,name,discord_id,avatar_hash,default_avatar_index})=>({
+    id,score,accuracy,place,name:cleanText(name,40),avatar:avatar_hash?
      'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':
      'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'
    }));
@@ -176,27 +173,28 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
   }
   if(!marketOps.has(op)&&!['scores','start','finish','plaza-claim'].includes(op))return invalidRequest();
   if((op==='start'||op==='finish')&&!trial&&!['fixed','hell','tidal','endless','punch'].includes(mode))return invalidRequest();
-  if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet,preview);
-  const day=Math.floor(now/dayMs),limit=rhythmLimit(preview);
+  if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet,preview,limit);
+  const day=Math.floor(now/dayMs);
   const quest=today(account,day);
   const roomLeft=()=>Math.max(0,limit-account.earned);
   const view=(award=0,entry=null,eligible=award)=>{
    if(entry&&owner!==adminOwner&&!row.leaderboard_excluded&&!wallet.legacyTransfer){
     sql.prepare(`INSERT INTO game_rhythm_best(player,mode,score,good,combo,accuracy,at) VALUES(?,?,?,?,?,?,?)
       ON CONFLICT(player,mode) DO UPDATE SET score=excluded.score,good=excluded.good,combo=excluded.combo,accuracy=excluded.accuracy,at=excluded.at
-      WHERE excluded.score>score`)
-     .run(user.id,mode,entry.score,entry.good,entry.combo,entry.accuracy,now);
+      WHERE excluded.score>score OR (excluded.score=score AND excluded.accuracy>accuracy)`)
+     .run(user.id,entry.mode,entry.score,entry.good,entry.combo,entry.accuracy,now);
    }
    const top=sql.prepare(`SELECT b.player id,b.mode,b.score,b.good,b.combo,b.accuracy,b.at,d.discord_id,d.avatar_hash,d.default_avatar_index,
      coalesce(nullif(d.display_name,''),d.username,'Player') name
      FROM game_rhythm_best b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
      WHERE b.mode=? AND p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
-     ORDER BY b.score DESC,b.at,b.player LIMIT ?`);
+     AND coalesce(json_extract(p.wallet,'$.legacyTransfer'),0)=0
+     ORDER BY b.score DESC,b.accuracy DESC,b.at,b.player LIMIT ?`);
    const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now,preview?25:10))
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
     return ({balance:account.balance,paid:account.paid,runs,award,eligible,
-     ...(preview?{hammerPreview:true,hammerLearned:account.hammerLearned||[],previewBests:account.previewBests||{},previewRecords:account.previewRecords||{},personalRecords:account.personalRecords||{}}:{}),
+     ...(preview?{hammerPreview:true,rhythmPlayer:user.id,hammerLearned:account.hammerLearned||[],previewBests:account.previewBests||{},previewRecords:account.previewRecords||{},personalRecords:account.personalRecords||{}}:{}),
      boarded:boardingDone(account),hellPaid:account.hellPaid||0,tidalPaid:!!account.tidalPaid,levelBests:account.levelBests||{},
      quest:{...quest,reward:questPrize},limit,earned:account.earned,reset:(day+1)*86400000});
    };
@@ -215,9 +213,8 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();
     account.active={id,mode,at:now,clan:user.clubId,difficulty};
     if(trial){
-     if(mode==='stage3a'&&data.chartRevision!==2)return invalidRequest();
-     if(data.chartRevision!==undefined&&data.chartRevision!==2)return invalidRequest();
-     account.active.chartRevision=data.chartRevision??1;
+     if(data.chartRevision!==2)return invalidRequest();
+     account.active.chartRevision=data.chartRevision;
     }
     if(mode==='hell'){
      if(data.hellRevision!==undefined&&data.hellRevision!==hellRevision)return invalidRequest();
@@ -261,21 +258,23 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     records[recordKey]={score:Math.max(previous.score??0,score),combo:Math.max(previous.combo??0,combo),
      accuracy:Math.max(previous.accuracy??0,accuracyBest,Math.floor(accuracy*10)/10)};
    }
-   // Preview clears have personal records only. Never pay out, progress a
-   // quest, contribute to a clan, or submit a public score from a test run.
+   const entry=good>0?{mode:boardKey(mode,run.difficulty),score,good,combo,accuracy:Math.floor(accuracy*10)/10}:null;
+   if(good&&(!trial||owner!==adminOwner)){
+    if(run.clan&&run.clan===user.clubId&&row.joined_at<=run.at){
+     const rhythmMs=Math.min(data.playedMs,now-run.at,10000+(good+miss)*3000);
+     contribute(sql,user.id,null,{rhythmPoints:score,rhythmMs},now);
+    }
+    if(quest.visited)quest.played=true;
+   }
+   // Hammer songs earn a personal best and leaderboard position, with no token payout.
    if(trial){
     const bests=account.previewBests??={};
     bests[mode]=Math.max(bests[mode]||0,Math.floor(accuracy*10)/10);
     delete account.active;
     account.receipts=[{id,award:0,eligible:0},...account.receipts.slice(0,7)];
-    save();return view();
+    save();return view(0,entry);
    }
-   if(good&&run.clan&&run.clan===user.clubId&&row.joined_at<=run.at){
-    const rhythmMs=Math.min(data.playedMs,now-run.at,10000+(good+miss)*3000);
-    contribute(sql,user.id,null,{rhythmPoints:score,rhythmMs},now);
-   }
-   if(complete&&good>0&&quest.visited)quest.played=true;
-   let award=0,entry=null;
+   let award=0;
    const tierKey=mode==='hell'?'hellPaid':'paid';
    if(rules){
     if(mode==='fixed')account.boarded=true;
@@ -289,11 +288,9 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     const bests=account.levelBests??={};
     bests[mode]=Math.max(bests[mode]||0,Math.floor(accuracy*10)/10);
     award=Math.min(1000,10+Math.floor((good*2+combo+perfect)*accuracy/150));
-    entry={mode,score,good,combo,accuracy:Math.floor(accuracy*10)/10,at:now};
    }
    const eligible=award;
-   // Only the signed-in playtester gets the challenge policy. Keep the
-   // production cap and tier settlement for everyone else until release.
+   // The expanded menu's one-time challenge bonuses are outside the daily limit.
    const challenge=mode==='fixed'||mode==='hell';
    if(!rules||challenge&&!preview){
     award=Math.min(eligible,roomLeft());

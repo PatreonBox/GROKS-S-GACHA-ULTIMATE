@@ -198,7 +198,7 @@ const entry=`
 import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
-import {hammerAsset,hammerEnabled} from './server/hammer-preview.mjs';
+import {hammerAsset,rhythmModule,canUseRhythmAsset} from './server/hammer-preview.mjs';
 import {pullResponse} from './server/pull-links.mjs';
 import {gameRoutes} from './server/game.mjs';
 import {chessAssetAllowed} from './server/ghess-access.mjs';
@@ -239,16 +239,16 @@ export default {async fetch(request,env){
  const canManage=env?.discordEnabled&&/^[0-9]{17,20}$/.test(env.adminDiscordId||'')&&env.discordUser===env.adminDiscordId;
  if(key==='/index.html'&&canManage)key='/owner/index.html';
  const unavailable=()=>new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
- if(ownerRoute(key)&&!canManage)return unavailable();
- if(key.startsWith('/owner/hammer-')&&!hammerEnabled(env))return unavailable();
- if(key.startsWith('/owner/hammer/')){
+ if(rhythmModule(key)){
+  if(!['GET','HEAD'].includes(request.method)||!await canUseRhythmAsset(env))return unavailable();
+ }else if(key.startsWith('/owner/hammer/')){
   if(request.method!=='GET'&&request.method!=='HEAD')return unavailable();
   const bytes=await hammerAsset(env,key);
   if(!bytes)return unavailable();
   const sealed=['reel1','reel2','lounge','extended','sleeve'].some(name=>key.endsWith('/'+name+'.bin'));
-  return mediaResponse(request,bytes,{'Content-Type':(key.endsWith('/book.bin')||key.endsWith('/set2.bin'))?'application/json':sealed?'application/octet-stream':'audio/mpeg',
+  return mediaResponse(request,bytes,{'Content-Type':key.endsWith('/set2.bin')?'application/json':sealed?'application/octet-stream':'audio/mpeg',
    'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff'});
- }
+ }else if(ownerRoute(key)&&!canManage)return unavailable();
  const chess=key.startsWith('/ghess/');
  if(chess&&!chessAssetAllowed(env,key))return unavailable();
  const personalized=chess||ownerRoute(key)||key==='/index.html';
