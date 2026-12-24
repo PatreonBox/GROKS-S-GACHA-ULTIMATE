@@ -7,6 +7,7 @@ import {playerProgress} from '../web/player-progression.js';
 import {catalog,weights,byId,dayMs} from '../web/plaza/catalog.js';
 
 import {rhythmAccuracy,levelRules,levelCount,waveRevision,hellRevision,difficulties,boardingDone,tierPayout} from '../web/plaza/rhythm/levels.js';
+import {missingLessons,graduate} from '../web/owner/hammer-training.js';
 const people=new Map();
 const invalidRequest=()=>reject('Invalid Plaza action.',400);
 const validSeat=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
@@ -85,8 +86,8 @@ function market(sql,user,data,account,save,now,wallet,preview){
 const originalWaveCounts={easy:201,normal:341,hard:460};
 const profileJoin=`LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id`;
 const previewRules={
- stage3a:{duration:132,targets:255},
- stage3:{duration:132,targets:395},
+ stage3a:{duration:133.5,targets:255},
+ stage3:{duration:133.5,targets:395},
  stage4:{duration:68.4,targets:181},
  stage4x:{duration:68.4,targets:253}
 };
@@ -139,6 +140,12 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
    const info=({air,last,chat,seen,...a})=>({...a,jump:now-air<600?now-air:null,chat:now-last<3400?chat:''});
    return ({self:info(p),others:[...people.values()].filter(a=>a.seat!==seat).map(info)});
   }
+  if(op==='hammer-course'&&trial){
+   const learned=graduate(mode,account.hammerLearned||[],data.sections);
+   if(!learned)reject('Reach 65% in each tutorial section first.',400);
+   account.hammerLearned=learned;save();
+   return {hammerLearned:learned};
+  }
   if(!marketOps.has(op)&&!['scores','start','finish','plaza-claim'].includes(op))return invalidRequest();
   if((op==='start'||op==='finish')&&!trial&&!['fixed','hell','tidal','endless','punch'].includes(mode))return invalidRequest();
   if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet,preview);
@@ -156,12 +163,12 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
      coalesce(nullif(d.display_name,''),d.username,'Player') name
      FROM game_rhythm_best b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
      WHERE b.mode=? AND p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
-     ORDER BY b.score DESC,b.at,b.player LIMIT 10`);
-   const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now))
+     ORDER BY b.score DESC,b.at,b.player LIMIT ?`);
+   const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now,preview&&k==='endless'?25:10))
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
     return ({balance:account.balance,paid:account.paid,runs,award,eligible,
-     ...(preview?{hammerPreview:true,previewBests:account.previewBests||{},previewRecords:account.previewRecords||{},personalRecords:account.personalRecords||{}}:{}),
+     ...(preview?{hammerPreview:true,hammerLearned:account.hammerLearned||[],previewBests:account.previewBests||{},previewRecords:account.previewRecords||{},personalRecords:account.personalRecords||{}}:{}),
      boarded:boardingDone(account),hellPaid:account.hellPaid||0,tidalPaid:!!account.tidalPaid,levelBests:account.levelBests||{},
      quest:{...quest,reward:questPrize},limit,earned:account.earned,reset:(day+1)*86400000});
    };
@@ -174,6 +181,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
    }
    if(op==='start'){
     const id=crypto.randomUUID();
+    if(trial&&missingLessons(mode,account.hammerLearned).length)reject('Pass the song tutorial first.',403);
     if(mode==='hell'&&!boardingDone(account))reject('Finish Supermarket Boarding first.',403);
     const difficulty=mode==='tidal'?data.difficulty??'normal':null;
     if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();

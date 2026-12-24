@@ -3,24 +3,24 @@
 export const cues = [
  null,
  [0,16,24,32,40,48,60,80,88,96,104,112,120,128,136,144,152,160,166],
- [0,16,32,64,96,128,160,184,208,224,256]
+ [0,24,48,72,96,128,160,208,224,292,316]
 ];
 const points = [
  null,
  [.53,.46,.40,.31,.57,.50,.34,.55,.47,.6,.47,.45,.49,.25,.5,.48,.45,.45,.50],
- [.4,.49,.69,.29,.53,.15,.36,.40,.33,.55,.63]
+ [.69,.29,.53,.15,.36,.40,.33,.55,.63,.49,.4]
 ];
 // Vertical focal points keep faces away from the header on wide screens.
-const framing=[.48,.35,.19,.30,.24,.28,.22,.35,.36,.44,.32];
+const framing=[.19,.25,.22,.24,.22,.31,.32,.41,.30,.33,.49];
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
 const turn=Math.PI*2;
 const fractions=x=>x-Math.floor(x);
 const utf=new TextEncoder();
 export function focusState(slot,beat,quiet){
- const close=slot===2&&(beat>=224&&beat<240||beat>=304);
- const amount=slot!==2?0:Math.max(smooth(beat-223)*smooth(241-beat),smooth(beat-303));
- return {close,amount,zoom:quiet?1:1+.29*amount};
+ const close=slot===2&&(beat>=224&&beat<240||beat>=304&&beat<316);
+ const amount=slot!==2?0:Math.max(smooth(beat-223)*smooth(241-beat),smooth((beat-302)/2)*smooth((318-beat)/2));
+ return {close,amount,zoom:quiet?1:1+.38*amount};
 }
 
 async function decode(file){
@@ -47,14 +47,33 @@ function tint(sprite,color){
 // splitting. The server authorizes every read. No images are in the public build.
 export function presentation(songs,request,signal){
  const source=utf.encode('GDK Hammer reel 1\n'+JSON.stringify(songs));
- let active=null;
+ let active=null,art;
+ async function sealed(name){
+  const response=await request('/owner/hammer/'+name+'.bin',{cache:'no-store',signal});
+  if(!response.ok)throw Error('Media unavailable');
+  const data=new Uint8Array(await response.arrayBuffer());
+  const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',source),'AES-GCM',false,['decrypt']);
+  const label=name.startsWith('reel')?'reel-'+name.slice(4):name;
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:utf.encode(label)},key,data.subarray(12));
+ }
+ function jackets(){
+  if(!art)art=(async()=>{
+   const bytes=await sealed('sleeve'),table=new DataView(bytes),urls=[];
+   if(signal.aborted)return;
+   signal.addEventListener('abort',()=>urls.forEach(url=>URL.revokeObjectURL(url)),{once:true});
+   let off=20;
+   for(let i=0;i<5;i++){
+    const end=off+table.getUint32(i*4,true);
+    const blob=new Blob([bytes.slice(off,end)],{type:'image/webp'});
+    urls.push(URL.createObjectURL(blob));off=end;
+   }
+   return urls;
+  })().catch(e=>{art=null;throw e});
+  return art;
+ }
  async function load(reel){
   const {slot}=reel;
-  const response=await request('/owner/hammer/reel'+slot+'.bin',{cache:'no-store',signal});
-  if(!response.ok)throw Error('Scene pack unavailable');
-  const encrypted=new Uint8Array(await response.arrayBuffer());
-  const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',source),'AES-GCM',false,['decrypt']);
-  const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.subarray(0,12),additionalData:utf.encode('reel-'+slot)},key,encrypted.subarray(12));
+  const payload=await sealed('reel'+slot);
   const sheet=new DataView(payload), count=cues[slot].length;
   let offset=(count+8)*4;
   for(let i=0;i<count+8;i++){
@@ -62,6 +81,8 @@ export function presentation(songs,request,signal){
    reel.files.push(new Blob([payload.slice(offset,offset+size)],{type:i<count?'image/webp':'image/png'}));
    offset+=size;
   }
+  // In the supplied reel the final pair was placed at the front, wide first.
+  if(slot===2)reel.files.splice(count-2,0,...reel.files.splice(0,2).reverse());
   const palette=slot===2?['#ffdc67','#f7aaff','#fff5ff','#7aefff','#ff69a8','#fffaff','#e0bcff','#fbffff']:
    ['#fffef6','#ff6572','#5efbff','#a688ff','#ff4c66','#fffbed','#82efff','#fbf5ff'];
   reel.sprites=await Promise.all(palette.map(async(color,i)=>tint(await decode(reel.files[count+i]),color)));
@@ -88,6 +109,20 @@ export function presentation(songs,request,signal){
   });
   return reel.wait;
  }
+ function practiceFrame(g,w,h,img,deckY,slot){
+  const above=0;
+  const scale=Math.max(w/img.width,(deckY-above)/img.height);
+  const width=img.width*scale,height=img.height*scale;
+  const y=Math.min(above,Math.max(deckY-height,above+(deckY-above)*.54-height*(slot===1?.49:.39)));
+  g.save();
+  g.fillStyle=slot===2?'#210d32':'#0a1937';g.fillRect(0,0,w,h);
+  g.drawImage(img,(w-width)*.5,y,width,height);
+  const dim=g.createLinearGradient(0,above,0,deckY+40);
+  dim.addColorStop(0,'#0809299c');dim.addColorStop(.43,slot===2?'#24032c5b':'#06142a40');
+  dim.addColorStop(.91,'#0c1126ce');dim.addColorStop(1,'#121632');
+  g.fillStyle=dim;g.fillRect(0,0,w,h);g.restore();
+  return true;
+ }
  function frame(g,w,h,slot,beat,quiet,focus,deckY){
   const reel=active;
   if(!reel?.ready||reel.slot!==slot)return false;
@@ -110,12 +145,13 @@ export function presentation(songs,request,signal){
   g.save();
   g.fillStyle=glam?'#1a0c38':'#070b1b';g.fillRect(0,0,w,h);
   function layer(img,index,amount){
-   const ratio=Math.max(w/img.width,Math.min(h,deckY*1.11)/img.height)*size;
+   const wide=glam&&index===10;
+   const pull=wide&&!quiet?1+.17*(1-smooth((beat-316)/10)):1;
+   const ratio=Math.max(w/img.width,deckY/img.height)*size*pull;
    const width=img.width*ratio,height=img.height*ratio;
-   const x=(w-width)*points[slot][index]+dx;
-   const focusY=glam?framing[index]:.48;
-   const top=glam?Math.min(43,.1*deckY):0;
-   const y=Math.min(top,Math.max(deckY-height,deckY*.48-height*focusY))+dy;
+   const x=Math.min(0,Math.max(w-width,(w-width)*points[slot][index]+dx));
+   const focusY=glam?framing[index]:.45;
+   const y=Math.min(0,Math.max(deckY-height,deckY*(glam?.51:.55)-height*focusY+dy));
    g.globalAlpha=amount;g.drawImage(img,x,y,width,height);
   }
   if(fade<1)layer(art(i-1),i-1,1);
@@ -140,16 +176,19 @@ export function presentation(songs,request,signal){
   }
   g.fillStyle=reel.wash;g.fillRect(0,0,w,deckY+1);
   g.fillStyle=reel.floor;g.fillRect(0,deckY,w,h-deckY);
-  if(!quiet)particles(g,reel,w,deckY,beat,pulse,glam,focus.amount);
+
   if(focus.amount){
-   g.globalAlpha=focus.amount;g.fillStyle=reel.spot;g.fillRect(0,0,w,h);
+   g.globalAlpha=focus.amount*.32;g.fillStyle='#02000c';g.fillRect(0,0,w,h);
+   g.globalAlpha=focus.amount*.65;g.fillStyle=reel.spot;g.fillRect(0,0,w,h);
   }
+  g.globalAlpha=1;
+  if(!quiet)particles(g,reel,w,deckY,beat,pulse,glam,focus.amount);
   g.restore();
   return true;
  }
  function particles(g,reel,w,h,b,pulse,glam,focus){
   const size=Math.min(1.45,Math.max(.58,w/1260));
-  const count=w<760?44:78;
+  const count=(w<760?44:78)+Math.round(focus*(w<760?26:65));
   g.save();g.globalCompositeOperation='screen';
   for(let j=0;j<count;j++){
    const u=fractions(.618034*j+.19),v=fractions(.41421*j+.3),d=fractions(.731*j+.12);
@@ -159,7 +198,7 @@ export function presentation(songs,request,signal){
    if(y>h*.6&&x>w*.16&&x<w*.91)continue;
    const px=size*(3+d*d*13)*(1+pulse*.32);
    const art=reel.sprites[glam&&j%5===0?4:j%3===0?5:j%4===0?0:1];
-   g.globalAlpha=(.2+d*.55)*Math.sin(life*Math.PI)*(1-.78*focus);
+   g.globalAlpha=(.2+d*.55)*Math.sin(life*Math.PI)*(1+.18*focus);
    g.drawImage(art,x,y,px,px);
   }
   if(b>=0){
@@ -168,17 +207,28 @@ export function presentation(songs,request,signal){
    for(let j=0;j<n;j++){
     const angle=j*2.4+k,dist=size*(15+92*(1-(1-a)**3))*(.48+.52*fractions(j*.713));
     const px=size*(6+9*fractions(j*.277))*(1-a*.54);
-    g.globalAlpha=.76*(1-a)**2*(1-focus*.8);
+    g.globalAlpha=.76*(1-a)**2*(1+focus*.24);
     g.drawImage(reel.sprites[[7,5,3,1,0,glam?4:2][j%6]],x+Math.cos(angle)*dist,y+Math.sin(angle)*dist,px,px);
    }
   }
   g.restore();
  }
- function hitSparks(g,age,x,y,fast){
+ function halo(g,x,y,beat,amount){
+  if(!active?.ready||!amount)return;
+  g.save();g.globalCompositeOperation='lighter';
+  for(let i=0;i<32;i++){
+   const life=fractions(beat*.39+i*.613),a=i*2.4+life*.63;
+   const r=56+life*(43+44*fractions(i*.367)),size=4+8*fractions(i*.412);
+   g.globalAlpha=amount*.82*Math.sin(Math.PI*life);
+   g.drawImage(active.sprites[i%3?5:3],x+Math.cos(a)*r,y+Math.sin(a)*r*.73,size,size);
+  }
+  g.restore();
+ }
+ function hitSparks(g,age,x,y,fast,amount=0){
   if(!active?.ready||age<0||age>.36)return;
   const a=age/.36;
   g.save();g.globalCompositeOperation='lighter';g.globalAlpha=(1-a)**1.8;
-  for(let j=0;j<(fast?10:18);j++){
+  for(let j=0;j<(fast?10:18)+Math.round(amount*18);j++){
    const angle=Math.PI*(.06+.88*fractions(j*.618));
    const radius=20+(65+52*fractions(j*.472))*(1-(1-a)**3);
    const px=(1-a*.8)*(12+15*fractions(j*.187));
@@ -186,5 +236,5 @@ export function presentation(songs,request,signal){
   }
   g.restore();
  }
- return {prepare,frame,hitSparks};
+ return {prepare,frame,hitSparks,sealed,jackets,practiceFrame,halo};
 }

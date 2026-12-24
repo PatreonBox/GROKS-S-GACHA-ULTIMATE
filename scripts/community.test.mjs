@@ -1465,12 +1465,12 @@ test('only the configured game owner can opt into bonus Hammer charts or read th
  const key='a'.repeat(64)+':'+ 'b'.repeat(64);
  const base={discordEnabled:true,adminDiscordId:admin,discordUser:admin,hammerPreview:key};
  for(const changed of [{discordUser:null},{discordUser:'1490000000000000001'},{discordEnabled:false},{hammerPreview:undefined},{adminDiscordId:''}]){
-  for(const asset of ['hammer-menu.js','hammer-menu.css','hammer-patterns.js','hammer-stage.js']){
+  for(const asset of ['hammer-menu.js','hammer-menu.css','hammer-patterns.js','hammer-stage.js','hammer-audio.js','hammer-picker.js','hammer-training.js']){
    const resp=await worker.fetch(new Request(url+'/owner/'+asset),{...base,...changed});
    assert.equal(resp.status,404);
    assert.match(resp.headers.get('Cache-Control'),/no-store/);
   }
-  for(const asset of ['book','03','04','set2','glamour','reel1','reel2']){
+  for(const asset of ['book','03','04','set2','glamour','reel1','reel2','lounge','sleeve','extended']){
    const resp=await worker.fetch(new Request(url+'/owner/hammer/'+asset+'.bin',{headers:{Range:'bytes=0-2'}}),{...base,...changed});
    assert.equal(resp.status,404);
    assert.match(resp.headers.get('Cache-Control'),/no-store/);
@@ -1489,6 +1489,27 @@ test('only the configured game owner can opt into bonus Hammer charts or read th
  assert.equal((await me.post('/api/game?view=plaza',{op:'scores'})).hammerPreview,undefined);
 });
 
+import {missingLessons,markLesson,songCourse} from '../web/owner/hammer-training.js';
+test('owner Hammer drills separate the beat grid, preserve mixed checks and include exactly 65 percent',()=>{
+ const song={phase:.05,bpm:150,phrases:[
+  {kind:0,beats:[8,9,10,11,12,13]},
+  {kind:2,beats:[215.5,216,216.5,217.5,218.5,219.5]},
+  {kind:0,beats:[154]},{kind:2,beats:[155.5]}
+ ]};
+ const drills=[{wood:0},{wood:2}];
+ const [full,off,check]=songCourse('stage3a',song,drills,[]);
+ assert.deepEqual(full.kinds,[0,0,0,0,0,0]);
+ assert.deepEqual(off.kinds,[2,2,2,2,2]);
+ assert.deepEqual(check.kinds,[0,2]);
+ assert.deepEqual(full.groups[0][1],[0,.5,1,1.5,2,2.5]);
+ assert.deepEqual(off.groups[0][1],[0,.5,1,1.5,2]);
+ assert.equal(new Set([full.clip,off.clip,check.clip]).size,3);
+ assert.deepEqual(songCourse('stage3a',song,drills,['plank0','plank2']),[check]);
+ const atCut={good:13,perfect:13,nice:0,miss:7,extra:0};
+ assert.equal(markLesson(atCut),65);
+ assert.ok(markLesson({...atCut,extra:1})<65);
+});
+
 test('private Hammer runs require the complete chart and only affect the ownerâ€™s personal records',t=>{
  const {s,add}=world(t),me=add('Owner',28),own='discord:'+admin;
  const request=(data,now=start)=>plazaRequest(s,own,data,now,own,true);
@@ -1496,7 +1517,17 @@ test('private Hammer runs require the complete chart and only affect the ownerâ€
  assert.equal(state.hammerPreview,true);
  assert.deepEqual(state.previewBests,{});
  let at=start;
- for(const [mode,good,playedMs] of [['stage3a',255,132000],['stage3',395,132000],['stage4',181,68400],['stage4x',253,68400]]){
+ for(const [mode,good,playedMs] of [['stage3a',255,133500],['stage3',395,133500],['stage4',181,68400],['stage4x',253,68400]]){
+  assert.throws(()=>request({op:'start',mode,chartRevision:2},at),/tutorial/);
+  const passed=request({op:'scores'}).hammerLearned;
+  const keys=missingLessons(mode,passed);
+  assert.ok(keys.includes(mode+'-final'));
+  if(mode==='stage4')assert.deepEqual(keys,['stage4-final']);
+  const sections=keys.map(key=>({key,perfect:13,good:13,nice:0,miss:7,extra:0}));
+  const below=sections.map((m,i)=>i?m:{...m,extra:1});
+  assert.throws(()=>request({op:'hammer-course',mode,sections:below}),/65%/);
+  const record=request({op:'hammer-course',mode,sections});
+  assert.deepEqual(missingLessons(mode,record.hammerLearned),[]);
   const {id}=request({op:'start',mode,chartRevision:2},at);
   const result={id,op:'finish',mode,playedMs,good,perfect:good,nice:0,combo:good,extra:0,miss:0,score:good*100};
   assert.throws(()=>request(result,at+1000),/Invalid result/);
@@ -1628,7 +1659,7 @@ test('Hammer art cues and focus depend only on the song beat', async()=>{
     if(f.close!==before)transitions.push(beat);
     before=f.close;
    }
-   assert.deepEqual(transitions,slot===2?[224,240,304]:[]);
+   assert.deepEqual(transitions,slot===2?[224,240,304,316]:[]);
   }
  }
 });
