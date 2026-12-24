@@ -37,7 +37,7 @@ body dialog.hs-room .hs-card button.hs-tile{
  border:2px solid #071028;box-shadow:inset 0 2px #ffffff61,inset 0 -5px #0302283b,0 0 0 2px var(--edge),0 5px #081022;
 }
 body dialog.hs-room .hs-card button.hs-tile[data-chart=hell]{--band:#8839ac;--shade:#41165b;--edge:#ecafff}
-body dialog.hs-room .hs-card button.hs-tile[data-chart=stage3]{--band:#cf3583;--shade:#721155;--edge:#ff99cf}
+body dialog.hs-room .hs-card button.hs-tile:is([data-chart=stage3],[data-chart=stage3a]){--band:#cf3583;--shade:#721155;--edge:#ff99cf}
 body dialog.hs-room .hs-card button.hs-tile[data-chart=stage4]{--band:#4840c5;--shade:#1d175e;--edge:#baa8ff}
 body dialog.hs-room .hs-card button.hs-tile[data-chart=stage4x]{--band:#8144c7;--shade:#361859;--edge:#e4aaff}
 body dialog.hs-room .hs-list button.hs-tile[aria-pressed=true]{box-shadow:inset 0 2px #ffffff70,inset 0 -5px #0302283b,0 0 0 3px #ffe357,0 6px #081022}
@@ -48,7 +48,7 @@ body dialog.hs-room .hs-tile:not(:disabled):is(:hover,:focus-visible){filter:bri
 .hs-room .hs-name small,.hs-room .hs-rank small,.hs-room .hs-pbs small{font:600 min(3.5cqw,15px)/1 Barlow,sans-serif;color:#d6f0ff}
 .hs-room .hs-name>b{font-size:4.76cqw;line-height:1}
 .hs-room [data-chart=fixed] .hs-name>b{font-size:3.62cqw}
-.hs-room [data-chart=stage3] .hs-name>b{font-size:4.4cqw}
+.hs-room :is([data-chart=stage3],[data-chart=stage3a]) .hs-name>b{font-size:4.4cqw}
 .hs-room .hs-name em{font:700 min(3.8cqw,17px)/1 Barlow,sans-serif;color:#fff}
 .hs-room .hs-rank{display:grid;gap:1cqw;justify-items:center}
 .hs-room .hs-rank .hs-lock{width:9cqw}
@@ -98,80 +98,74 @@ body .hs-room .hs-encore [data-runs]{min-height:0;font-size:15px;padding:8px 11p
 body .hs-room .hs-encore [data-runs]>header{gap:7px;justify-content:flex-start;align-items:center}
 body .hs-room .hs-encore [data-runs]>header span{margin-left:auto}
 body .hs-room .hs-encore .hs-playrow{position:static;background:none;padding:0}
-@media (min-width:740px) and (max-height:849px), (min-width:1024px){
- body dialog.hs-room[data-view=lobby] .hs-card.hs-encore{width:min(948px,100%);padding:14px;gap:11px}
- .hs-room .hs-program{grid-template-columns:minmax(0,1.26fr) minmax(0,1fr);gap:16px;align-items:center}
- .hs-room .hs-program .hs-chart{display:contents}
- .hs-room .hs-program [data-tile]{grid-area:1/1}
- .hs-room .hs-program .hs-wood{grid-column:2;grid-row:1}
- .hs-room .hs-program .hs-versions{grid-column:1;grid-row:2}
- .hs-room .hs-program .hs-progress-box{grid-column:2;grid-row:2/4;align-self:center}
- .hs-room .hs-program p{grid-column:1}
- .hs-room .hs-program [data-tile]{container-type:inline-size}
- .hs-room .hs-encore .hs-levels,.hs-room .hs-encore .hs-tabs{min-width:0}
- .hs-room .hs-program .hs-wood span{min-height:35px}
- body .hs-room .hs-program .hs-wood span{font-size:clamp(13px,3.7cqw,16px)}
- body .hs-room .hs-encore .hs-mode button[data-act] .gd-text-art{font-size:min(12cqw,19px)}
- body .hs-room .hs-encore .hs-mode button[data-act=challenges] .gd-text-art{font-size:min(10.35cqw,19px)}
+/* The entry screen uses Cube Break's layout and keeps the playfield visible. */
+body dialog.hs-room[data-view=lobby] .hs-card.hs-landing{
+ grid-template-columns:minmax(0,1fr);width:min(474px,100%);container-type:inline-size;
+ gap:clamp(9px,1.8vh,16px);padding:clamp(12px,2vh,19px);
 }
-@media(max-width:739px),(min-height:850px) and (max-width:1023px){
- body dialog.hs-room .hs-encore :is(.hs-tabs,.hs-mode,.hs-versions) button{min-height:32px;padding-block:6px}
- body dialog.hs-room .hs-encore .hs-playrow button{min-height:39px;padding-block:6px}
+body dialog.hs-room[data-view=lobby] .hs-landing>*{grid-area:auto}
+body dialog.hs-room[data-view=lobby] .hs-landing .hs-mode{grid-template-columns:1fr 1.52fr 1.07fr;gap:7px}
+body dialog.hs-room[data-view=lobby] .hs-landing .hs-mode button[data-act=challenges] .gd-text-art{font-size:min(16px,10cqw)}
+body dialog.hs-room .hs-landing .hs-start{
+ display:grid;grid-template-columns:16cqw 1fr;gap:3px 1.7cqw;
+ align-items:center;padding:clamp(10px,2vh,18px) 3cqw;
+ background:radial-gradient(ellipse at left bottom,#18549a,transparent 66%),linear-gradient(146deg,#0c133f,#0d214c 60%,#18417d);
+ border:2px solid #74e1ff;box-shadow:inset 0 2px #162441,0 3px #081539;
 }
-@media(max-height:580px) and (min-width:620px){
- body dialog.hs-room[data-view=lobby] .hs-overlay:has(.hs-encore),body dialog.hs-room[data-view=songs] .hs-overlay{top:48px;padding-block:7px 12px}
- body dialog.hs-room[data-view=lobby] .hs-card.hs-encore{width:min(944px,100%);padding:8px 12px 12px;grid-template-columns:1fr 1fr;gap:6px 12px}
- body dialog.hs-room .hs-encore .hs-program{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:6px 12px}
- body dialog.hs-room .hs-encore :is(.hs-tabs,.hs-mode,.hs-versions,.hs-playrow) button{min-height:30px;padding-block:4px}
- .hs-room .hs-encore .hs-tabs{padding:3px}
- body .hs-room .hs-encore .hs-mode button[data-act] .gd-text-art{font-size:min(13.6cqw,15px)}
- body .hs-room .hs-encore .hs-mode button[data-act=challenges] .gd-text-art{font-size:min(10cqw,15px)}
- body dialog.hs-room .hs-encore .hs-program{display:contents}
- body dialog.hs-room .hs-encore .hs-program .hs-chart{display:contents}
- body dialog.hs-room .hs-encore .hs-program [data-tile]{grid-area:2/1}
- body dialog.hs-room .hs-encore .hs-program .hs-versions{grid-area:3/1;padding:3px}
- body dialog.hs-room .hs-encore .hs-program .hs-wood{grid-area:2/2;align-content:center}
- body dialog.hs-room .hs-encore .hs-program .hs-progress-box{grid-column:2;grid-row:3/6;align-self:center}
- body dialog.hs-room .hs-encore .hs-program p{grid-area:4/1;align-self:center}
- body dialog.hs-room .hs-card.hs-encore .hs-playrow{grid-column:1;grid-row:5;align-self:end}
- body dialog.hs-room .hs-encore .hs-playrow .gd-text-art{font-size:14px}
- body dialog.hs-room .hs-encore .hs-playrow .hs-go .gd-text-art{font-size:18px}
- body dialog.hs-room .hs-encore .hs-program .hs-tiers{gap:4px}
- body dialog.hs-room .hs-encore .hs-program .hs-tiers>div span{padding:3px 0}
- body dialog.hs-room .hs-encore .hs-program .hs-tiers header,
- body dialog.hs-room .hs-encore .hs-program .hs-tiers>small{line-height:1.05}
- body .hs-room .hs-encore .hs-tile .hs-face{max-height:12cqw}
- body dialog.hs-room .hs-card.hs-encore button.hs-tile{padding:1.7cqw;gap:1.4cqw}
- .hs-room .hs-encore .hs-pbs{padding-block:1cqw}
- body .hs-room .hs-encore .hs-rank small{display:none}
- body dialog.hs-room .hs-card.hs-encore .hs-my-run{font-size:12px}
- body dialog.hs-room .hs-encore .hs-ranking{max-height:60px}
- body dialog.hs-room .hs-encore [data-msg]{grid-column:1/-1;font-size:12px}
- body dialog.hs-room[data-game=endless] .hs-encore .hs-program h2{grid-area:2/1;align-self:center}
- body dialog.hs-room .hs-card.hs-encore .hs-costs{padding:2px;font-size:12px}
- body dialog.hs-room .hs-card.hs-encore [data-tile]{min-width:0}
- body dialog.hs-room .hs-card.hs-encore .hs-versions button img{max-height:18px;object-fit:contain}
- body .hs-room .hs-encore .hs-playrow{gap:8px}
- body .hs-room .hs-encore .hs-program .hs-wood span{padding-block:3px;min-height:0}
- body .hs-room .hs-encore .hs-program p{font-size:13px}
- .hs-room .hs-progress-box{gap:3px}
- body dialog.hs-room .hs-encore [data-runs]{font-size:13px;padding-block:4px}
- body dialog.hs-room .hs-card.hs-list{width:min(940px,100%);gap:10px;padding:10px;grid-template-columns:1fr}
+body dialog.hs-room .hs-landing .hs-start h2{font-size:min(5.7cqw,26px);margin:0;white-space:nowrap}
+body dialog.hs-room .hs-landing .hs-start>span{font:600 min(4.0cqw,17px)/1.2 Barlow,sans-serif}
+.hs-start .hs-note{width:85%;margin:auto;grid-row:span 2;filter:drop-shadow(0 3px #061631)}
+.hs-room .hs-detail-top{display:grid;grid-template-columns:21cqw minmax(0,1fr) 12cqw;align-items:center}
+body dialog.hs-room .hs-detail-top h2{font-size:min(4.9cqw,24px);white-space:nowrap;transform:translateX(-2cqw)}
+body dialog.hs-room .hs-detail-top button[data-act]{font:700 min(3.6cqw,16px)/1 Barlow,sans-serif;padding:0;min-height:32px;border-radius:9px}
+body dialog.hs-room .hs-detail-top button.hs-cross[data-act]{background:none;box-shadow:none;border:0;justify-self:end;display:grid;place-items:center}
+.hs-detail-top img{width:min(8.4cqw,38px);display:block}
+body dialog.hs-room .hs-detail .hs-chart p{margin:0;text-align:left;color:#f2f9ff}
+body dialog.hs-room .hs-detail .hs-patterns summary{cursor:pointer;font:600 15px/1.2 Barlow,sans-serif;color:#a2ecff;text-align:left}
+.hs-patterns[open] .hs-wood{margin-top:8px}
+body dialog.hs-room .hs-card.hs-encore{width:min(494px,100%)}
+body .hs-room .hs-encore :is(.hs-versions,.hs-playrow) button{min-height:40px;padding-block:8px}
+body dialog.hs-room .hs-versions [data-act=stage3][aria-pressed=true]{background:linear-gradient(#ff6daa,#b42377);box-shadow:inset 0 2px #ffcae9,0 3px #5c0b49}
+body dialog.hs-room .hs-versions:has([data-act=stage3]){grid-template-columns:1fr 1fr}
+body dialog.hs-room .hs-encore .hs-playrow{grid-template-columns:1fr 1.6fr}
+body .hs-room :is(.hs-encore,.hs-landing) [data-msg]:empty{display:none}
+body dialog.hs-room .hs-detail [data-runs]{min-height:0}
+body dialog.hs-room .hs-list button:focus-visible,body dialog.hs-room :is(.hs-encore,.hs-landing) button:focus-visible{outline:3px solid #ffef80;outline-offset:3px}
+@media(max-height:725px){
+ body dialog.hs-room .hs-card.hs-encore{gap:8px;padding:10px 13px 14px}
+ body dialog.hs-room .hs-encore :is(.hs-chart,.hs-progress-box,.hs-program){gap:8px}
+ body .hs-room .hs-encore .hs-program p{font-size:14px}
+ body dialog.hs-room .hs-encore .hs-wood span{padding-block:3px;min-height:0}
+}
+@media(max-height:630px) and (min-width:620px){
+ body dialog.hs-room[data-view=lobby] .hs-overlay:has(.hs-encore),body dialog.hs-room[data-view=songs] .hs-overlay{top:max(48px,var(--top));padding-block:9px 13px}
+ body dialog.hs-room .hs-card.hs-list{width:min(900px,100%);gap:11px;padding:11px;grid-template-columns:1fr}
  .hs-room .hs-list .hs-tracks{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  .hs-room .hs-list button.hs-tile{container-type:inline-size}
  .hs-room .hs-list header h2{font-size:22px}
  body dialog.hs-room .hs-card.hs-list button.hs-tile{
   grid-template-columns:6.8cqw minmax(0,1fr) 6.3cqw;gap:.95cqw 1cqw;padding:1.25cqw
  }
- .hs-room .hs-list .hs-face{max-height:14cqw}
-}
-@media(max-height:580px) and (min-width:620px){
- .hs-room .hs-program [data-tile]{container-type:inline-size}
+ body dialog.hs-room .hs-card.hs-encore{width:min(808px,100%);gap:8px 15px;grid-template-columns:1.18fr 1fr}
+ .hs-room .hs-detail-top{grid-column:1/-1;grid-template-columns:14cqw 1fr 14cqw}
+ body dialog.hs-room .hs-detail-top h2{font-size:20px;transform:none}
+ body dialog.hs-room .hs-detail-top img{width:31px}
+ .hs-room .hs-detail :is(.hs-program,.hs-chart){display:contents}
+ .hs-room .hs-detail [data-tile]{grid-area:2/1/5;container-type:inline-size;align-self:center}
+ .hs-room .hs-detail .hs-versions{grid-column:1;grid-row:5}
+ .hs-room .hs-detail :is(p,.hs-progress-box,.hs-patterns,.hs-playrow){grid-column:2}
+ .hs-room .hs-detail .hs-playrow{grid-row:5;align-self:end}
+ .hs-room .hs-detail [data-msg]{grid-column:1/-1}
+ body .hs-room .hs-detail .hs-patterns[open]{grid-column:1/-1;grid-row:6}
+ body dialog.hs-room .hs-detail :is(.hs-versions,.hs-playrow) button{min-height:31px;padding-block:4px}
+ body dialog.hs-room .hs-detail [data-runs]{font-size:13px;padding-block:4px}
+ body dialog.hs-room[data-game=endless] .hs-detail .hs-wood{grid-column:1;grid-row:3/6}
+ body dialog.hs-room[data-game=endless] .hs-detail p{grid-column:1;grid-row:2}
+ body dialog.hs-room[data-game=endless] .hs-detail .hs-progress-box{grid-row:2/5}
 }
 @media(max-width:619px) and (max-height:740px){
  body dialog.hs-room[data-view=lobby] .hs-overlay:has(.hs-encore){top:62px;padding-block:7px 10px}
- body dialog.hs-room .hs-card.hs-encore{gap:7px}
- body dialog.hs-room .hs-encore .hs-program,body dialog.hs-room .hs-encore .hs-chart{gap:6px}
  body .hs-room .hs-encore .hs-wood span{padding:4px}
  body .hs-room .hs-encore .hs-playrow{position:sticky;bottom:-5px;background:#11244d;padding-block:5px;border-radius:10px}
 }
+

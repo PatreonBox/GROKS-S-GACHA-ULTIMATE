@@ -1465,12 +1465,12 @@ test('only the configured game owner can opt into bonus Hammer charts or read th
  const key='a'.repeat(64)+':'+ 'b'.repeat(64);
  const base={discordEnabled:true,adminDiscordId:admin,discordUser:admin,hammerPreview:key};
  for(const changed of [{discordUser:null},{discordUser:'1490000000000000001'},{discordEnabled:false},{hammerPreview:undefined},{adminDiscordId:''}]){
-  for(const asset of ['hammer-menu.js','hammer-menu.css','hammer-patterns.js']){
+  for(const asset of ['hammer-menu.js','hammer-menu.css','hammer-patterns.js','hammer-stage.js']){
    const resp=await worker.fetch(new Request(url+'/owner/'+asset),{...base,...changed});
    assert.equal(resp.status,404);
    assert.match(resp.headers.get('Cache-Control'),/no-store/);
   }
-  for(const asset of ['book','03','04','set2','glamour']){
+  for(const asset of ['book','03','04','set2','glamour','reel1','reel2']){
    const resp=await worker.fetch(new Request(url+'/owner/hammer/'+asset+'.bin',{headers:{Range:'bytes=0-2'}}),{...base,...changed});
    assert.equal(resp.status,404);
    assert.match(resp.headers.get('Cache-Control'),/no-store/);
@@ -1483,7 +1483,7 @@ test('only the configured game owner can opt into bonus Hammer charts or read th
   const view=ask({op:'scores',hammerPreview:true});
   assert.equal(view.hammerPreview,undefined);assert.equal(view.limit,1800);assert.equal(view.personalRecords,undefined);
   assert.equal(view.previewBests,undefined);assert.equal(view.previewRecords,undefined);
-  for(const mode of ['stage3','stage4','stage4x'])for(const op of ['start','finish'])
+  for(const mode of ['stage3a','stage3','stage4','stage4x'])for(const op of ['start','finish'])
    assert.throws(()=>ask({op,mode,hammerPreview:true}),/Invalid Plaza action/);
  }
  assert.equal((await me.post('/api/game?view=plaza',{op:'scores'})).hammerPreview,undefined);
@@ -1496,7 +1496,7 @@ test('private Hammer runs require the complete chart and only affect the ownerâ€
  assert.equal(state.hammerPreview,true);
  assert.deepEqual(state.previewBests,{});
  let at=start;
- for(const [mode,good,playedMs] of [['stage3',395,132000],['stage4',181,68400],['stage4x',253,68400]]){
+ for(const [mode,good,playedMs] of [['stage3a',255,132000],['stage3',395,132000],['stage4',181,68400],['stage4x',253,68400]]){
   const {id}=request({op:'start',mode,chartRevision:2},at);
   const result={id,op:'finish',mode,playedMs,good,perfect:good,nice:0,combo:good,extra:0,miss:0,score:good*100};
   assert.throws(()=>request(result,at+1000),/Invalid result/);
@@ -1610,4 +1610,34 @@ test('each private Hammer rhythm has its own wood, a playable lesson and a seaml
    assert.ok(times.slice(1).every((t,i)=>t>times[i]));
   }
  }
+});
+
+test('Hammer art cues and focus depend only on the song beat', async()=>{
+ const {cues,focusState}=await import('../web/owner/hammer-stage.js');
+ assert.ok(cues[1].length>=10);
+ assert.equal(cues[2].length,11);
+ for(const slot of [1,2]){
+  assert.equal(cues[slot][0],0);
+  assert.ok(cues[slot].every((beat,i,a)=>i===0||beat>a[i-1]));
+  for(const quiet of [false,true]){
+   const transitions=[];
+   let before=false;
+   for(let beat=0;beat<326;beat+=.125){
+    const f=focusState(slot,beat,quiet);
+    if(quiet||slot===1)assert.equal(f.zoom,1);
+    if(f.close!==before)transitions.push(beat);
+    before=f.close;
+   }
+   assert.deepEqual(transitions,slot===2?[224,240,304]:[]);
+  }
+ }
+});
+
+test('lighter Glamour route keeps the original onsets and omits rapid hits',async()=>{
+ const {glamourIntro}=await import('../web/owner/hammer-menu.js');
+ const base={mode:'stage3',mix:'Insane',phrases:[{beats:[8,8.5,9,10.5,11,12.5]}]};
+ const song=glamourIntro(base);
+ assert.deepEqual(song.phrases[0].beats,[8,9,10.5,12.5]);
+ assert.equal(song.mode,'stage3a');
+ assert.equal(base.phrases[0].beats.length,6);
 });

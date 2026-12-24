@@ -7,7 +7,7 @@ export function hammerEnabled(env){
 
 export async function hammerAsset(env,path){
  if(!hammerEnabled(env))return null;
- const name=/^\/owner\/hammer\/(book|03|04|set2|glamour)\.bin$/.exec(path)?.[1];
+ const name=/^\/owner\/hammer\/(book|03|04|set2|glamour|reel1|reel2)\.bin$/.exec(path)?.[1];
  if(!name)return null;
  const [secret,ticket]=env.hammerPreview.split(':');
  try{
@@ -16,6 +16,8 @@ export async function hammerAsset(env,path){
   });
   if(!reply.ok)return null;
   const data=new Uint8Array(await reply.arrayBuffer());
+  // The art packs stay sealed until opened with the owner-only chart in the game.
+  if(name==='reel1'||name==='reel2')return data;
   const key=await crypto.subtle.importKey('raw',Uint8Array.from(secret.match(/../g),v=>parseInt(v,16)),'AES-GCM',false,['decrypt']);
   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,data.subarray(12));
   return new Uint8Array(bytes);

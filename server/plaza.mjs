@@ -85,6 +85,7 @@ function market(sql,user,data,account,save,now,wallet,preview){
 const originalWaveCounts={easy:201,normal:341,hard:460};
 const profileJoin=`LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id`;
 const previewRules={
+ stage3a:{duration:132,targets:255},
  stage3:{duration:132,targets:395},
  stage4:{duration:68.4,targets:181},
  stage4x:{duration:68.4,targets:253}
@@ -178,6 +179,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
     if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();
     account.active={id,mode,at:now,clan:user.clubId,difficulty};
     if(trial){
+     if(mode==='stage3a'&&data.chartRevision!==2)return invalidRequest();
      if(data.chartRevision!==undefined&&data.chartRevision!==2)return invalidRequest();
      account.active.chartRevision=data.chartRevision??1;
     }

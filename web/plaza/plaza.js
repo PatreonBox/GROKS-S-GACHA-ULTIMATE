@@ -49,7 +49,11 @@ export async function mountPlaza(dialog,sound){
   <form class="pz-chat" hidden><input maxlength="86" autocomplete="off" name="line" placeholder="Say something in the plaza…" aria-label="Message"><button class="primary" type="submit">Send</button></form>
   <div data-trade-host></div>`;
  const bank=q('[data-bank]');
- const refreshBank=()=>studio({op:'scores'}).then(d=>bank.textContent=d.balance.toLocaleString('en-US')).catch(()=>bank.textContent='—');
+ let hammerPreview=false;
+ const refreshBank=()=>studio({op:'scores'}).then(d=>{
+  hammerPreview=!!d.hammerPreview;
+  bank.textContent=d.balance.toLocaleString('en-US');
+ }).catch(()=>bank.textContent='—');
  refreshBank();
  const canvas=q('canvas'),stick=q('.pz-stick'),knob=stick.querySelector('i'),chat=q('.pz-chat'),hint=q('.pz-hint'),label=q('[data-count]'),trade=q('[data-trade]');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -129,7 +133,7 @@ export async function mountPlaza(dialog,sound){
   hint.hidden=true;
   try{
    const {openStudio}=await import('./rhythm/studio.js');
-   if(!signal.aborted)await openStudio(mode,signal,self.cube);refreshBank();
+   if(!signal.aborted)await openStudio(mode,signal,self.cube,hammerPreview);refreshBank();
   }catch(err){
    if(!signal.aborted){console.warn('Rhythm room',err);message('Could not load the stage. Check your connection and retry.',4)}
   }finally{last=now();rejoin=true;musicOpen=false;release();void radioSync()}

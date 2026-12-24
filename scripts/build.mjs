@@ -245,7 +245,7 @@ export default {async fetch(request,env){
   if(request.method!=='GET'&&request.method!=='HEAD')return unavailable();
   const bytes=await hammerAsset(env,key);
   if(!bytes)return unavailable();
-  return mediaResponse(request,bytes,{'Content-Type':(key.endsWith('/book.bin')||key.endsWith('/set2.bin'))?'application/json':'audio/mpeg',
+  return mediaResponse(request,bytes,{'Content-Type':(key.endsWith('/book.bin')||key.endsWith('/set2.bin'))?'application/json':key.includes('/reel')?'application/octet-stream':'audio/mpeg',
    'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff'});
  }
  const chess=key.startsWith('/ghess/');
