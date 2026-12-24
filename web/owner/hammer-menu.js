@@ -35,12 +35,12 @@ export function accuracyButton(){
 }
 
 export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRules,titles,
- mixButton,lastMain,lastGlamour,badge,action,fmt,durationText,title}){
+ fresh,mixButton,lastMain,lastGlamour,badge,action,fmt,durationText,title}){
  function gradeLogo(accuracy,locked){
   if(locked)return badge('lock','hs-lock');
   const rank=accuracy==null?'–':rhythmGrade(accuracy).rank;
   return `<span class="hs-medal hs-disc" data-grade="${rank[0]}" data-rank="${rank}" aria-label="${accuracy==null?'Unranked':'Rank '+rank}">
-   <i aria-hidden="true" style="background-image:var(--pad-disc${accuracy==null?'B':rank[0]})"></i><strong>${accuracy==null?'–':gdText(rank,rank.startsWith('S')?'gold':'white')}</strong></span>`;
+   <i aria-hidden="true" style="background-image:var(--pad-disc${accuracy==null?'B':rank[0]})"></i><strong data-label="${rank}" aria-hidden="true">${rank}</strong></span>`;
  }
  function chartTile(k,main=false){
   const track=bonus[k],locked=k==='hell'&&!boarded;
@@ -90,7 +90,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
    return `<section class="hs-card hs-selection hs-landing${endless?' hs-inline':''}">
     <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown',cube?'':'on')}${action('punch','Cube Break',cube?'on':'')}</div>
     <div class="hs-levels hs-mode" aria-label="Game modes">
-     ${action('songs','Levels',endless?'':'on')}${cube?'':action('challenges','Challenges')}${action(cube?'punch-loop':'endless','Endless',endless?'on':'')}
+     ${action('songs','Levels',(endless?'':'on ')+(fresh?'hs-new':''))}${cube?'':action('challenges','Challenges')}${action(cube?'punch-loop':'endless','Endless',endless?'on':'')}
     </div>
     ${endless?`<div class="hs-inline-info"><div class="hs-end-title"><h2>${title('Endless')}</h2>${cube?'<span>Cube Break</span>':'<span>Ashley Wave Trials · 164 BPM</span>'}${accuracyButton()}</div>
      <div class="hs-lives"><img alt="" src="/card-art/heart.webp">5 hearts &nbsp; · &nbsp; Early or late −0.1 &nbsp; · &nbsp; Miss or extra −0.5</div>
@@ -141,11 +141,18 @@ export function rankings({host,request,gradeLogo,name,signal,close}){
   focus?.focus({preventScroll:true});close();
  };
  panel.addEventListener('click',e=>{if(e.target===panel||e.target.closest('[data-dismiss]'))dismiss()});
- let page=0;
+ // The API returns up to 25 rows. Page through five visible rows at a time.
+ let page=0,batch,loaded=-1;
+ const pageSize=5,chunk=25;
  async function load(i){
   back.disabled=more.disabled=true;list.innerHTML=gdText('Loading');
   try{
-   const {rows,total}=await request(i*25);
+   const offset=i*pageSize,first=offset-offset%chunk;
+   if(loaded!==first){
+    batch=await request(first);
+    loaded=first;
+   }
+   const {total}=batch,rows=batch.rows.slice(offset-first,offset-first+pageSize);
    if(!panel.isConnected||signal.aborted)return;
    list.replaceChildren();
    for(const r of rows){
@@ -159,8 +166,8 @@ export function rankings({host,request,gradeLogo,name,signal,close}){
    }
    if(!total)list.innerHTML=`<div class="hs-empty"><i></i>${gdText('No scores yet')}<p>Other players’ best attempts will appear here.</p></div>`;
    list.scrollTop=0;page=i;
-   get('footer b').textContent=total?(i*25+1)+' – '+(i*25+rows.length)+' / '+total:'0 players';
-   back.disabled=!i;more.disabled=(i+1)*25>=total;
+   get('footer b').textContent=total?(offset+1)+' – '+(offset+rows.length)+' / '+total:'0 players';
+   back.disabled=!i;more.disabled=offset+rows.length>=total;
   }catch{
    list.innerHTML=`<p>Couldn’t load scores.</p><button data-retry>${gdText('Retry')}</button>`;
    get('[data-retry]').onclick=()=>load(i);back.disabled=!page;
@@ -168,4 +175,25 @@ export function rankings({host,request,gradeLogo,name,signal,close}){
  }
  back.onclick=()=>load(page-1);more.onclick=()=>load(page+1);load(0);
  return dismiss;
+}
+
+// Keep the play controls in view while retaining all 25 ranked runs.
+export function pageRuns(host,rows){
+ const entries=[...rows.children],size=5;
+ const pages=Math.ceil(entries.length/size);
+ let index=0;
+ host.className='hs-run-pages';
+ host.innerHTML='<button data-run-prev aria-label="Previous five runs"></button><span aria-live="polite"></span><button data-run-next aria-label="Next five runs"></button>';
+ const [prev,label,next]=host.children;
+ function show(i){
+  index=i;
+  const start=index*size,end=Math.min(start+size,entries.length);
+  for(const [pos,row] of entries.entries())row.hidden=pos<start||pos>=end;
+  prev.disabled=!i;next.disabled=i===pages-1;
+  label.textContent=(start+1)+'–'+end+' / '+entries.length;
+ }
+ prev.hidden=next.hidden=pages<2;
+ prev.onclick=()=>show(index-1);
+ next.onclick=()=>show(index+1);
+ show(0);
 }

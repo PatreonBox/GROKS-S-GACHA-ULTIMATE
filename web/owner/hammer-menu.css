@@ -278,7 +278,6 @@ body dialog.hs-room .hs-jukebox .hs-track[aria-current=true]{transform:translate
 .hs-room[data-steady=false] .hs-medal[data-grade=S]:after{animation-duration:1.92s}
 .hs-room[data-steady=false] .hs-medal[data-grade=S]{scale:calc(1 + var(--pulse,0)*.07);filter:drop-shadow(0 0 7px #ffc6489c)}
 .hs-room[data-steady=false] .hs-jukebox :is(.hs-artcopy>*,.hs-best article,.hs-diff-label,.hs-mixes,.hs-start-row,.hs-legend){animation:hs-copy-in .28s ease-out both}
-@keyframes hs-arrive{from{transform:scale(.45) rotate(-45deg);opacity:0}to{transform:scale(1) rotate(-9deg);opacity:1}}
 @keyframes hs-sheen{0%,53%{transform:rotate(26deg) translateX(-60%)}86%,100%{transform:rotate(26deg) translateX(60%)}}
 @keyframes hs-copy-in{from{opacity:.08;transform:translateY(9px)}to{opacity:1;transform:none}}
 .hs-jukebox .hs-mix-panel{display:grid;gap:clamp(8px,1.38vh,19px);padding:clamp(12px,2.1vh,25px);border:1px solid #c8daff3b;border-radius:16px;background:linear-gradient(140deg,#19254ee8,#0c1232e8)}
@@ -323,7 +322,6 @@ body .hs-room .hs-inline .hs-end-title h2{font-size:min(22px,5cqw);display:block
 .hs-room .hs-inline .hs-patterns summary{cursor:pointer}
 body dialog.hs-room .hs-card.hs-inline [data-runs]{min-height:0;display:grid;grid-template-columns:100%;gap:6px;padding:10px 11px}
 body dialog.hs-room .hs-card.hs-inline [data-runs]>header{justify-content:space-between;color:#ffed85;display:flex;font-size:15px;align-items:center}
-body dialog.hs-room[data-game=endless] .hs-card.hs-inline .hs-ranking{max-height:clamp(160px,calc(100dvh - 535px),360px);overflow-y:auto;scrollbar-color:#5feaff #133564;overscroll-behavior:contain}
 .hs-room .hs-inline .hs-ranking>div{background:#193767;border-radius:7px;padding:2px 6px}
 .hs-room .hs-inline .hs-ranking div:nth-child(2n){background:#1d4574}
 .hs-room .hs-inline .hs-ranking div:nth-child(-n+3)>b{color:#ffdc63}
@@ -390,7 +388,6 @@ body dialog.hs-room .hs-detail-top [data-act=challenges]{font-size:2.3cqw}
  .hs-jukebox .hs-cut>strong{font-size:min(3.7cqw,15px)}
  .hs-jukebox .hs-mix-panel{padding:7px 10px;gap:6px}
  .hs-jukebox .hs-mix-panel .hs-threshold{font-size:11px}
- .hs-jukebox .hs-mix-panel .hs-legend{display:none}
  .hs-jukebox .hs-diff-label{font-size:12px}
  body dialog.hs-room .hs-jukebox .hs-song-nav button{width:24px}
  body dialog.hs-room .hs-jukebox .hs-track{height:clamp(58px,16.5vh,86px)}
@@ -398,7 +395,6 @@ body dialog.hs-room .hs-detail-top [data-act=challenges]{font-size:2.3cqw}
  body dialog.hs-room .hs-jukebox .hs-mixes button,body dialog.hs-room .hs-jukebox .hs-start-row button{min-height:29px;font-size:11px}
  body dialog.hs-room[data-view=lobby] .hs-card.hs-landing.hs-inline{width:min(95vw,766px);grid-template-columns:1fr 1.15fr;gap:7px 12px}
  body dialog.hs-room[data-view=lobby] .hs-landing.hs-inline>.hs-inline-info{grid-column:2;grid-row:1/6;gap:6px;align-self:center}
- body dialog.hs-room[data-game=endless] .hs-card.hs-inline .hs-ranking{max-height:clamp(85px,calc(100dvh - 267px),210px)}
  body dialog.hs-room .hs-card.hs-inline [data-runs]{padding:6px;gap:3px;font-size:13px}
  body dialog.hs-room .hs-card.hs-inline :is(.hs-lives,.hs-end-title>span){font-size:11px}
  body dialog.hs-room .hs-card.hs-inline .hs-end-title h2{font-size:15px}
@@ -453,7 +449,6 @@ body dialog.hs-room .hs-detail-top [data-act=challenges]{font-size:2.3cqw}
  .hs-jukebox .hs-pick-foot{display:none}
  .hs-jukebox .hs-mix-panel{gap:7px;padding:10px}
  .hs-jukebox .hs-stack{gap:8px}
- .hs-jukebox .hs-legend{display:none}
  body dialog.hs-room .hs-jukebox .hs-track{height:69px}
 }
 
@@ -480,21 +475,13 @@ body dialog.hs-room[data-art] .hs-medal.hs-disc{
  filter:drop-shadow(0 3px 2px #070523bd)
 }
 .hs-room .hs-disc>i{position:absolute;inset:0;z-index:-1;background:center/contain no-repeat}
-body dialog.hs-room[data-art] .hs-medal.hs-disc strong{
- display:flex;justify-content:center;align-items:center;width:100%;transform:rotate(-9deg);
- font:400 46cqw/1 var(--gd-print-font);text-shadow:0 3cqw #04051b;letter-spacing:0;-webkit-text-stroke:0
-}
-body dialog.hs-room[data-art] .hs-disc:is([data-rank$="+"],[data-rank$="-"]) strong{font-size:36cqw}
-.hs-room .hs-disc .gd-text-punctuation{font:900 1.22em/.65 "Russo One",sans-serif;color:inherit;align-self:center;margin-left:-.035em}
 .hs-room .hs-disc[data-grade="–"]{filter:grayscale(1) brightness(.83)!important}
 .hs-room[data-art] .hs-disc[data-grade=S]{filter:drop-shadow(0 0 6px #ffd33999)!important}
 .hs-room[data-art] .hs-disc[data-grade=A]{filter:drop-shadow(0 0 4px #07defcb8)!important}
 .hs-room[data-art] .hs-disc[data-grade]::after{display:none}
 .hs-room[data-art] .hs-vinyl .hs-medal{width:100%;max-width:100%;grid-area:1/1}
-.hs-room[data-steady=false] .hs-disc:is([data-grade=S],[data-grade=A])>i{animation:hs-spin 10s linear infinite}
-@keyframes hs-spin{to{transform:rotate(360deg)}}
 .hs-room[data-steady=false] .hs-disc[data-grade=F]>i{animation:hs-fracture .44s ease-out}
-@keyframes hs-fracture{30%{transform:rotate(12deg)}65%{transform:rotate(-9deg)}}
+@keyframes hs-fracture{30%{transform:translateX(3%)}65%{transform:translateX(-2%)}}
 body dialog.hs-room[data-art] .hs-top [data-act],body dialog.hs-room[data-art] .hs-jukebox :is(.hs-pick-bar [data-act=back],.hs-song-nav button),
 body dialog.hs-room .hs-chart-sheet :is([data-dismiss],[data-next],[data-prev]){
  background:var(--control) center/contain no-repeat;border:none;box-shadow:none;padding:0;min-height:0;border-radius:50%;
@@ -503,8 +490,6 @@ body dialog.hs-room .hs-chart-sheet :is([data-dismiss],[data-next],[data-prev]){
 .hs-room :is(.hs-pick-bar,.hs-top) [data-act=back]{--control:var(--pad-back)}
 .hs-room [data-act=pause]{--control:var(--pad-pause)}
 .hs-room [data-act=settings]{--control:var(--pad-settings)}
-.hs-room [data-step="-1"]{--control:var(--pad-up)}
-.hs-room [data-step="1"]{--control:var(--pad-down)}
 .hs-room[data-art] .hs-top svg,.hs-room[data-art] .hs-song-nav .hs-glyph,.hs-room[data-art] .hs-pick-bar button .hs-glyph{visibility:hidden}
 body dialog.hs-room[data-art] :is(.hs-top,.hs-song-nav,.hs-pick-bar) button:hover{transform:scale(1.08)}
 body dialog.hs-room[data-art] .hs-clock::before{background:var(--pad-timer) center/contain no-repeat;border:0;width:1.22em;height:1.22em}
@@ -529,16 +514,12 @@ body dialog.hs-room[data-art] .hs-card :is(.hs-levels,.hs-again,.hs-playrow) but
  background:none;box-shadow:none;border:7px solid transparent;
  border-image:var(--pad-blue) 34 fill / 13px stretch;filter:drop-shadow(0 3px #07112d);padding:6px
 }
-body dialog.hs-room[data-art] .hs-card .hs-mode button.on{
- border:7px solid transparent;border-image:var(--pad-lime) 15 fill / 6px stretch;background:none;box-shadow:none;filter:drop-shadow(0 3px #18221b);padding:6px
-}
 body dialog.hs-room[data-art] :is(.hs-card,.hs-jukebox) button:not(:disabled):hover{filter:brightness(1.14) drop-shadow(0 2px #040820)}
 body dialog.hs-room[data-art] button:disabled{opacity:.55}
 body dialog.hs-room[data-art] button[data-strike] kbd{background:#15330e85;color:#fff;border-color:#1b400a}
 .hs-room[data-steady=false] :is(.hs-brief,.hs-menu,.hs-chart-sheet,.hs-loading,.hs-cal){animation:hs-open-panel .24s cubic-bezier(.18,.85,.38,1.15)}
 @keyframes hs-open-panel{from{opacity:.15;transform:translateY(10px) scale(.96)}}
 body dialog.hs-room:is([data-game=punch],[data-game=tidal]) .hs-landing .hs-mode{grid-template-columns:1fr 1fr}
-body dialog.hs-room[data-game=punch] .hs-inline .hs-ranking{max-height:clamp(138px,calc(100dvh - 530px),355px);overflow:auto}
 .hs-room .hs-wave .hs-mixes{grid-template-columns:repeat(3,minmax(0,1fr))}
 body dialog.hs-room .hs-wave .hs-mixes button{padding-inline:3px;font-size:clamp(11px,2.6cqw,17px);gap:3px}
 body dialog.hs-room .hs-wave .hs-mixes button img{width:min(5cqw,27px);height:auto}
@@ -546,11 +527,9 @@ body dialog.hs-room .hs-wave .hs-mixes button img{width:min(5cqw,27px);height:au
 .hs-room .hs-wave .hs-lp{background-position:29% center}
 .hs-room .hs-wave .hs-artcopy h1{max-width:100%}
 .hs-room .hs-wave .hs-screen{background-position:41% center}
-body dialog.hs-room .hs-jukebox .hs-beatline{height:12px;border:2px solid #020616;outline:1px solid #b5e6ff73;border-radius:5px;background:#060d2461}
-.hs-room .hs-beatline i{background:var(--pad-progress) center/100% 100% no-repeat}
 .hs-room .hs-charts{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
 body dialog.hs-room button.hs-chart-icon{display:grid;box-sizing:border-box;padding:0;border:0;border-radius:0;background:none;box-shadow:none;flex:none;margin-left:auto;width:clamp(38px,10cqw,55px);min-height:0;aspect-ratio:1}
-.hs-room .hs-chart-icon i{background:var(--pad-chart) center/contain no-repeat;width:84%;aspect-ratio:1;transition:transform .18s}
+.hs-room .hs-chart-icon i{background:var(--pad-chart) center/contain no-repeat;aspect-ratio:1;transition:transform .18s}
 .hs-room .hs-chart-icon:hover i{transform:scale(1.11) rotate(-5deg)}
 .hs-room .hs-ranks{position:absolute;inset:0;z-index:70;display:grid;place-items:safe center;padding:12px;background:#02051aba;overflow:auto;overscroll-behavior:contain}
 body dialog.hs-room .hs-chart-sheet{width:min(560px,100%);grid-template-columns:100%;gap:10px;container-type:inline-size}
@@ -570,15 +549,12 @@ body dialog.hs-room .hs-rank-rows article button{min-width:0;padding:0;display:f
 .hs-room .hs-rank-rows article img{width:1.8em;aspect-ratio:1;border-radius:50%}
 .hs-room .hs-rank-rows .hs-disc{width:100%}
 .hs-room .hs-empty{display:grid;justify-items:center;gap:9px;padding:18px 0}
-.hs-room .hs-empty i{width:65px;height:65px;background:var(--pad-chart2) center/contain no-repeat}
+.hs-room .hs-empty i{width:65px;height:65px;background:var(--pad-chart) center/contain no-repeat}
 body dialog.hs-room .hs-empty p{text-align:center;font-size:15px}
 .hs-room .hs-loading{display:grid;gap:19px;justify-items:center;font-size:clamp(22px,3vw,40px)}
-.hs-room .hs-loading i{width:74px;aspect-ratio:1;background:var(--pad-square) center/contain no-repeat}
-.hs-room .hs-loading b{width:min(52vw,344px);aspect-ratio:11;background:var(--pad-progress) center/100% 100% no-repeat}
-.hs-room[data-steady=false] .hs-loading i{animation:hs-load-cube .83s linear infinite}
-.hs-room[data-steady=false] .hs-loading b{animation:hs-load-fill 1.5s ease-in-out infinite alternate}
+.hs-room .hs-loading>i{width:74px;aspect-ratio:1;background:var(--pad-square) center/contain no-repeat}
+.hs-room[data-steady=false] .hs-loading>i{animation:hs-load-cube .83s linear infinite}
 @keyframes hs-load-cube{0%,100%{transform:translateY(6px)}50%{transform:translateY(-14px) rotate(180deg)}100%{transform:translateY(6px) rotate(360deg)}}
-@keyframes hs-load-fill{from{clip-path:inset(0 80% 0 0)}to{clip-path:inset(0)}}
 body dialog.hs-room[data-view=calibrate] .hs-overlay{inset:0;padding:0;display:block;background:#030d2391}
 body dialog.hs-room[data-view=calibrate] .hs-top{background:none;box-shadow:none;pointer-events:none;z-index:30;border:0}
 body dialog.hs-room[data-view=calibrate] .hs-top button{pointer-events:auto}
@@ -612,9 +588,7 @@ body dialog.hs-room .hs-brief p{text-align:center;font-size:clamp(16px,4.45cqw,2
 .hs-room .hs-example{position:relative;height:62px;background:#031531a8;border-radius:10px;box-shadow:inset 0 3px #030c2c70;overflow:hidden}
 .hs-room .hs-example:before{content:"";position:absolute;top:50%;width:100%;left:0;border-top:2px dashed #93d1fe7a}
 .hs-room .hs-example i{position:absolute;top:50%;height:7px;width:var(--width);background:var(--ink);border-radius:4px;translate:0 -50%}
-.hs-room .hs-example i:before{content:"";position:absolute;top:50%;left:0;width:clamp(13px,6cqw,27px);aspect-ratio:1;background:var(--pad-note) center/contain no-repeat;translate:-50% -50%;animation:hs-demo var(--span) linear infinite var(--delay)}
-.hs-room[data-steady=true] .hs-example i:before{animation:none}
-@keyframes hs-demo{0%{transform:scale(1.3);filter:drop-shadow(0 0 8px var(--ink)) brightness(1.5)}11%,100%{transform:none;filter:none}}
+.hs-room .hs-example i:before{content:"";position:absolute;top:50%;left:0;width:clamp(13px,6cqw,27px);aspect-ratio:1;background:var(--pad-note) center/contain no-repeat;translate:-50% -50%;}
 @media(max-height:660px){
  body dialog.hs-room .hs-cal.hs-card{gap:7px;padding:52px 7vw 14px}
  body dialog.hs-room .hs-cal .cal-road{height:65px}
@@ -645,6 +619,197 @@ body dialog.hs-room .hs-brief p{text-align:center;font-size:clamp(16px,4.45cqw,2
  .hs-room .hs-wave .hs-mixes button{flex-wrap:wrap}
 }
 body dialog.hs-room button.hs-chart-icon{grid-template-columns:100%;grid-template-rows:100%;place-items:center}
-body dialog.hs-room .hs-chart-icon i{display:block;width:87%;height:87%}
 body dialog.hs-room[data-view=calibrate] .hs-overlay{overflow-x:hidden}
 body dialog.hs-room .hs-cal label input{max-width:100%;box-sizing:border-box}
+/* The complete disc, including its pressed stars, stays upright. */
+.hs-room .hs-disc {
+ --foam:#fff;--shine:#fffba2;--center:#ffdc24;--deep-ink:#ff8b11;--halo:#ffd739b5
+}
+.hs-room .hs-disc[data-grade=A]{--shine:#b8fdff;--center:#4aeaff;--deep-ink:#0c8df9;--halo:#23dcfba6}
+.hs-room .hs-disc[data-grade=B]{--shine:#edfbff;--center:#afd4ff;--deep-ink:#728cd6;--halo:#acbcff95}
+.hs-room .hs-disc[data-grade=C]{--shine:#ffe2fc;--center:#f592ff;--deep-ink:#a86bdf;--halo:#dc7bff94}
+.hs-room .hs-disc[data-grade=D]{--shine:#ffdcad;--center:#fda666;--deep-ink:#db5b15;--halo:#ff8538a0}
+.hs-room .hs-disc[data-grade=F]{--shine:#ffbcbb;--center:#ff7260;--deep-ink:#c52132;--halo:#ff36419a}
+body dialog.hs-room[data-art] .hs-medal.hs-disc strong{
+ position:relative;display:block;transform:rotate(-10deg);color:#04071b;
+ font:400 52cqw/1.13 var(--gd-print-font);letter-spacing:-.055em;text-shadow:0 .068em 0 #04071b;
+ -webkit-text-stroke:max(.09em,1.25px) #04071b;padding:0 .07em 0 .025em
+}
+body dialog.hs-room[data-art] .hs-disc strong::after{
+ content:attr(data-label);position:absolute;inset:0;color:transparent;padding:inherit;text-shadow:none;
+ background:linear-gradient(112deg,#fff0 39%,#fffd 47%,#fff6 50%,#fff0 56%) 140% center/320% 100% no-repeat,
+  linear-gradient(var(--foam) 11%,var(--shine) 30% 47%,var(--center) 48%,var(--deep-ink) 82%,var(--shine) 95%);
+ background-clip:text;-webkit-background-clip:text;-webkit-text-stroke:0
+}
+body dialog.hs-room[data-art] .hs-disc:is([data-rank$="+"],[data-rank$="-"]) strong{font-size:42cqw}
+@keyframes hs-arrive{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+.hs-room .hs-result[data-steady=false] .hs-vinyl{animation:hs-arrive .4s ease-out both}
+.hs-room .hs-disc>i{filter:drop-shadow(0 0 3px var(--halo))}
+.hs-room[data-steady=false] .hs-disc:is([data-grade=S],[data-grade=A])>i{animation:hs-rim-light 2.3s ease-in-out infinite}
+.hs-room[data-steady=false] .hs-disc:not([data-grade="–"]) strong::after{animation:hs-disc-shine 4s ease-in-out infinite}
+@keyframes hs-rim-light{50%{filter:brightness(1.19) drop-shadow(0 0 8px var(--halo))}}
+@keyframes hs-disc-shine{0%,56%{background-position:140% center,center}88%,100%{background-position:-40% center,center}}
+body dialog.hs-room[data-art] .hs-jukebox .hs-song-nav button[data-step]{
+ background:var(--pad-down) center/contain no-repeat;
+ width:clamp(32px,min(8cqw,6.75vh),52px);aspect-ratio:1;
+ filter:drop-shadow(0 2px 1px #04061c)
+}
+body dialog.hs-room[data-art] .hs-jukebox .hs-song-nav button[data-step="-1"]{
+ rotate:180deg;filter:drop-shadow(0 -2px 1px #04061c)
+}
+body dialog.hs-room[data-art] .hs-jukebox .hs-song-nav button[data-step] .hs-glyph{display:none}
+body dialog.hs-room .hs-chart-icon i{display:block;clip-path:circle(49%);width:100%;height:100%}
+body dialog.hs-room[data-view=lobby] .hs-landing .hs-mode{container-type:inline-size}
+body dialog.hs-room[data-view=lobby] .hs-card.hs-landing .hs-mode button[data-act]{container-type:normal;min-width:0}
+body dialog.hs-room[data-view=lobby] .hs-card.hs-landing .hs-mode button[data-act] .gd-text-art{font-size:min(3.65cqw,18px)}
+body dialog.hs-room[data-view=lobby] .hs-card.hs-landing .hs-mode:not(:has([data-act=challenges])) button[data-act] .gd-text-art{font-size:min(4.75cqw,18px)}
+body dialog.hs-room[data-art] .hs-card .hs-mode button.on{
+ border:2px solid white;border-radius:clamp(10px,1.9vh,16px);padding:11px;
+ background:var(--pad-orange) center/160% 160% no-repeat;filter:drop-shadow(0 3px #050921);
+ box-shadow:inset 0 0 0 2px #131019,inset 0 4px 0 1px #ffffff60,inset 0 -5px 0 1px #100a1c54
+}
+body dialog.hs-room[data-art] .hs-card .hs-mode button[data-act=songs].hs-new{
+ overflow:visible;position:relative;filter:drop-shadow(0 0 6px #ffcb45) drop-shadow(0 3px #041330)
+}
+body dialog.hs-room[data-art] .hs-mode button.hs-new::after{
+ content:"";position:absolute;pointer-events:none;z-index:2;right:-8px;top:-15px;
+ height:clamp(24px,4.2vh,37px);aspect-ratio:.52;background:var(--pad-alert) center/contain no-repeat;
+ filter:drop-shadow(0 0 2px white) drop-shadow(0 2px 1px #481119)
+}
+.hs-room[data-steady=false] .hs-mode .hs-new:after{animation:hs-new-flag 1.8s ease infinite}
+@keyframes hs-new-flag{0%,42%,100%{translate:0}15%{translate:0 -5px;rotate:6deg}28%{translate:0 1px;rotate:-6deg}}
+.hs-room .hs-jukebox .hs-legend{display:flex;gap:.3em .65em;line-height:1.15}
+.hs-room .hs-legend b{font-weight:700;color:white}
+.hs-room .hs-curtain{position:absolute;inset:0;z-index:200;background:#000;touch-action:none}
+.hs-room .hs-example i:before{animation:none;transition:transform .085s,filter .085s}
+.hs-room .hs-example i.is-hit:before{filter:brightness(1.56) drop-shadow(0 0 7px var(--ink))}
+.hs-room[data-steady=false] .hs-example i.is-hit:before{transform:scale(1.23)}
+
+/* The two 32-pixel ends never stretch. The blue band tiles under the rim. */
+body dialog.hs-room :is(.hs-jukebox,.hs-loading) .hs-beatline{
+ --rail:var(--pad-silver);font-size:clamp(22px,2.15vw,39px);height:1em;position:relative;
+ display:block;box-sizing:border-box;overflow:visible;background:none;border:0;outline:0;
+ filter:drop-shadow(0 .06em .04em #020720bd)
+}
+body dialog.hs-room :is(.hs-jukebox,.hs-loading) .hs-beatline[data-gold=true]{--rail:var(--pad-gold);filter:drop-shadow(0 0 .17em #ffa321b3)}
+.hs-room .hs-beatline:before,.hs-room .hs-beatline:after{content:"";position:absolute}
+.hs-room .hs-beatline:before{inset:20% .17em;border-radius:1em;background:#041022}
+.hs-room .hs-beatline:after{inset:0;border:solid transparent;border-width:0 .5em;border-image:var(--rail) 0 32 fill / 0 .5em stretch}
+body dialog.hs-room :is(.hs-jukebox,.hs-loading) .hs-beatline>i{
+ position:absolute;top:25%;left:.2em;display:block;width:0%;max-width:calc(100% - .4em);height:.5em;
+ background:var(--pad-fill) left center / auto 100% repeat-x;border-radius:1em;animation:none;aspect-ratio:auto
+}
+body dialog.hs-room .hs-loading .hs-beatline{font-size:clamp(27px,4vw,46px);width:min(62vw,540px);animation:none}
+body dialog.hs-room .hs-loading .hs-beatline>i{background-image:var(--pad-fill2);width:40%}
+body dialog.hs-room[data-steady=false] .hs-loading .hs-beatline>i{animation:hs-load-progress 1.6s ease-in-out infinite alternate}
+@keyframes hs-load-progress{from{width:9%}to{width:100%}}
+/* Always keep the score list, play controls and paging in the same view. */
+body dialog.hs-room[data-view=lobby] .hs-card.hs-landing.hs-inline{
+ --row:clamp(29px,5.25dvh,45px);--space:clamp(5px,1.05dvh,12px);
+ gap:var(--space);padding:clamp(6px,1.45dvh,16px);width:min(532px,100%)
+}
+body dialog.hs-room[data-view=lobby] .hs-card.hs-inline .hs-inline-info{gap:var(--space)}
+body dialog.hs-room[data-view=lobby] .hs-card.hs-inline [data-runs]{
+ gap:4px;padding:5px 8px 8px;min-width:0;grid-column:auto;grid-row:auto
+}
+body dialog.hs-room[data-view=lobby] .hs-card.hs-inline [data-runs]>header{gap:4px;font-size:min(3.5cqw,16px)}
+body dialog.hs-room .hs-inline [data-runs] header>b{display:block;letter-spacing:normal;line-height:1}
+body dialog.hs-room .hs-inline [data-runs] header .gd-text-art{display:inline-flex;gap:0;font-size:min(4cqw,16px)}
+body dialog.hs-room .hs-inline [data-runs] header b span{gap:0}
+body dialog.hs-room .hs-inline .hs-run-pages{display:flex;align-items:center;gap:6px;white-space:nowrap;font:400 clamp(11px,3cqw,15px) 'Russo One',sans-serif}
+body dialog.hs-room .hs-card .hs-run-pages button{
+ padding:0;min-height:0;background:var(--icon) center/contain no-repeat;border:0;box-shadow:none;
+ width:clamp(23px,4vh,31px);height:clamp(23px,4vh,31px);border-radius:50%
+}
+.hs-run-pages [data-run-prev]{--icon:var(--pad-prev)}
+.hs-run-pages [data-run-next]{--icon:var(--pad-next)}
+body dialog.hs-room[data-view=lobby] .hs-card.hs-landing.hs-inline .hs-ranking{
+ max-height:none;align-content:start;overflow:visible;grid-auto-rows:var(--row);gap:3px
+}
+body dialog.hs-room .hs-inline .hs-run-pages button[hidden],
+body dialog.hs-room .hs-inline [data-runs] .hs-ranking div[hidden]{display:none}
+body dialog.hs-room .hs-inline [data-runs] .hs-ranking div{
+ font-size:clamp(12px,3.4cqw,16px);padding:0 5px;grid-template-columns:1.8em minmax(0,1fr) auto auto;gap:5px
+}
+body dialog.hs-room .hs-inline [data-runs] .hs-ranking button{padding:0;min-height:0;gap:6px}
+body dialog.hs-room .hs-inline [data-runs] .hs-ranking img{width:calc(var(--row)*.78);height:calc(var(--row)*.78)}
+body dialog.hs-room .hs-inline [data-runs] .hs-ranking small{grid-area:auto;font-size:.88em}
+body dialog.hs-room .hs-inline .hs-end-title .hs-chart-icon{width:clamp(31px,5.8vh,46px)}
+body dialog.hs-room .hs-inline .hs-playrow{position:static;padding:0;background:none}
+body dialog.hs-room .hs-inline details[open] .hs-wood{max-height:12vh;overflow:auto}
+body dialog.hs-room .hs-chart-sheet .hs-rank-rows{max-height:none;min-height:0}
+body dialog.hs-room .hs-rank-rows article{padding:clamp(2px,1vh,7px) 4px}
+body dialog.hs-room .hs-rank-rows article .hs-disc{width:min(100%,8vh);justify-self:center}
+@media(max-height:835px){
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-landing.hs-inline{--row:clamp(26px,4.6vh,38px);--space:clamp(4px,.74vh,6px);padding:5px}
+ body dialog.hs-room .hs-inline :is(.hs-tabs,.hs-deck){padding:3px}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline :is(.hs-tabs,.hs-mode,.hs-playrow,.hs-deck) button[data-act]{min-height:clamp(30px,5.4vh,42px);padding-block:2px}
+ body dialog.hs-room .hs-inline .hs-pocket,body dialog.hs-room .hs-inline .hs-lives{font-size:min(3.42cqw,15px)}
+ body dialog.hs-room .hs-inline .hs-my-run{font-size:12px}
+ body dialog.hs-room .hs-inline .hs-end-title .hs-chart-icon{width:32px}
+ body dialog.hs-room .hs-inline [data-runs] .hs-ranking div{font-size:min(3.3cqw,15px)}
+}
+@media(max-height:710px){
+ body dialog.hs-room[data-view=lobby]:has(.hs-inline) .hs-overlay{padding-block:5px 9px}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline .hs-inline-info [data-runs]{padding-block:3px 4px;gap:2px}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-landing.hs-inline{--row:clamp(23px,4.35vh,31px);--space:4px}
+}
+@media(max-height:620px) and (min-aspect-ratio:11/10){
+ body dialog.hs-room[data-view=lobby]:has(.hs-inline) .hs-overlay{justify-content:center;top:54px;padding:2px 7px 4px}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline .hs-inline-info [data-runs]{padding-inline:6px}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline .hs-ranking div{font-size:12px}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline .hs-inline-info .hs-ranking{grid-auto-rows:clamp(20px,6.3vh,30px);gap:2px}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-landing.hs-inline{
+  width:min(98vw,863px);max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:3px 15px;align-items:center
+ }
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-landing.hs-inline>.hs-inline-info{grid-column:2;grid-row:1/5;align-self:center;gap:4px;container-type:inline-size}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline>:not(.hs-inline-info){grid-column:1;grid-row:auto}
+ body dialog.hs-room .hs-inline :is(.hs-lives,.hs-end-title>span,.hs-my-run){font-size:clamp(10px,3.5cqw,13px)}
+ body dialog.hs-room .hs-inline .hs-end-title h2{font-size:min(5.2cqw,18px)}
+ body dialog.hs-room .hs-inline .hs-end-title .hs-chart-icon{width:26px}
+ body dialog.hs-room .hs-inline .hs-ranking small{display:none}
+ body dialog.hs-room .hs-card.hs-inline [data-runs]{padding:4px}
+ body dialog.hs-room .hs-inline .hs-pocket{font-size:clamp(11px,1.7vw,15px)}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline .hs-mode button[data-act]{padding-inline:1px}
+ body dialog.hs-room .hs-inline .hs-playrow .gd-text-art{font-size:min(12px,1.6vw)}
+ body dialog.hs-room .hs-inline .hs-deck{padding:0}
+ body dialog.hs-room[data-view=lobby] .hs-card.hs-inline .hs-deck button[data-act]{min-height:24px;font-size:11px}
+}
+@media(max-height:535px){
+ body dialog.hs-room .hs-chart-sheet.hs-card{gap:4px;padding:4px 10px;width:min(580px,95vw);border-width:10px}
+ body dialog.hs-room .hs-chart-sheet header h2{font-size:18px}
+ body dialog.hs-room .hs-chart-sheet :is(header i,[data-dismiss],[data-prev],[data-next]){width:28px;height:28px}
+ body dialog.hs-room .hs-ranks{padding:4px}
+ body dialog.hs-room .hs-rank-rows article{font-size:14px;padding:2px 5px}
+ body dialog.hs-room .hs-card .hs-rank-rows article button{font-size:14px}
+ body dialog.hs-room .hs-chart-sheet .hs-rank-rows{padding:3px}
+ body dialog.hs-room .hs-jukebox .hs-legend{font-size:10.5px;gap:2px 5px}
+}
+@media(max-width:550px){
+ body dialog.hs-room .hs-inline [data-runs] .hs-ranking div{grid-template-columns:1.6em minmax(0,1fr) auto auto;gap:4px}
+ body dialog.hs-room .hs-inline [data-runs] .hs-ranking small{font-size:.83em}
+ body dialog.hs-room .hs-inline .hs-pocket{font-size:min(4cqw,14px)}
+ body dialog.hs-room .hs-jukebox .hs-legend{font-size:clamp(10px,2.9vw,13px);gap:.18em .5em}
+ body dialog.hs-room .hs-jukebox .hs-pick-foot{display:flex;min-height:27px}
+ body dialog.hs-room .hs-jukebox .hs-pick-foot>:not(.hs-beatline){display:none}
+}
+@media(max-height:567px) and (min-aspect-ratio:11/10){
+ body dialog.hs-room .hs-jukebox .hs-pick-foot{display:flex;min-height:25px;font-size:11px}
+ body dialog.hs-room .hs-jukebox .hs-pick-foot .hs-hints{display:none}
+}
+@media(max-height:450px) and (min-aspect-ratio:11/10){
+ body dialog.hs-room .hs-jukebox{--gap:5px}
+ body dialog.hs-room .hs-jukebox .hs-grid{padding-block:5px}
+ body dialog.hs-room .hs-jukebox .hs-pick-bar{min-height:37px}
+ body dialog.hs-room .hs-jukebox .hs-mix-panel .hs-threshold{display:none}
+ body dialog.hs-room .hs-jukebox .hs-legend{font-size:clamp(9px,1.4vw,11px);gap:1px 4px}
+ body dialog.hs-room .hs-jukebox .hs-track{height:clamp(52px,15vh,65px)}
+ body dialog.hs-room .hs-jukebox .hs-start-row button.hs-start-chart{padding:0 4px;border-width:4px}
+ body dialog.hs-room[data-art] .hs-jukebox .hs-song-nav button[data-step]{width:27px}
+ body dialog.hs-room .hs-jukebox .hs-mixes button{min-height:26px;padding-block:0}
+}
+@media(max-height:430px){
+ body dialog.hs-room .hs-jukebox .hs-pick-foot{min-height:24px;font-size:10px}
+ body dialog.hs-room .hs-jukebox .hs-mix-panel{gap:4px;padding:5px}
+}
+

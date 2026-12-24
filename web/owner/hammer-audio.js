@@ -7,7 +7,14 @@ export const samples={lounge:{bpm:lobbyTempo,phase:.675,level:.504},stage3:{leve
 
 export function jukebox({scenes,track,songs,open,signal}){
  const buffers=new Map(),effects=new Map();
- let lastHover=-Infinity;
+ const kit=new Map();
+ let lastHover=-Infinity,perfectVoice;
+ function decode(id){
+  if(!effects.has(id))effects.set(id,open().audio.decodeAudioData(scenes.sounds.get(id).slice(0))
+   .then(clip=>{if(!signal.aborted)kit.set(id,clip);return clip})
+   .catch(()=>{effects.delete(id)}));
+  return effects.get(id);
+ }
  async function tap(kind){
   if(signal.aborted)return;
   const {audio,fx}=open();
@@ -19,19 +26,18 @@ export function jukebox({scenes,track,songs,open,signal}){
    if(audio.state!=='running')void audio.resume().catch(()=>{});
    await scenes.jackets();
    if(!scenes.sounds.has(kind)||signal.aborted)return;
-   if(!effects.has(kind))effects.set(kind,audio.decodeAudioData(scenes.sounds.get(kind).slice(0)));
-   const clip=await effects.get(kind);
-   if(signal.aborted)return;
+   const clip=await decode(kind);
+   if(signal.aborted||!clip)return;
+   if(kind==='perfect')perfectVoice?.stop();
    const voice=audio.createBufferSource(),volume=audio.createGain();
    volume.gain.value=kind==='hover'?.42:kind==='accept'?.84:.75;
+   if(kind==='perfect')perfectVoice=voice;
    voice.buffer=clip;voice.connect(volume).connect(fx);
    voice.onended=()=>{voice.disconnect();volume.disconnect()};voice.start();
   }catch{effects.delete(kind)}
  }
- scenes.jackets().then(()=>{
-  if(!signal.aborted)for(const [key,data] of scenes.sounds){
-   if(!effects.has(key))effects.set(key,open().audio.decodeAudioData(data.slice(0)).catch(()=>{effects.delete(key)}));
-  }
+ const ready=scenes.jackets().then(()=>{
+  if(!signal.aborted)return Promise.all([...scenes.sounds.keys()].map(decode));
  }).catch(()=>{});
  // The AudioParam timeline, not a timer or a repaint, shapes each loop.
  function automate(entry){
@@ -120,6 +126,6 @@ export function jukebox({scenes,track,songs,open,signal}){
   muted=!muted;cue(target);
  }
  document.addEventListener('visibilitychange',()=>cue(target),{signal});
- signal.addEventListener('abort',()=>{stop();buffers.clear()},{once:true});
- return {cue,tick,unlock,toggle,buffer,tap};
+ signal.addEventListener('abort',()=>{stop();buffers.clear();kit.clear();effects.clear()},{once:true});
+ return {cue,tick,unlock,toggle,buffer,tap,kit,ready};
 }

@@ -69,16 +69,18 @@ export function presentation(songs,request,signal,room){
     urls.push(URL.createObjectURL(blob));off=end;
    }
    // The first five jackets are unchanged. Later editions also carry the
-   // shared button, vinyl and feedback sprites, plus three short UI sounds.
+   // shared button, vinyl and feedback sprites, plus the private sound kit.
    if(off<bytes.byteLength){
     const size=table.getUint32(off,true);off+=4;
     const index=JSON.parse(new TextDecoder().decode(bytes.slice(off,off+size)));off+=size;
     for(const [id,length] of Object.entries(index)){
      const end=off+length;
      if(end>bytes.byteLength||!/^[A-Za-z0-9]+$/.test(id))throw Error('Invalid controls');
-     if(['hover','click','accept'].includes(id))sounds.set(id,bytes.slice(off,end));
+     if(id.startsWith('snd'))sounds.set(id.slice(3),bytes.slice(off,end));
+     else if(['hover','click','accept'].includes(id))sounds.set(id,bytes.slice(off,end));
      else{
-      const icon=URL.createObjectURL(new Blob([bytes.slice(off,end)],{type:'image/webp'}));
+      const type=table.getUint8(off)===137?'image/png':'image/webp';
+      const icon=URL.createObjectURL(new Blob([bytes.slice(off,end)],{type}));
       urls.push(icon);room.style.setProperty('--pad-'+id,'url("'+icon+'")');
      }
      off=end;

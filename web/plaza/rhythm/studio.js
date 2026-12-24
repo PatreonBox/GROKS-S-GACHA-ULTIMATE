@@ -106,10 +106,11 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const badge=(name,cls='')=>`<img class="${cls}" alt="" src="${booklet.icons[name]}">`;
  let picking='songs',lastMain='stage4x',lastGlamour='stage3',hammerHome=true,highs={};
  const menu=()=>encore.createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRules,titles,
-  mixButton,lastMain,lastGlamour,badge,action,fmt,durationText,title});
+  fresh:!read('seen-levels-5-'+deviceKey(),false),mixButton,lastMain,lastGlamour,badge,action,fmt,durationText,title});
  function catalog(chosen=selection,selected=false){
   if(!encore)return;
   const cube=boxing();
+  save('seen-levels-5-'+deviceKey(),true);
   if(cube){mode='tidal';chosen=0}
   const tracks=cube?Object.fromEntries(difficulties.map(k=>[k,{...levelRules.tidal,title:titles.tidal,
    mix:k[0].toUpperCase()+k.slice(1),bpm:150,count:tidalChart(k).length}])):bonus;
@@ -203,7 +204,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const group=mode==='punch'?'punch':'endless';
   const list=records.filter(r=>r.mode===group&&r.id).slice(0,encore?25:10);
   box.innerHTML='<header><b>Top runs</b><span>10–1,000 '+rewardIcon+'</span></header>';
-  if(encore)box.innerHTML='<header><b>'+gdText('Leaderboard','gold')+'</b><span>Top 25</span></header>';
+  if(encore)box.innerHTML='<header><b>'+gdText('Leaderboard','gold')+'</b><span></span></header>';
   const best=highs[group];
   if(best&&encore)box.insertAdjacentHTML('beforeend',`<small class="hs-my-run">Your best &nbsp; ${fmt(best.score)} pts · ${best.accuracy}% · ${best.combo}× · ${rhythmGrade(best.accuracy).rank}</small>`);
   if(!list.length){box.insertAdjacentHTML('beforeend','<small>No ranked runs yet.</small>');return}
@@ -219,6 +220,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    row.querySelector('small').textContent=r.good+' hits · '+r.accuracy+'%';
    row.lastChild.textContent=r.score.toLocaleString('en-US');rows.append(row);
   }
+  if(encore)encore.pageRuns(box.querySelector('header>span'),rows);
  }
  const clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
  const ease=n=>{n=clamp(n);return n*n*(3-2*n)};
@@ -270,6 +272,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   return {audio:ac,bus:musicBus,fx:effects};
  }
  function view(next){
+  if(page==='briefing'&&demo){demo=null;stopSong()}
   if(picker){if(page==='catalog'&&!boxing())selection=picker.state().chosen;picker=null}
   if(['lobby','catalog','play','learned','done','songs'].includes(next))pausedArt=null;
   if(next!=='catalog')lounge?.cue(course()&&(['lobby','songs'].includes(next)||next==='settings'&&!pausedArt)?'lounge':'');
@@ -475,11 +478,30 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function finish(){
   if(settled)return;settled=true;
   stopSong();held.clear();charging=null;resumeTime=timed()?Math.min(chartEnd,clock()):clock();
+  if(!course())return results();
+  // Keep the last frame, including the final wide shot, until fully covered.
+  const id=runId,curtain=document.createElement('div');
+  page='outro';curtain.className='hs-curtain';el.append(curtain);
+  const duration=quiet?160:520;
+  const closing=curtain.animate([{opacity:0},{opacity:1}],{duration,easing:'ease-in',fill:'forwards'});
+  closing.finished.then(()=>{
+   if(signal.aborted||id!==runId||page!=='outro'){curtain.remove();return}
+   results();
+   closing.cancel();
+   const reveal=curtain.animate([{opacity:1},{opacity:0}],{duration:quiet?105:320,delay:quiet?50:145,fill:'both',easing:'ease-out'});
+   reveal.finished.then(()=>curtain.remove(),()=>curtain.remove());
+  },()=>curtain.remove());
+ }
+ function results(){
   const accuracy=accuracyOf(tally);
   const cleared=timed()&&accuracy>=levelRules[mode].pass&&tally.good+tally.miss===notes.length;
   const {rank,sound}=rhythmGrade(accuracy);
   view('done');
-  void playResult(sound,runId);
+  if(course()&&cleared&&accuracy===100&&rank==='S+'){
+   void lounge.tap('perfect');
+   const id=runId;
+   setTimeout(()=>{if(!signal.aborted&&page==='done'&&runId===id)void playResult(sound,id)},640);
+  }else void playResult(sound,runId);
   const headline=!timed()?'Run over':cleared?'Stage clear!':'Try again';
   const meter='<i class="hs-meter" aria-hidden="true">'+[2,4,3,6,8,4,7,3,5,2].map((n,i)=>
    '<i style="--h:'+n+';--delay:-'+((i*7)%13)*.06+'s"></i>').join('')+'</i>';
@@ -729,6 +751,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     const n={t,wood:kind,stage,dt:ashDt};
     if(prev&&t-prev.t<.25)n.dense=prev.dense=true;
     notes.push(n);
+    if(course())placeNail(n);
     if(material.unlock){
      const accent=material.accent(beat),key=2*kind+Number(accent);
      if(!percussion.has(key))percussion.set(key,percussionBuffer(ac,material,accent));
@@ -774,6 +797,16 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   cues.sort((a,b)=>a.t-b.t);
   chartEnd=audio.get('tidal').duration;
  }
+ // Share the claw hand-off instant with the renderer. The transport applies
+ // the player's display offset to placement only, never to the metronome.
+ function nailLead(){
+  return practice?2*trainingBeat:bonus[mode]?240/bonus[mode].bpm:mode==='endless'?2*ashDt:2;
+ }
+ function placeNail(n){
+  n.drop=n.t-nailLead();
+  cues.push({t:n.drop,at:n.t,count:1,gap:0,placement:true});
+ }
+ const cueTime=cue=>cue.t+(cue.placement?offset*.001:0);
  function scheduleDeck(pos){
   if(!deckGain||signal.aborted)return;
   if(practice&&course())for(const s of excerpts){
@@ -809,13 +842,22 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    src.start(at,s.from*s.dt+begin-s.t,span);
   }
   for(const cue of cues){
-   if(cue.played||cue.t>pos+.32)continue;
+   if(cue.played||cueTime(cue)>pos+.32)continue;
    cue.played=true;
    for(let j=0;j<cue.count;j++){
-    const when=start+cue.t+j*cue.gap;
+    const when=start+cueTime(cue)+j*cue.gap;
     if(when<ac.currentTime-.035)continue;
-    if(cue.stroke)soundAt(cue.stroke,when,cue.rate,musicBus);
-    else if(cue.clip)sample(cue.clip,when,cue.rate||1);
+    if(cue.placement){
+     const shot=lounge.kit.get('nailgun');
+     if(shot){
+      const src=ac.createBufferSource();src.buffer=shot;
+      voice(src,Math.max(when,ac.currentTime),.46);
+     }
+    }else if(cue.stroke)soundAt(cue.stroke,when,cue.rate,musicBus);
+    else if(course()&&boxing()&&!cue.click&&(!cue.clip||cue.clip==='drop'||cue.clip==='pair')&&lounge.kit.has('throw1')){
+     const alt=cue.clip==='pair'||(cue.clip!=='drop'&&(cue.heavy||j%2));
+     soundAt(lounge.kit.get(alt?'throw2':'throw1'),when);
+    }else if(cue.clip)sample(cue.clip,when,cue.rate||1);
     else if(cue.click)clickTrack(when,cue.accent);
     else if(cue.bell)tone(0,when);
     else if(style==='lofi')sample('air',when,(cue.heavy?.81:1)+j*.095);
@@ -839,7 +881,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    const seek=pos<ashOut?pos:ashIn+(pos-ashIn)%(ashOut-ashIn);
    src.start(start+pos,seek);
   }
-  for(const cue of cues)cue.played=cue.t<(cue.stroke?pos:pos-.024);
+  for(const cue of cues)cue.played=cueTime(cue)<(cue.stroke||cue.placement?pos:pos-.024);
   scheduleDeck(pos);
   deckTimer=setInterval(()=>{if(page==='play')scheduleDeck(Math.max(resumeTime,clock()))},50);
  }
@@ -923,11 +965,21 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     await ctx.resume();
     if(state!==calibration)return;
     state.samples.clear();dots.forEach(x=>x.className='');
+    if(lounge)await lounge.ready;
+    if(state!==calibration)return;
     const when=ctx.currentTime+.36;
     state.start=when+2*beatSeconds;state.playing=true;
     slider.disabled=true;$('[data-act=cal-save]').disabled=true;btn.innerHTML=gdText('Tap');
     for(let i=0;i<10;i++){
-     const t=when+i*beatSeconds,osc=ctx.createOscillator(),v=ctx.createGain();
+     const t=when+i*beatSeconds;
+     const clip=lounge?.kit.get(i%4===3?'ding':'clickbeat');
+     if(clip){
+      const src=ctx.createBufferSource(),level=ctx.createGain();
+      src.buffer=clip;level.gain.value=gain*fxLevel;
+      src.connect(level).connect(ctx.destination);src.start(t);
+      continue;
+     }
+     const osc=ctx.createOscillator(),v=ctx.createGain();
      osc.frequency.value=i<2?520:i%4===2?1140:890;
      v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(.23*gain,t+.006);
      v.gain.exponentialRampToValueAtTime(.0001,t+.094);
@@ -1009,6 +1061,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     if(box){
      if(mode==='tidal')cues.push({t:time-lead,at:time,count:1,gap:0,clip:count===2?'pair':'drop'});
      n.cue=cue;n.type=count===1?'star':count===2?'ice':'prism'}
+    else if(course())placeNail(n);
     else{
      n.drop=time-lead;
      cues.push({t:n.drop,at:time,count:1,lead,gap:.14,bell:true});
@@ -1022,12 +1075,40 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const ticks=step.kinds?16:8;
   for(let i=0;i<ticks*rounds;i++){
    const at=base+i*dt*8/ticks;
-   cues.push({t:at,at,count:1,gap:0,click:true,accent:i%4===0});
+   cues.push({t:at,at,count:1,gap:0,click:true,accent:course()?i%4===3:i%4===0});
   }
   cues.sort((a,b)=>a.t-b.t);
   lesson={index,base,targets,retry,tooMany,previous,prior,extras:tally.extra,required:Math.ceil(targets.length*2/3)};
   roundStart=base+8*dt*rounds;
   if(!course()&&page==='play')showLesson();
+ }
+ let demo=null;
+ // The demonstration and the audio run on the same clock. Schedule just
+ // ahead, cancel queued voices on Ready, Back, close or a new section.
+ function previewPattern(slots){
+  const cells=[...el.querySelectorAll('.hs-example i')];
+  const times=slots.map(n=>n.t-slots[0].t),span=times.at(-1)+1.1;
+  let cycle=ac.currentTime+.33,index=0;
+  const clip=boxing()?clips.get('glass'):knock;
+  if(!clip||!cells.length)return;
+  demo=()=>{
+   const t=ac.currentTime;
+   if(t>=cycle+span){cycle+=Math.floor((t-cycle)/span)*span;index=0}
+   while(index<times.length&&cycle+times[index]<t+.16){
+    const when=cycle+times[index];
+    if(when>=t-.02){
+     const src=ac.createBufferSource();
+     src.buffer=clip;
+     voice(src,Math.max(t,when),boxing()?.52:.42);
+    }
+    index++;
+   }
+   for(let j=0;j<cells.length;j++){
+    const elapsed=t-cycle-times[j],on=elapsed>=0&&elapsed<Math.min(.19,(times[j+1]-times[j])*.86||.19);
+    cells[j].classList.toggle('is-hit',on);
+   }
+  };
+  demo();
  }
  function briefLesson(){
   held.clear();stopSong();view('briefing');
@@ -1039,7 +1120,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const width=slots.at(-1).t-first+(step.charge?trainingBeat:0);
   const row=slots.map(n=>{
    const pct=6+88*(n.t-(n.hold||0)-first+(step.charge?trainingBeat:0))/(width||1);
-   return `<i style="left:${pct}%;--delay:${n.t-first}s;--width:${n.hold?88*n.hold/width:0}%"></i>`;
+   return `<i style="left:${pct}%;--width:${n.hold?88*n.hold/width:0}%"></i>`;
   }).join('');
   topText.innerHTML=title('Tutorial');
   overlay.innerHTML=`<section class="hs-card hs-brief" style="--ink:${box?'#68f5ff':wood[step.wood].color}">
@@ -1047,17 +1128,18 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    <h2>${title(step.title)}</h2>
    ${lesson.retry?`<div class="hs-retry">${lesson.previous}% · ${lesson.tooMany?'Avoid extra taps.':'Try this part again.'}</div>`:''}
    <p>${tip}</p>
-   <div class="hs-example" aria-label="${slots.length} targets per pattern" style="--span:${width+1.1}s">${row}</div>
+   <div class="hs-example" aria-label="${slots.length} targets per pattern">${row}</div>
    <div class="hs-lesson-keys">${step.charge?'Hold Space and release':box?'Punch':'Strike'} &nbsp; <kbd>Space</kbd> <kbd>F</kbd> <kbd>J</kbd></div>
    <div class="hs-brief-info"><span>${Math.round(roundStart)} sec · ${excerpts[0].rounds} rounds</span><b>65% to pass</b></div>
    ${action('drill',lesson.retry?'Try again':'Ready','hs-go')}
   </section>`;
   $('[data-act=drill]').focus({preventScroll:true});
+  previewPattern(slots);
  }
  function startLesson(){
   if(!lesson||!practice||!course())return;
   void ac.resume().catch(()=>{});
-  held.clear();resumeTime=0;lastBuzz=-10;start=ac.currentTime+.95;
+  demo=null;stopSong();held.clear();resumeTime=0;lastBuzz=-10;start=ac.currentTime+.95;
   launchDeck(0);view('play');showLesson();lastPaint=-1;
  }
  function showLesson(){
@@ -1127,6 +1209,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   src.start(start+pos,(pos*src.playbackRate.value)%src.loopEnd);
  }
  function clickTrack(when,strong){
+  const clip=lounge?.kit.get(strong?'ding':'clickbeat');
+  if(clip)return soundAt(clip,when);
   const oscillator=ac.createOscillator();oscillator.type='sine';
   oscillator.frequency.value=strong?1020:715;
   voice(oscillator,Math.max(when,ac.currentTime),strong?.125:.087,.08);
@@ -1250,6 +1334,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    }
    chartEnd=mode==='hell'?audio.get('hell').duration:song.duration;
   }else resetDeck();
+  if(course()&&!practice&&timed()&&!boxing())for(const n of notes)placeNail(n);
   scoreboard();
  }
  async function play(resume=false,lesson=false){
@@ -1258,10 +1343,13 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(!ready||page==='loading')return;
   if(!resume){stopSong();setTraining(lesson)}
   const id=++runId;
-  view('loading');overlay.innerHTML=course()?`<div role="status" class="hs-loading"><i></i>${gdText('Loading','gold')}<b></b></div>`:'<div class="hs-load">Getting the stage ready…</div>';
+  const recordKey=mode==='tidal'?difficulty:mode;
+  const gold=course()&&hasPicker()&&!practice&&(highs[recordKey]?.accuracy??(bonus[mode]?personal:levelBests)[recordKey])===100;
+  view('loading');overlay.innerHTML=course()?`<div role="status" class="hs-loading"><i></i>${gdText('Loading','gold')}<b class="hs-beatline" data-gold="${gold}"><i></i></b></div>`:'<div class="hs-load">Getting the stage ready…</div>';
   try{
    openAudio();
    await ac.resume();
+   if(lounge)await lounge.ready;
    if(!song||!knock||!wrong)[song,knock,wrong]=await Promise.all([songData,knockData,missData].map(b=>ac.decodeAudioData(b.slice(0))));
    if(mode==='punch')for(let i=0;i<4;i++)scene(i);
    if(practice&&bonus[mode]){
@@ -1282,6 +1370,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     music=ac.createBufferSource();music.buffer=mode==='fixed'?song:audio.get(recording(mode));
     music.connect(musicBus);
     music.start(when,Math.min(pos,music.buffer.duration),Math.max(0,chartEnd-pos));
+    if(course())launchDeck(pos);
    }else launchDeck(pos);
    if(resume)for(const dt of [1,.5])noise(1.28,.22,when-dt);
    view('play');lastPaint=-1;
@@ -1334,7 +1423,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    if(!quiet)for(let i=0;i<count;i++){
     const vx=(Math.random()-.5)*(course()&&perfect?570:420);
     ashes.push({t:t+.022,vx,vy:-65-Math.random()*(course()&&nice?128:285),a:i+Math.random()*3,
-     icon:course()&&(perfect?['flashStar','p27','star','p19'][i%4]:nice?'p70':i%2?'p51':'p4')});
+     icon:course()&&(perfect?['flashStar','p27','star','p19'][i%4]:nice?'p70':null)});
    }
    if(ashes.length>36)ashes.splice(0,ashes.length-36);
   }else{hit={t,n};impact(n,t)}
@@ -1433,6 +1522,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   }
  }
  function back(){
+  if(page==='outro')return;
   if(dismissRanks)return dismissRanks();
   if(page==='briefing')return hasPicker()?returnToLevel():lobby();
   if(page==='calibrate'){stopCalibration();return introCalibration()?lobby():settings(calBack)}
@@ -1466,6 +1556,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     button.closest('.hs-jukebox,.hs-selection,.hs-list,.hs-chart-sheet'))void lounge.tap('hover');
  },true);
  on(el,'click',e=>{
+  if(page==='outro'){e.preventDefault();e.stopImmediatePropagation();return}
   const button=e.target.closest('button');
   if(!lounge||!button||button.disabled||button.matches('[data-strike],[data-act=check-beat]'))return;
   void lounge.tap(['play','begin','drill','restart'].includes(button.dataset.act)?'accept':'click');
@@ -1819,8 +1910,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   stages.clear();
  }
  function bakePlanks(){
-  // Bake rounded planks and their end caps. Only the destination width changes as the belt accelerates.
-  for(let kind=0;kind<wood.length;kind++)for(const parts of encore?[1,3]:kind===2?[1,2,3,4,5]:wood[kind].unlock?[1,2,3,4]:[1]){
+  // The private strip renderer repeats the middle grain at native scale.
+  for(let kind=0;kind<wood.length;kind++)for(const parts of encore?[1]:kind===2?[1,2,3,4,5]:wood[kind].unlock?[1,2,3,4]:[1]){
    const w=parts*435;
    pics['plank'+kind+parts]=bitmap(Math.ceil((w+12)*1.5),132,g=>{
     g.scale(1.5,1.5);g.translate(3,-425);boardArt(0,w,kind);
@@ -1883,7 +1974,28 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const xy=[[32,20,293,65],[30,110,294,59],[44,189,277,58],[36,268,284,70]];
  function board(x,w,k){
   if(w<3)return;
-  const parts=encore?(w>740?3:1):clamp(Math.round(w/435),1,k===2?5:wood[k].unlock?4:1);
+  if(encore){
+   const tile=pics['plank'+k+1];
+   if(!tile)return;
+   // Fixed end caps preserve the bevel and shadow, even on very short
+   // joins. Mirror alternate grain strips so adjoining pixels match.
+   const cap=Math.min(23,w/2),unit=1.5;
+   const blit=(from,len,to,flip=false)=>{
+    if(len<=0)return;
+    if(flip){c.save();c.translate(2*to+len,0);c.scale(-1,1)}
+    c.drawImage(tile,(from+3)*unit,0,len*unit,132,to,425,len+.3,88);
+    if(flip)c.restore();
+   };
+   blit(-3,cap+3,x-3);
+   const step=435-2*cap;
+   for(let i=0,left=cap;left<w-cap;i++,left+=step){
+    const len=Math.min(step,w-left-cap),flip=i%2===1;
+    blit(flip?435-cap-len:cap,len,x+left,flip);
+   }
+   blit(435-cap,cap+9,x+w-cap);
+   return;
+  }
+  const parts=clamp(Math.round(w/435),1,k===2?5:wood[k].unlock?4:1);
   const stamp=pics['plank'+k+parts];
   if(!stamp)return;
   const f=w/(parts*435);
@@ -2384,7 +2496,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const speed=practice?(small?195:258):track?(small?308:396):endless?(small?393:475)+Math.min(170,t*1.3):(small?202:270);
   const close=focus?.close,zoom=focus?.zoom||1;
   const dt=practice?trainingBeat:track?60/track.bpm:endless?locate(t).dt:.5;
-  const lead=practice?2*trainingBeat:track?4*dt:endless?ashDt*2:2;
+  const lead=nailLead();
 
   c.save();
   if(fx){
@@ -2491,14 +2603,17 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     decal('p87',x,bottom-10,106+82*a,78+48*a,0,1-a);
     decal('p27',x,bottom-5,69+90*a,34,0,1-a);
     if(course())circle(x,bottom-10,18+62*a,'transparent','#ffed93',5*(1-a));
-   }else if(grade==='Good')decal('p51',x,bottom-9,86+41*a,72+20*a,-.2,1-a);
+   }else if(grade==='Good'){
+    c.save();c.globalAlpha=1-a;
+    circle(x,bottom-7,9+25*a,'transparent','#91faff',3*(1-a));c.restore();
+   }
    else decal('p70',x,bottom-9,39+30*a,48,.42,1-a);
   }
   ashes=ashes.filter(s=>t-s.t<.42);
   for(const s of ashes){
    const a=t-s.t;if(a<0)continue;
    c.save();c.translate(x+a*s.vx,426+a*s.vy+760*a*a);c.rotate(a*15+s.a);c.globalAlpha=1-a/.42;
-   if(s.icon)decal(s.icon,0,0,12+8*Math.sin(s.a),16);else rect(-4,-2,9,4,'#ffc679');c.restore();
+   if(s.icon)decal(s.icon,0,0,12+8*Math.sin(s.a),16);else if(course())circle(0,0,2.6,'#a6faff');else rect(-4,-2,9,4,'#ffc679');c.restore();
   }
   c.restore();
   c.restore();
@@ -2548,7 +2663,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    const {pulse,fraction,muted,silent,failed}=lounge.tick();
    el.style.setProperty('--pulse',quiet?'0':pulse.toFixed(3));
    const meter=$('.hs-beatline i');
-   if(meter)meter.style.transform='scaleX('+fraction+')';
+   if(meter)meter.style.width=(fraction*100).toFixed(3)+'%';
    const audioButton=$('[data-sound]');
    if(audioButton){
     const label=muted?'Music off':failed?'Retry audio':silent?'Tap for sound':'Preview · 40%';
@@ -2559,7 +2674,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     }
    }
   }
-  if(page==='catalog')return;
+  if(page==='catalog'||page==='outro')return;
+  if(page==='briefing'&&demo)demo();
   if(wasSmall!==page){layout();wasSmall=page}
   if(pausedArt){
    ctx.setTransform(1,0,0,1,0,0);

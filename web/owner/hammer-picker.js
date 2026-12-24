@@ -21,7 +21,7 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  const playlist=cube?['tidal']:['stage3','stage4'];
  const groups=cube?[['easy','normal','hard']]:sets;
  const unit=cube?'objects':'nails',target=cube?70:80;
- let now=chosen,open=selected,scrollAt=0,touch,art,scrollSum=0,hover;
+ let now=chosen,open=selected,announced,scrollAt=0,touch,art,scrollSum=0,hover;
  const keys=choices;
  const cover=i=>cube?0:i===0?4:1;
  const poster=i=>i===0?2:3;
@@ -31,6 +31,12 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  const swatch=i=>cube||i?'cyan':'pink';
  const rank=k=>gradeLogo(personal(k).accuracy,false);
  const meta=i=>`<span class="hs-tempo">${icon('note')}${part(i).bpm} BPM ${icon('timer')}${durationText(Math.round(part(i).duration))}</span>`;
+ const perfect=k=>personal(k).accuracy===100;
+ function selectPerfect(){
+  const k=keys[now];
+  if(announced!==k&&perfect(k))void deck.tap('perfect');
+  announced=k;
+ }
  const miss=k=>cube?!progress():missingLessons(k,progress()).length;
  function strip(i){
   const s=part(i);
@@ -41,6 +47,9 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  const stat=(label,value)=>`<span><small>${gd(label)}</small><b>${value}</b></span>`;
  function details(){
   const k=keys[now],s=part(now),best=personal(k);
+  const rail=root.querySelector('.hs-beatline');
+  rail.dataset.gold=String(perfect(k));
+  rail.setAttribute('aria-label',perfect(k)?'Preview · 100% perfect':'Preview');
   const hits=cube?s.count:s.phrases.reduce((n,p)=>n+p.beats.length,0);
   const rows=groups[now].map(key=>`<button data-mix="${key}" aria-pressed="${key===k}">${badge(key)}${gd(bonus[key].mix)}${!miss(key)?icon('tick'):''}</button>`).join('');
   const names=cube?['Tap','Quick pairs','Hold and release'].map(t=>`<span style="--grain:#80faff">${t}</span>`).join(''):rhythmKinds(k,s).map(n=>`<span style="--grain:${materials[n].color}">${materials[n].beat}</span>`).join('');
@@ -57,7 +66,7 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
   }else{
    pane.innerHTML=`<div class="hs-diff-label"><b>${gd('Difficulty')}</b><span>${hits} ${unit}</span></div>
     <div class="hs-mixes" role="group" aria-label="Difficulty">${rows}</div>
-    <div class="hs-legend">${names}</div>
+    <div class="hs-legend"><b>Includes:</b>${names}</div>
     <div class="hs-start-row">${miss(k)?'':`<button data-act="practice">${gd('Tutorial')}</button>`}
     <button class="hs-start-chart" data-act="play">${icon('play')}<span data-play-text>${gd(miss(k)?'Start tutorial':'Play')}</span></button></div>
     <small class="hs-threshold">${miss(k)?'Pass each section at 65% to unlock Play.':cube?'First clear earns 300 tokens across all difficulties.':'Tap the screen or use F, J or Space.'}</small><small data-msg role="status"></small>`;
@@ -72,7 +81,10 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  function move(index,expand=false,keyboard=false){
   clearTimeout(hover);
   if(index===now&&open===expand&&root.dataset.active)return;
+  const changed=index!==now;
+  if(changed||!expand)announced=null;
   now=index;open=expand;
+  if(changed)root.querySelector('.hs-beatline i').style.width='0%';
   root.dataset.active=swatch(now);
   for(let i=0;i<playlist.length;i++){
    card(i).setAttribute('aria-current',String(i===now));
@@ -85,7 +97,7 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  }
  function step(dir,keyboard){
   const next=Math.min(playlist.length-1,Math.max(0,now+dir));
-  if(next!==now){deck.tap('hover');move(next,false,keyboard)}
+  if(next!==now){deck.tap('hover');move(next,open,keyboard);if(open)selectPerfect()}
  }
  root.innerHTML=`
   ${playlist.map((_,i)=>`<div class="hs-screen ${swatch(i)}" data-img="${poster(i)}"></div>`).join('')}<div class="hs-shade"></div>
@@ -120,14 +132,16 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
    if(e.pointerType!=='mouse'||e.buttons||i===now)return;
    clearTimeout(hover);
    if(!open)return move(i);
-   hover=setTimeout(()=>{if(stage()&&item.matches(':hover'))move(i)},350);
+   hover=setTimeout(()=>{if(stage()&&item.matches(':hover'))move(i,true)},350);
   });
   item.addEventListener('pointerleave',()=>clearTimeout(hover));
-  item.addEventListener('click',()=>move(i,true));
+  item.addEventListener('click',()=>{
+   move(i,true);selectPerfect();
+  });
  }
  root.addEventListener('wheel',e=>{
   if(e.ctrlKey||e.metaKey||Math.abs(e.deltaY)<1)return;
-  if(root.scrollHeight>root.clientHeight+4&&!e.target.closest('.hs-stack'))return;
+  if(cube||root.scrollHeight>root.clientHeight+4&&!e.target.closest('.hs-stack'))return;
   e.preventDefault();const d=e.deltaY*(e.deltaMode?36:1);
   const time=performance.now();
   scrollSum=time-scrollAt>160||scrollSum*d<0?d:scrollSum+d;scrollAt=time;
@@ -143,11 +157,11 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  },{passive:true});
  root.addEventListener('click',e=>{
   const btn=e.target.closest('button');if(!btn)return;
-  if(btn.dataset.step){step(+btn.dataset.step,true);return}
+  if(btn.dataset.step){step(+btn.dataset.step,false);return}
   if(!btn.dataset.mix)return;
   const key=btn.dataset.mix;
   if(key===keys[now])return;
-  keys[now]=key;card(now).innerHTML=strip(now);fillImages();details();
+  keys[now]=key;card(now).innerHTML=strip(now);fillImages();details();selectPerfect();
   root.querySelector('[data-mix="'+key+'"]').focus({preventScroll:true});
  });
  root.addEventListener('keydown',e=>{
