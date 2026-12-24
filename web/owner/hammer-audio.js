@@ -3,10 +3,49 @@
 export const lobbyTempo=88;
 export const loopIn=.3;
 export const loopOut=loopIn+116*60/lobbyTempo;
-export const samples={lounge:{bpm:lobbyTempo,phase:.675,level:.42},stage3:{level:.40},stage4:{level:.40}};
+export const samples={lounge:{bpm:lobbyTempo,phase:.675,level:.504},stage3:{level:.40},stage4:{level:.40},tidal:{level:.40,bpm:150,phase:.06}};
 
 export function jukebox({scenes,track,songs,open,signal}){
- const buffers=new Map();
+ const buffers=new Map(),effects=new Map();
+ let lastHover=-Infinity;
+ async function tap(kind){
+  if(signal.aborted)return;
+  const {audio,fx}=open();
+  if(kind==='hover'){
+   if(audio.currentTime-lastHover<.09)return;
+   lastHover=audio.currentTime;
+  }
+  try{
+   if(audio.state!=='running')void audio.resume().catch(()=>{});
+   await scenes.jackets();
+   if(!scenes.sounds.has(kind)||signal.aborted)return;
+   if(!effects.has(kind))effects.set(kind,audio.decodeAudioData(scenes.sounds.get(kind).slice(0)));
+   const clip=await effects.get(kind);
+   if(signal.aborted)return;
+   const voice=audio.createBufferSource(),volume=audio.createGain();
+   volume.gain.value=kind==='hover'?.42:kind==='accept'?.84:.75;
+   voice.buffer=clip;voice.connect(volume).connect(fx);
+   voice.onended=()=>{voice.disconnect();volume.disconnect()};voice.start();
+  }catch{effects.delete(kind)}
+ }
+ scenes.jackets().then(()=>{
+  if(!signal.aborted)for(const [key,data] of scenes.sounds){
+   if(!effects.has(key))effects.set(key,open().audio.decodeAudioData(data.slice(0)).catch(()=>{effects.delete(key)}));
+  }
+ }).catch(()=>{});
+ // The AudioParam timeline, not a timer or a repaint, shapes each loop.
+ function automate(entry){
+  const {source,start,audio,fader,name}=entry,span=source.loopEnd-source.loopStart;
+  if(name==='lounge')return;
+  const gain=fader.gain,volume=samples[name].level,fade=Math.min(.78,span/4);
+  while(entry.next<Math.max(start,audio.currentTime)+span*2){
+   const boundary=entry.next+span;
+   gain.setValueAtTime(volume,boundary-fade);
+   gain.linearRampToValueAtTime(0,boundary);
+   gain.linearRampToValueAtTime(volume,boundary+fade);
+   entry.next=boundary;
+  }
+ }
  let playing,request=0,target='',muted=false,waiting='',failed=false;
  async function buffer(name){
   if(!buffers.has(name)){
@@ -31,7 +70,7 @@ export function jukebox({scenes,track,songs,open,signal}){
   source.stop(at+time+.008);
  }
  function stop(){
-  request++;waiting='';retire(playing,.055);playing=null;
+  request++;waiting='';retire(playing,.2);playing=null;
  }
  async function cue(name){
   target=name;
@@ -48,22 +87,23 @@ export function jukebox({scenes,track,songs,open,signal}){
    if(id!==request||signal.aborted)return;
    const source=audio.createBufferSource(),fader=audio.createGain(),start=audio.currentTime+.008;
    source.buffer=data;source.loop=true;
-   const track=songs[name]||samples.lounge;
+   const track=songs[name]||samples[name];
    source.loopStart=name==='lounge'?loopIn:0;
-   source.loopEnd=name==='lounge'?loopOut:Math.min(data.duration,32*60/track.bpm);
+   source.loopEnd=name==='lounge'?loopOut:Math.min(data.duration,30);
    source.connect(fader).connect(bus);
    source.onended=()=>{source.disconnect();fader.disconnect()};
    fader.gain.setValueAtTime(0,start);
-   fader.gain.linearRampToValueAtTime(samples[name].level,start+.115);
+   fader.gain.linearRampToValueAtTime(samples[name].level,start+(name==='lounge'?.22:.36));
    source.start(start,source.loopStart);
    retire(playing);
-   playing={name,source,fader,audio,start,track};
+   playing={name,source,fader,audio,start,track,next:start};automate(playing);
   }catch{
    if(request===id&&!signal.aborted)failed=true;
   }finally{if(request===id)waiting=''}
  }
  function tick(){
   if(!playing)return {silent:true,failed,muted,pulse:0,fraction:0};
+  automate(playing);
   const {track,source,audio,start,name}=playing;
   const silent=audio.state!=='running',span=source.loopEnd-source.loopStart;
   const t=Math.max(0,audio.currentTime-start)%span;
@@ -81,5 +121,5 @@ export function jukebox({scenes,track,songs,open,signal}){
  }
  document.addEventListener('visibilitychange',()=>cue(target),{signal});
  signal.addEventListener('abort',()=>{stop();buffers.clear()},{once:true});
- return {cue,tick,unlock,toggle,buffer};
+ return {cue,tick,unlock,toggle,buffer,tap};
 }

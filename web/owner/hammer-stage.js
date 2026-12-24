@@ -45,7 +45,8 @@ function tint(sprite,color){
 
 // Reels are sealed against the original private songbook, before any chart
 // splitting. The server authorizes every read. No images are in the public build.
-export function presentation(songs,request,signal){
+export function presentation(songs,request,signal,room){
+ const sounds=new Map();
  const source=utf.encode('GDK Hammer reel 1\n'+JSON.stringify(songs));
  let active=null,art;
  async function sealed(name){
@@ -66,6 +67,23 @@ export function presentation(songs,request,signal){
     const end=off+table.getUint32(i*4,true);
     const blob=new Blob([bytes.slice(off,end)],{type:'image/webp'});
     urls.push(URL.createObjectURL(blob));off=end;
+   }
+   // The first five jackets are unchanged. Later editions also carry the
+   // shared button, vinyl and feedback sprites, plus three short UI sounds.
+   if(off<bytes.byteLength){
+    const size=table.getUint32(off,true);off+=4;
+    const index=JSON.parse(new TextDecoder().decode(bytes.slice(off,off+size)));off+=size;
+    for(const [id,length] of Object.entries(index)){
+     const end=off+length;
+     if(end>bytes.byteLength||!/^[A-Za-z0-9]+$/.test(id))throw Error('Invalid controls');
+     if(['hover','click','accept'].includes(id))sounds.set(id,bytes.slice(off,end));
+     else{
+      const icon=URL.createObjectURL(new Blob([bytes.slice(off,end)],{type:'image/webp'}));
+      urls.push(icon);room.style.setProperty('--pad-'+id,'url("'+icon+'")');
+     }
+     off=end;
+    }
+    room.dataset.art='ready';
    }
    return urls;
   })().catch(e=>{art=null;throw e});
@@ -236,5 +254,5 @@ export function presentation(songs,request,signal){
   }
   g.restore();
  }
- return {prepare,frame,hitSparks,sealed,jackets,practiceFrame,halo};
+ return {prepare,frame,hitSparks,sealed,jackets,sounds,practiceFrame,halo};
 }

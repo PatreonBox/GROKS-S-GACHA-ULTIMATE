@@ -1,7 +1,7 @@
-import {soundChip} from './hammer-picker.js';
+
 export {openPicker,soundChip} from './hammer-picker.js';
 export {jukebox} from './hammer-audio.js';
-export {songCourse,sampleGrid,missingLessons,markLesson,minimum} from './hammer-training.js';
+export {songCourse,practiceLoop,sampleGrid,missingLessons,markLesson,minimum} from './hammer-training.js';
 export {presentation,focusState} from './hammer-stage.js';
 import {gdText} from '../gd-text.js';
 import {rhythmGrade} from '../plaza/rhythm/levels.js';
@@ -30,13 +30,17 @@ export function glamourIntro(song){
   phrases:[{kind:0,beats}]};
 }
 
+export function accuracyButton(){
+ return '<button type="button" class="hs-chart-icon" data-accuracy aria-label="Accuracy leaderboard" title="Accuracy leaderboard"><i></i></button>';
+}
+
 export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRules,titles,
- lastMain,lastGlamour,badge,action,fmt,durationText,title}){
+ mixButton,lastMain,lastGlamour,badge,action,fmt,durationText,title}){
  function gradeLogo(accuracy,locked){
   if(locked)return badge('lock','hs-lock');
   const rank=accuracy==null?'–':rhythmGrade(accuracy).rank;
-  return `<span class="hs-medal" data-grade="${rank[0]}" data-rank="${rank}" aria-label="${accuracy==null?'Unranked':'Rank '+rank}">
-   <strong>${accuracy==null?'–':gdText(rank,rank.startsWith('S')?'gold':'white')}</strong></span>`;
+  return `<span class="hs-medal hs-disc" data-grade="${rank[0]}" data-rank="${rank}" aria-label="${accuracy==null?'Unranked':'Rank '+rank}">
+   <i aria-hidden="true" style="background-image:var(--pad-disc${accuracy==null?'B':rank[0]})"></i><strong>${accuracy==null?'–':gdText(rank,rank.startsWith('S')?'gold':'white')}</strong></span>`;
  }
  function chartTile(k,main=false){
   const track=bonus[k],locked=k==='hell'&&!boarded;
@@ -80,22 +84,22 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
   </section>`;
  }
  function hammerLobby(info,home){
-  const endless=mode==='endless'&&!home;
+  const cube=mode==='punch'||mode==='tidal';
+  const endless=(cube?mode==='punch':mode==='endless')&&!home;
   if(home||endless){
    return `<section class="hs-card hs-selection hs-landing${endless?' hs-inline':''}">
-    <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown','on')}${action('punch','Cube Break')}</div>
-    <div class="hs-levels hs-mode" aria-label="Hammer modes">
-     ${action('songs','Levels',endless?'':'on')}${action('challenges','Challenges')}${action('endless','Endless',endless?'on':'')}
+    <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown',cube?'':'on')}${action('punch','Cube Break',cube?'on':'')}</div>
+    <div class="hs-levels hs-mode" aria-label="Game modes">
+     ${action('songs','Levels',endless?'':'on')}${cube?'':action('challenges','Challenges')}${action(cube?'punch-loop':'endless','Endless',endless?'on':'')}
     </div>
-    ${endless?`<div class="hs-inline-info"><div class="hs-end-title"><h2>${title('Endless')}</h2><span>Ashley Wave Trials · 164 BPM</span></div>
+    ${endless?`<div class="hs-inline-info"><div class="hs-end-title"><h2>${title('Endless')}</h2>${cube?'<span>Cube Break</span>':'<span>Ashley Wave Trials · 164 BPM</span>'}${accuracyButton()}</div>
      <div class="hs-lives"><img alt="" src="/card-art/heart.webp">5 hearts &nbsp; · &nbsp; Early or late −0.1 &nbsp; · &nbsp; Miss or extra −0.5</div>
-     <details class="hs-patterns"><summary>${gdText('Plank rhythms')}</summary>${woodGuide()}</details>
+     ${cube?`<div class="hs-deck" role="group" aria-label="Cube Break soundtrack">${mixButton('lofi','Lo-fi')}${mixButton('funk','Funk Pop')}</div>`:`<details class="hs-patterns"><summary>${gdText('Plank rhythms')}</summary>${woodGuide()}</details>`}
      <div data-runs></div></div>`:
     `<div class="hs-song hs-start">
-      ${badge('music','hs-note')}<h2>${title('Hammer Showdown')}</h2>
-      <span>Strike when each nail meets the hammer.</span>
+      ${cube?'<i class="hs-note pad-square"></i>':badge('music','hs-note')}<h2>${title(cube?'Cube Break':'Hammer Showdown')}</h2>
+      <span>${cube?'Punch when each object reaches the glove.':'Strike when each nail meets the hammer.'}</span>
      </div>`}
-    ${endless?'':soundChip('Rhythm Doctor · Tutorial')}
     <div class="hs-pocket" data-pocket></div>
     ${endless?`<div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div>`:''}
     <small data-msg role="status"></small>
@@ -111,7 +115,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
     <div class="hs-chart"><div data-tile>${chartTile(mode,true)}</div>
      <p>${info}</p><details class="hs-patterns"><summary>${gdText('Plank rhythms')}</summary>${woodGuide()}</details>
     </div>
-    <div class="hs-progress-box"><div data-runs></div><div class="hs-pocket" data-pocket></div></div>
+    <div class="hs-progress-box"><div class="hs-charts">${gdText('Accuracy')}${accuracyButton()}</div><div data-runs></div><div class="hs-pocket" data-pocket></div></div>
    </div>
    <div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div>
    <small data-msg role="status"></small>
@@ -119,4 +123,49 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
  }
 
  return {songMenu,hammerLobby,woodGuide,chartTile,gradeLogo};
+}
+
+export function rankings({host,request,gradeLogo,name,signal,close}){
+ const panel=document.createElement('section');
+ panel.className='hs-ranks';
+ panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Accuracy leaderboard');
+ panel.innerHTML=`<div class="hs-card hs-chart-sheet"><header><i></i><h2>${gdText('Accuracy','gold')}</h2><button data-dismiss aria-label="Close rankings"></button></header>
+  <h3>${name}</h3><div class="hs-rank-rows" aria-live="polite"></div>
+  <footer><button data-prev aria-label="Previous page"></button><b></b><button data-next aria-label="Next page"></button></footer></div>`;
+ const get=s=>panel.querySelector(s),list=get('.hs-rank-rows'),back=get('[data-prev]'),more=get('[data-next]');
+ const focus=document.activeElement;
+ for(const node of host.children)node.inert=true;
+ host.append(panel);get('[data-dismiss]').focus({preventScroll:true});
+ const dismiss=()=>{
+  panel.remove();for(const node of host.children)node.inert=false;
+  focus?.focus({preventScroll:true});close();
+ };
+ panel.addEventListener('click',e=>{if(e.target===panel||e.target.closest('[data-dismiss]'))dismiss()});
+ let page=0;
+ async function load(i){
+  back.disabled=more.disabled=true;list.innerHTML=gdText('Loading');
+  try{
+   const {rows,total}=await request(i*25);
+   if(!panel.isConnected||signal.aborted)return;
+   list.replaceChildren();
+   for(const r of rows){
+    const row=document.createElement('article');
+    row.innerHTML=`<b>#${r.place}</b><button data-profile-source="social" aria-haspopup="dialog"><img alt="" referrerpolicy="no-referrer"><span></span></button><strong>${r.accuracy}%</strong>${gradeLogo(r.accuracy)}`;
+    const button=row.querySelector('button');
+    button.dataset.rankedProfile=r.id;
+    button.querySelector('span').textContent=r.name;
+    const pic=button.querySelector('img');pic.onerror=()=>pic.hidden=true;pic.src=r.avatar;
+    list.append(row);
+   }
+   if(!total)list.innerHTML=`<div class="hs-empty"><i></i>${gdText('No scores yet')}<p>Other players’ best attempts will appear here.</p></div>`;
+   list.scrollTop=0;page=i;
+   get('footer b').textContent=total?(i*25+1)+' – '+(i*25+rows.length)+' / '+total:'0 players';
+   back.disabled=!i;more.disabled=(i+1)*25>=total;
+  }catch{
+   list.innerHTML=`<p>Couldn’t load scores.</p><button data-retry>${gdText('Retry')}</button>`;
+   get('[data-retry]').onclick=()=>load(i);back.disabled=!page;
+  }
+ }
+ back.onclick=()=>load(page-1);more.onclick=()=>load(page+1);load(0);
+ return dismiss;
 }

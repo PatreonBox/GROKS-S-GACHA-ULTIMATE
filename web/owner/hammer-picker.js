@@ -13,23 +13,25 @@ const icons={
  timer:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
  play:'M6 4v16l14-8Z',tick:'M4 12l5 5L20 6'
 };
-const icon=k=>`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[k]}"/></svg>`;
+const icon=k=>['note','timer','play','back','up','down','tick'].includes(k)?`<i class="hs-glyph" style="background-image:var(--pad-${k})" aria-hidden="true"></i>`:`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[k]}"/></svg>`;
 
 // The order of the setlist is independent of storage keys, artwork reels and scores.
 export const sets=[['stage3a','stage3'],['stage4','stage4x']];
-export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,durationText,choose,personal,gradeLogo,progress,scenes,deck,levelBests}){
- const playlist=['stage3','stage4'];
+export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,durationText,choose,personal,gradeLogo,progress,scenes,deck,cube,accuracyButton,waveArt}){
+ const playlist=cube?['tidal']:['stage3','stage4'];
+ const groups=cube?[['easy','normal','hard']]:sets;
+ const unit=cube?'objects':'nails',target=cube?70:80;
  let now=chosen,open=selected,scrollAt=0,touch,art,scrollSum=0,hover;
  const keys=choices;
- const cover=i=>i===0?4:1;
+ const cover=i=>cube?0:i===0?4:1;
  const poster=i=>i===0?2:3;
  const card=i=>root.querySelector('[data-song="'+i+'"]');
  const num=i=>'0'+(i+1);
  const part=i=>bonus[keys[i]];
- const swatch=i=>i?'cyan':'pink';
+ const swatch=i=>cube||i?'cyan':'pink';
  const rank=k=>gradeLogo(personal(k).accuracy,false);
  const meta=i=>`<span class="hs-tempo">${icon('note')}${part(i).bpm} BPM ${icon('timer')}${durationText(Math.round(part(i).duration))}</span>`;
- const miss=k=>missingLessons(k,progress()).length;
+ const miss=k=>cube?!progress():missingLessons(k,progress()).length;
  function strip(i){
   const s=part(i);
   return `<span class="hs-lp" data-img="${cover(i)}"><b>${num(i)}</b></span>
@@ -39,26 +41,26 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  const stat=(label,value)=>`<span><small>${gd(label)}</small><b>${value}</b></span>`;
  function details(){
   const k=keys[now],s=part(now),best=personal(k);
-  const hits=s.phrases.reduce((n,p)=>n+p.beats.length,0);
-  const rows=sets[now].map(key=>`<button data-mix="${key}" aria-pressed="${key===k}">${badge(key)}${gd(bonus[key].mix)}${!miss(key)?icon('tick'):''}</button>`).join('');
-  const names=rhythmKinds(k,s).map(n=>`<span style="--grain:${materials[n].color}">${materials[n].beat}</span>`).join('');
-  root.querySelector('.hs-artcopy').innerHTML=`<div class="hs-kicker">${gd('Level '+num(now),'gold')}<i></i>${now?'150 BPM':'NITRO Remix'}</div>
+  const hits=cube?s.count:s.phrases.reduce((n,p)=>n+p.beats.length,0);
+  const rows=groups[now].map(key=>`<button data-mix="${key}" aria-pressed="${key===k}">${badge(key)}${gd(bonus[key].mix)}${!miss(key)?icon('tick'):''}</button>`).join('');
+  const names=cube?['Tap','Quick pairs','Hold and release'].map(t=>`<span style="--grain:#80faff">${t}</span>`).join(''):rhythmKinds(k,s).map(n=>`<span style="--grain:${materials[n].color}">${materials[n].beat}</span>`).join('');
+  root.querySelector('.hs-artcopy').innerHTML=`<div class="hs-kicker">${gd('Level '+num(now),'gold')}<i></i>${cube?'Shiawase VIP · Vorlex Remix':now?'150 BPM':'NITRO Remix'}</div>
     <h1>${gd(s.title,'gold')}</h1>
-    <div class="hs-attr">${badge(k)}<b>${s.mix}</b><i></i>${meta(now)}<i></i>${hits} nails</div>`;
+    <div class="hs-attr">${badge(k)}<b>${s.mix}</b><i></i>${meta(now)}<i></i>${hits} ${unit}</div>`;
   root.querySelector('.hs-best').innerHTML=`
     <article>${rank(k)}<div><h3>${gd('Personal best')}</h3>
-     <p>${best.accuracy==null?'No score yet':best.accuracy>=80?'Stage cleared':'Best attempt'} &nbsp;·&nbsp; ${s.mix}</p></div></article>
+     <p>${best.accuracy==null?'No score yet':best.accuracy>=target?'Stage cleared':'Best attempt'} &nbsp;·&nbsp; ${s.mix}</p></div>${accuracyButton()}</article>
     <div class="hs-points-grid">${stat('Score',best.score==null?'–':fmt(best.score))}${stat('Accuracy',best.accuracy==null?'–':best.accuracy+'%')}${stat('Combo',best.combo==null?'–':fmt(best.combo)+'×')}</div>`;
   const pane=root.querySelector('.hs-mix-panel');
   if(!open){
    pane.innerHTML=`<div class="hs-pick-tip">${icon('note')}<span>${gd('Choose a song')}<small>Open a song to choose difficulty and play.</small></span></div>`;
   }else{
-   pane.innerHTML=`<div class="hs-diff-label"><b>${gd('Difficulty')}</b><span>${hits} nails</span></div>
+   pane.innerHTML=`<div class="hs-diff-label"><b>${gd('Difficulty')}</b><span>${hits} ${unit}</span></div>
     <div class="hs-mixes" role="group" aria-label="Difficulty">${rows}</div>
     <div class="hs-legend">${names}</div>
     <div class="hs-start-row">${miss(k)?'':`<button data-act="practice">${gd('Tutorial')}</button>`}
     <button class="hs-start-chart" data-act="play">${icon('play')}<span data-play-text>${gd(miss(k)?'Start tutorial':'Play')}</span></button></div>
-    <small class="hs-threshold">${miss(k)?'Pass each section at 65% to unlock Play.':'Tap the screen or use F, J or Space.'}</small><small data-msg role="status"></small>`;
+    <small class="hs-threshold">${miss(k)?'Pass each section at 65% to unlock Play.':cube?'First clear earns 300 tokens across all difficulties.':'Tap the screen or use F, J or Space.'}</small><small data-msg role="status"></small>`;
   }
   root.dataset.detail=String(open);
   if(open)choose(k);
@@ -72,23 +74,23 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
   if(index===now&&open===expand&&root.dataset.active)return;
   now=index;open=expand;
   root.dataset.active=swatch(now);
-  for(let i=0;i<2;i++){
+  for(let i=0;i<playlist.length;i++){
    card(i).setAttribute('aria-current',String(i===now));
    card(i).setAttribute('aria-expanded',String(open&&i===now));
    card(i).tabIndex=i===now?0:-1;
   }
-  root.querySelector('[data-position]').textContent=num(now)+' / 02';
+  root.querySelector('[data-position]').textContent=num(now)+' / '+num(playlist.length-1);
   deck.cue(playlist[now]);details();
   if(keyboard)card(now).focus({preventScroll:true});
  }
  function step(dir,keyboard){
-  const next=Math.min(1,Math.max(0,now+dir));
-  if(next!==now)move(next,false,keyboard);
+  const next=Math.min(playlist.length-1,Math.max(0,now+dir));
+  if(next!==now){deck.tap('hover');move(next,false,keyboard)}
  }
  root.innerHTML=`
-  <div class="hs-screen ${swatch(0)}" data-img="${poster(0)}"></div><div class="hs-screen ${swatch(1)}" data-img="${poster(1)}"></div><div class="hs-shade"></div>
-  <header class="hs-pick-bar"><button data-act="back" aria-label="Back to Hammer">${icon('back')}</button>
-    <div class="hs-branded">${badge('music')}<b>${gd('Hammer Levels')}</b></div>
+  ${playlist.map((_,i)=>`<div class="hs-screen ${swatch(i)}" data-img="${poster(i)}"></div>`).join('')}<div class="hs-shade"></div>
+  <header class="hs-pick-bar"><button data-act="back" aria-label="Back to rhythm games">${icon('back')}</button>
+    <div class="hs-branded">${badge('music')}<b>${gd(cube?'Cube Levels':'Hammer Levels')}</b></div>
     <span class="hs-private">${badge('lock')}Private playtest</span>
     ${soundChip('Preview · 40%')}
   </header>
@@ -96,17 +98,21 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
    <div class="hs-left"><div class="hs-artcopy" aria-live="polite"></div>
     <div class="hs-best"></div></div>
    <section class="hs-right" aria-label="Song list">
-    <div class="hs-song-nav"><h2>${gd('Select song')}</h2><span data-position></span>
+    <div class="hs-song-nav"><h2>${gd(cube?'Select level':'Select song')}</h2><span data-position></span>
      <button data-step="-1" aria-label="Previous song">${icon('up')}</button><button data-step="1" aria-label="Next song">${icon('down')}</button></div>
     <div class="hs-stack">${playlist.map((v,i)=>`<button type="button" data-song="${i}" class="hs-track ${swatch(i)}">${strip(i)}</button>`).join('')}</div>
     <div class="hs-mix-panel"></div>
    </section>
   </div>
-  <footer class="hs-pick-foot"><span class="hs-hints"><kbd>↑</kbd><kbd>↓</kbd> Browse <kbd>Enter</kbd> Select</span>
-    <span class="hs-beatline"><i></i></span><span>80% to clear &nbsp; · &nbsp; <b>S+ at 99%</b></span></footer>`;
+  <footer class="hs-pick-foot"><span class="hs-hints">${cube?'<kbd>←</kbd><kbd>→</kbd> Difficulty':'<kbd>↑</kbd><kbd>↓</kbd> Browse'} <kbd>Enter</kbd> Select</span>
+    <span class="hs-beatline"><i></i></span><span>${target}% to clear &nbsp; · &nbsp; <b>S+ at 99%</b></span></footer>`;
  const stage=()=>root.isConnected;
- scenes.jackets().then(urls=>{if(stage()){art=urls;fillImages()}}).catch(()=>{});
- for(let i=0;i<2;i++){
+ if(cube){
+  root.classList.add('hs-wave');
+  for(const b of root.querySelectorAll('[data-step]'))b.remove();
+  waveArt().then(url=>{if(stage()&&url){art=[url,url,url];fillImages()}}).catch(()=>{});
+ }else scenes.jackets().then(urls=>{if(stage()){art=urls;fillImages()}}).catch(()=>{});
+ for(let i=0;i<playlist.length;i++){
   const item=card(i);
   // Crossing a second jacket on the way to Play should preserve the selection.
   item.addEventListener('pointermove',e=>{
@@ -147,12 +153,16 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
  root.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
   if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();step(e.key==='ArrowDown'?1:-1,true)}
-  if(open&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();root.querySelectorAll('[data-mix]')[e.key==='ArrowLeft'?0:1].click()}
+  if(open&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();const list=groups[now];
+   const i=(list.indexOf(keys[now])+(e.key==='ArrowLeft'?-1:1)+list.length)%list.length;
+   root.querySelectorAll('[data-mix]')[i].click();
+  }
   if(e.key==='Enter'&&e.target.matches('[data-song]')){
-   e.preventDefault();if(!e.repeat){if(open)root.querySelector('[data-act=play]')?.click();else move(now,true)}
+   e.preventDefault();if(!e.repeat){if(open)root.querySelector('[data-act=play]')?.click();else card(now).click()}
   }
  });
  move(now,open);card(now).focus({preventScroll:true});
- return {state:()=>({chosen:now,selected:open}),collapse:()=>move(now,false,true),
-  refresh(){for(let i=0;i<2;i++)card(i).innerHTML=strip(i);fillImages();details()}};
+ return {state:()=>({chosen:now,selected:open,key:keys[now]}),collapse:()=>move(now,false,true),
+  refresh(){for(let i=0;i<playlist.length;i++)card(i).innerHTML=strip(i);fillImages();details()}};
 }

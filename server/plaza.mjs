@@ -140,6 +140,34 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
    const info=({air,last,chat,seen,...a})=>({...a,jump:now-air<600?now-air:null,chat:now-last<3400?chat:''});
    return ({self:info(p),others:[...people.values()].filter(a=>a.seat!==seat).map(info)});
   }
+  if(op==='rhythm-accuracy'&&preview){
+   const wave=mode==='tidal',loop=mode==='endless'||mode==='punch',offset=data.offset??0;
+   if(!trial&&!['fixed','hell','tidal','endless','punch'].includes(mode)||
+     wave&&!difficulties.includes(data.difficulty)||!Number.isSafeInteger(offset)||offset<0)return invalidRequest();
+   // Read best percentages directly from the old saves. For Endless, include the
+   // best-score run saved before we tracked accuracy independently.
+   const path=(trial?'$.previewBests.':'$.levelBests.')+(wave?data.difficulty:mode);
+   const page=sql.prepare(`WITH results AS (
+     SELECT player,json_extract(account,?) accuracy FROM game_rhythm
+     UNION ALL SELECT player,accuracy FROM game_rhythm_best WHERE mode=?
+    ), bests AS (
+     SELECT player,max(accuracy) accuracy FROM results
+     WHERE typeof(accuracy) IN ('integer','real') AND accuracy BETWEEN 0 AND 100 GROUP BY player
+    )
+    SELECT b.player id,b.accuracy,rank() OVER(ORDER BY b.accuracy DESC) place,
+     count(*) OVER() total,coalesce(nullif(d.display_name,''),d.username,'Player') name,
+     d.avatar_hash,d.discord_id,d.default_avatar_index
+    FROM bests b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
+    WHERE p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
+    AND coalesce(json_extract(p.wallet,'$.legacyTransfer'),0)=0
+    ORDER BY b.accuracy DESC,b.player LIMIT 25 OFFSET ?`).all(path,loop?mode:'',adminOwner,now,offset);
+   const rows=page.map(({id,accuracy,place,name,discord_id,avatar_hash,default_avatar_index})=>({
+    id,accuracy,place,name:cleanText(name,40),avatar:avatar_hash?
+     'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':
+     'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'
+   }));
+   return {rows,total:page[0]?.total||0};
+  }
   if(op==='hammer-course'&&trial){
    const learned=graduate(mode,account.hammerLearned||[],data.sections);
    if(!learned)reject('Reach 65% in each tutorial section first.',400);
@@ -164,7 +192,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
      FROM game_rhythm_best b JOIN game_profiles p ON p.player_id=b.player ${profileJoin}
      WHERE b.mode=? AND p.owner<>? AND coalesce(p.leaderboard_excluded,0)=0 AND (p.banned_at IS NULL OR p.banned_until<=?)
      ORDER BY b.score DESC,b.at,b.player LIMIT ?`);
-   const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now,preview&&k==='endless'?25:10))
+   const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now,preview?25:10))
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
     return ({balance:account.balance,paid:account.paid,runs,award,eligible,
@@ -258,6 +286,8 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
      if(accuracy>=rules.pass&&!account.tidalPaid){award=rules.reward;account.tidalPaid=true}
     }else award=Math.max(0,tierPayout(accuracy)-(account[tierKey]||0));
    }else if(complete&&good>0){
+    const bests=account.levelBests??={};
+    bests[mode]=Math.max(bests[mode]||0,Math.floor(accuracy*10)/10);
     award=Math.min(1000,10+Math.floor((good*2+combo+perfect)*accuracy/150));
     entry={mode,score,good,combo,accuracy:Math.floor(accuracy*10)/10,at:now};
    }

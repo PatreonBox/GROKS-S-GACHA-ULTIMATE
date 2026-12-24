@@ -11,7 +11,52 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const levelRules={...regularLevels},bonus=Object.create(null);
  let booklet=null,reading=false,personal={},encore=null,wood=woods,scenes=null;
  let lounge=null,picker=null,selection=0,learnedParts=[],pausedArt=null,tutorialArt=null,checks=[];
- const course=()=>!!encore&&!boxing();
+ const course=()=>!!encore;
+ let dismissRanks=null,artPromise=null,waveJacket;
+ const deviceKey=()=>boxing()?'cube':'hammer';
+ const timingKey=()=>course()?'offset-'+deviceKey():'offset';
+ const calibratedKey=()=>'calibrated-'+deviceKey();
+ function loadTiming(){
+  offset=clamp(+read(timingKey(),read('offset',0)),-160,160);
+ }
+ function enterPlay(tutorial){
+  if(course()&&!read(calibratedKey(),false))return calibrate(tutorial?'tutorial':'run');
+  if(tutorial&&!course())return calibrate('tutorial');
+  return play(false,tutorial);
+ }
+ const introCalibration=()=>calBack==='tutorial'||calBack==='run';
+ const hasPicker=()=>!!bonus[mode]||course()&&mode==='tidal';
+ function accuracyBoard(){
+  if(!encore||dismissRanks)return;
+  const choice=picker?.state().key;
+  const wave=boxing()&&page==='catalog',key=wave?'tidal':choice||mode;
+  const diff=wave?choice:difficulty;
+  dismissRanks=encore.rankings({host:el,signal,name:titles[key]+(wave?' · '+diff:bonus[key]?' · '+bonus[key].mix:''),
+   request:offset=>studio({op:'rhythm-accuracy',mode:key,difficulty:diff,offset},signal),
+   gradeLogo:menu().gradeLogo,close:()=>{dismissRanks=null}});
+ }
+ async function waveArt(){
+  if(waveJacket)return waveJacket;
+  if(!stockReady)await new Promise(resolve=>el.addEventListener('studio-ready',resolve,{once:true,signal}));
+  if(signal.aborted)return;
+  const old=c,art=document.createElement('canvas');
+  art.width=1280;art.height=720;
+  try{
+   c=art.getContext('2d');
+   oceanStage(c,-40,1320,-32,740,485,334,.3,true,decal);
+   decal('shell',443,346,154,154,-.33);
+   decal('star',356,249,69,69,-.21);
+   decal('star',533,308,44,44,.14);
+   waveJacket=art.toDataURL('image/webp',.86);
+   return waveJacket;
+  }finally{c=old}
+ }
+ function jackets(){
+  if(!artPromise)artPromise=scenes.jackets().then(urls=>Promise.all(urls.slice(0,2).map(async url=>{
+   const img=new Image();img.src=url;await img.decode();return img;
+  }))).then(images=>tutorialArt=images).catch(err=>{artPromise=null;throw err});
+  return artPromise;
+ }
  const required=()=>bonus[mode]?encore.missingLessons(mode,learnedParts).length>0:!read(learnKey(),false);
  const assetRoot='/owner/hammer/';
  // Only a private server response advertises a booklet. Guests do not
@@ -27,7 +72,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    if(!response.ok)throw Error('Level list unavailable');
    const data=await response.json();
    if(signal.aborted)return;
-   scenes=panel.presentation(data.songs,fetch,signal);
+   scenes=panel.presentation(data.songs,fetch,signal,el);
    const glamour=data.songs.find(item=>item.mode==='stage3');
    glamour.duration=133.5;
    data.songs.push(panel.glamourIntro(glamour));
@@ -40,16 +85,19 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    }
    panel.loadStyle();
    booklet=data;encore=panel;wood=panel.materials;previewPending=false;
+   loadTiming();
+   for(const name of difficulties)data.icons[name]='/assets/faces/'+name+'.webp';
+   jackets().catch(()=>{});
    lounge=panel.jukebox({scenes,track:cacheTrack,songs:bonus,open:openAudio,signal});
    el.dataset.encore='yes';el.dataset.steady=String(quiet);
    if(stockReady)bakePlanks();
-   if(page==='lobby'&&!boxing()){
+   if(page==='lobby'){
     if(mode==='fixed')hammerHome=true;
     lobby(false);
    }
   }catch{
    previewPending=false;
-   if(!signal.aborted&&page==='lobby'&&!boxing()){
+   if(!signal.aborted&&page==='lobby'){
     lobby(false);
     post($('[data-msg]'),'Private levels unavailable. Reopen Hammer to retry.');
    }
@@ -58,17 +106,23 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const badge=(name,cls='')=>`<img class="${cls}" alt="" src="${booklet.icons[name]}">`;
  let picking='songs',lastMain='stage4x',lastGlamour='stage3',hammerHome=true,highs={};
  const menu=()=>encore.createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRules,titles,
-  lastMain,lastGlamour,badge,action,fmt,durationText,title});
+  mixButton,lastMain,lastGlamour,badge,action,fmt,durationText,title});
  function catalog(chosen=selection,selected=false){
-  if(!encore||boxing())return;
+  if(!encore)return;
+  const cube=boxing();
+  if(cube){mode='tidal';chosen=0}
+  const tracks=cube?Object.fromEntries(difficulties.map(k=>[k,{...levelRules.tidal,title:titles.tidal,
+   mix:k[0].toUpperCase()+k.slice(1),bpm:150,count:tidalChart(k).length}])):bonus;
   picking='songs';hammerHome=false;setTraining(false);held.clear();
   view('catalog');
-  overlay.innerHTML='<section class="hs-jukebox" aria-label="Hammer levels"></section>';
+  overlay.innerHTML='<section class="hs-jukebox" aria-label="Rhythm levels"></section>';
   const root=$('.hs-jukebox');
-  picker=encore.openPicker({root,chosen,selected,choices:[lastGlamour,lastMain],bonus,badge,fmt,durationText,
-   scenes,deck:lounge,gradeLogo:menu().gradeLogo,progress:()=>learnedParts,
-   personal:k=>({...highs[k],accuracy:highs[k]?.accuracy??personal[k]}),
+  picker=encore.openPicker({root,chosen,selected,choices:cube?[difficulty]:[lastGlamour,lastMain],bonus:tracks,badge,fmt,durationText,
+   cube,waveArt,accuracyButton:encore.accuracyButton,
+   scenes,deck:lounge,gradeLogo:menu().gradeLogo,progress:()=>cube?!required():learnedParts,
+   personal:k=>({...highs[k],accuracy:highs[k]?.accuracy??(cube?levelBests:personal)[k]}),
    choose:k=>{
+    if(cube){difficulty=k;status();return}
     mode=k;el.dataset.game=k;selection=bonus[k].slot===2?0:1;
     if(selection)lastMain=k;else lastGlamour=k;
     prepareTrack(k);status();
@@ -76,10 +130,10 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  function returnToLevel(){
   stopSong();held.clear();charging=null;lesson=null;hit=judge=null;ashes=[];burst=[];settled=true;
-  catalog(bonus[mode].slot===2?0:1);
+  catalog(bonus[mode]?.slot===2?0:1);
  }
  function songMenu(group='songs'){
-  if(!encore||boxing())return;
+  if(!encore)return;
   if(group==='songs')return catalog();
   picking=group;hammerHome=true;view('songs');topText.innerHTML=title('Hammer Showdown');
   overlay.innerHTML=menu().songMenu(group);
@@ -94,7 +148,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const accuracyOf=a=>Math.floor(rhythmAccuracy(a)*10)/10;
  const boxing=()=>mode==='punch'||mode==='tidal';
  const timed=()=>!!levelRules[mode];
- const learnKey=()=>boxing()?'learned4-punch':encore?'hammer-course-3-'+mode:'learned3-hammer';
+ const learnKey=()=>encore?'course-4-'+mode:boxing()?'learned4-punch':'learned3-hammer';
  const steps=()=>lessons.length;
  let difficulty='normal',boarded=false,tidalPaid=false,hellPaid=0,levelBests={},charging=null,skipAt=0;
  const durationText=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
@@ -115,7 +169,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function updateBalance(data){
   balance=data.balance;records=data.runs||[];
   highs={...data.personalRecords,...(data.hammerPreview?data.previewRecords:{})};
-  if(previewPending&&!data.hammerPreview){previewPending=false;if(page==='lobby'&&!boxing())lobby(false)}
+  if(previewPending&&!data.hammerPreview){previewPending=false;if(page==='lobby')lobby(false)}
   if(data.hammerPreview){
    personal=data.previewBests||{};
    if(data.hammerLearned)learnedParts=[...new Set([...learnedParts,...data.hammerLearned])];
@@ -147,11 +201,11 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   }
   if(timed()){box.innerHTML=tiers()+(boarded?'':'<small>Finish all 95 nails to unlock Rhythm Hell.</small>');return}
   const group=mode==='punch'?'punch':'endless';
-  const list=records.filter(r=>r.mode===group&&r.id).slice(0,encore&&group==='endless'?25:10);
+  const list=records.filter(r=>r.mode===group&&r.id).slice(0,encore?25:10);
   box.innerHTML='<header><b>Top runs</b><span>10–1,000 '+rewardIcon+'</span></header>';
-  if(encore&&group==='endless')box.innerHTML='<header><b>'+gdText('Leaderboard','gold')+'</b><span>Top 25</span></header>';
+  if(encore)box.innerHTML='<header><b>'+gdText('Leaderboard','gold')+'</b><span>Top 25</span></header>';
   const best=highs[group];
-  if(best&&!boxing())box.insertAdjacentHTML('beforeend',`<small class="hs-my-run">Your best &nbsp; ${fmt(best.score)} pts · ${best.accuracy}% · ${best.combo}× · ${rhythmGrade(best.accuracy).rank}</small>`);
+  if(best&&encore)box.insertAdjacentHTML('beforeend',`<small class="hs-my-run">Your best &nbsp; ${fmt(best.score)} pts · ${best.accuracy}% · ${best.combo}× · ${rhythmGrade(best.accuracy).rank}</small>`);
   if(!list.length){box.insertAdjacentHTML('beforeend','<small>No ranked runs yet.</small>');return}
   const rows=doc.createElement('section');rows.className='hs-ranking';box.append(rows);
   for(const [i,r] of list.entries()){
@@ -213,22 +267,23 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    const comp=ac.createDynamicsCompressor();comp.threshold.value=-3;comp.knee.value=2;comp.ratio.value=8;comp.attack.value=.002;comp.release.value=.055;
    mix.connect(comp).connect(ac.destination);
   }
-  return {audio:ac,bus:musicBus};
+  return {audio:ac,bus:musicBus,fx:effects};
  }
  function view(next){
-  if(picker){selection=picker.state().chosen;picker=null}
+  if(picker){if(page==='catalog'&&!boxing())selection=picker.state().chosen;picker=null}
   if(['lobby','catalog','play','learned','done','songs'].includes(next))pausedArt=null;
   if(next!=='catalog')lounge?.cue(course()&&(['lobby','songs'].includes(next)||next==='settings'&&!pausedArt)?'lounge':'');
   if(!pausedArt)delete el.dataset.frozen;
   $('.hs-lesson')?.remove();
   skipAt=0;
+  if(course())overlay.scrollTop=0;
   page=next;el.dataset.view=page;el.dataset.game=mode;overlay.replaceChildren();
-  const heading=next==='lobby'?'Rhythm games':practice?'Practice':titles[mode];
+  const heading=next==='lobby'?'Rhythm games':practice&&(!course()||next!=='learned')?'Practice':titles[mode];
   if(course())topText.innerHTML=title(heading);
   else topText.textContent=heading;
   el.querySelector('.hs-clock')?.remove();
   if(page==='play'){
-   if(timed()&&!practice)el.insertAdjacentHTML('beforeend','<time class="hs-clock" aria-label="Song time remaining"></time>');
+   if(timed()&&!practice||practice&&course())el.insertAdjacentHTML('beforeend','<time class="hs-clock" aria-label="Song time remaining"></time>');
    el.focus({preventScroll:true});
    controls.innerHTML='<div data-tip></div><button data-strike>'+gdText(boxing()?'Punch':'Strike')+' <kbd>Space</kbd></button>';
    if(practice&&course()){
@@ -254,29 +309,30 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    const text=$('[data-play-text]');if(text&&text.dataset.name!==label){text.innerHTML=gdText(label);text.dataset.name=label}
    post($('[data-msg]'),failed?loadError:'');return;
   }
-  if(waiting&&!failed)b.textContent=trackErrors.has(recording(mode))?'Retry track':'Loading track…';
-  else if(ready&&!failed)b.innerHTML=gdText('Play');
+  if(encore&&(!ready||waiting)&&!failed)b.innerHTML=gdText('Loading');
+  else if(waiting&&!failed)b.textContent=trackErrors.has(recording(mode))?'Retry track':'Loading track…';
+  else if(ready&&!failed)b.innerHTML=gdText(encore&&required()?'Learn and play':'Play');
   else b.textContent=failed?'Retry download':'Loading audio…';
   $('[data-msg]').textContent=failed?loadError:(!timed()||!encore&&mode!=='tidal')&&earned>=limit?'Daily limit reached. Rewards reset at midnight UTC.':'';
  }
  let dataRequest=0;
  function lobby(refresh=true){
   stopSong();held.clear();charging=null;setTraining(false);view('lobby');hit=judge=null;ashes=[];burst=[];lesson=null;
-  if(encore&&bonus[mode]&&!hammerHome)return catalog(bonus[mode].slot===2?0:1,true);
+  if(hasPicker()&&!hammerHome)return catalog(bonus[mode]?.slot===2?0:1,true);
   const punch=boxing(),endless=mode==='endless',wave=mode==='tidal',hell=mode==='hell';
   backdrop=null;
   const extra=bonus[mode];
-  const loading=previewPending&&!encore&&!punch;
+  const loading=previewPending&&!encore;
   const info=extra?extra.info:wave?'Tap when an object reaches your glove. Hold on the low tone. Release on the high chime as the shard lands.':
    hell?'Listen, then echo each note with a tap. Alternate F and J for fast rolls. Reach 80% to clear.':
    mode==='punch'?'Follow the '+cueName()+'. Tap at glove height. Hold on the low tone and release when the shard lands.':
    endless?'Ashley Wave Trials · 164 BPM. Tap when each nail reaches the hammer.':
    'Tap at the hammer face. Finish all 95 nails and hit 80% accuracy to earn tokens.';
-  overlay.innerHTML=loading?'<div class="hs-load" role="status">Opening Hammer Showdown…</div>':
-   encore&&!punch?menu().hammerLobby(info,hammerHome):`<section class="hs-card hs-selection">
+  overlay.innerHTML=loading?'<div class="hs-load" role="status">'+gdText('Loading','gold')+'</div>':
+   encore?menu().hammerLobby(info,hammerHome):`<section class="hs-card hs-selection">
    <div class="hs-tabs" aria-label="Game">${action('hammer','Hammer Showdown',punch?'':'on')}${action('punch','Cube Break',punch?'on':'')}</div>
    <div class="hs-levels hs-mode">${action(punch?'tidal':'fixed','Levels',timed()?'on':'')}${action(punch?'punch-loop':'endless','Endless',timed()?'':'on')}</div>
-   ${timed()?`${!punch?`<div class="hs-deck hs-songs" role="group" aria-label="Hammer levels">
+   ${timed()?`${!punch?`<div class="hs-deck hs-songs" role="group" aria-label="Rhythm levels">
      <button data-act="fixed" aria-pressed="${!hell}">1 · Boarding</button>
      <button data-act="hell" aria-pressed="${hell}">2 · Rhythm Hell</button></div>`:''}
     <section class="hs-song" data-title="${mode}">
@@ -295,14 +351,14 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    <div class="hs-pocket" data-pocket></div>
    <div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div><small data-msg role="status"></small></section>`;
   overlay.scrollTop=0;
-  if(encore&&!punch)scenes.jackets().catch(()=>{});
+  if(encore)jackets().catch(()=>{});
   if(extra&&!hammerHome){prepareTrack(mode);scenes.prepare(extra.slot)}
   else if(!extra&&mode!=='fixed')cacheTrack(timed()?mode:punch?playlists[style][0]:'ashley').catch(()=>{});
   showScores();
   if(refresh){
    const request=++dataRequest;
    studio({op:'scores'},signal).then(d=>{if(request===dataRequest)updateBalance(d)}).catch(()=>{
-    if(previewPending){previewPending=false;if(page==='lobby'&&!boxing())lobby(false)}
+    if(previewPending){previewPending=false;if(page==='lobby')lobby(false)}
     if(page==='lobby')post($('[data-msg]'),'Reopen the menu to refresh progress.');
    });
   }
@@ -326,7 +382,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(e.target.name==='level'){gain=v/100;if(mix)mix.gain.value=gain;save('level',gain)}
   else if(e.target.name==='effects'){fxLevel=v/100;if(effects)effects.gain.value=fxLevel;save('effectLevel',fxLevel)}
   else if(e.target.name==='track'){trackLevel=v/100;if(musicBus)musicBus.gain.value=trackLevel;save('trackLevel',trackLevel)}
-  else {offset=v;save('offset',v)}
+  else {offset=v;save(timingKey(),v)}
   e.target.previousElementSibling.textContent=v+(e.target.name==='offset'?' ms':'%');
  });
  async function preload(){
@@ -349,7 +405,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     image('core','/arcade-art/collectibles/fireShardBig_001.png'),
     image('mana','/interface-art/invest/mana.png'),image('spray','/plaza/rhythm/spray.png'),image('splash','/plaza/rhythm/splash.png'),image('block','/army-art/gd-block.png'),image('note','/interface-art/music-note.png')]);
    prepSprites();prepareArt();Object.assign(pics,makeCargo());wordStamps();stockReady=true;backdrop=null;
-   if(version===assetVersion)ready=true;
+   if(version===assetVersion){ready=true;el.dispatchEvent(new Event('studio-ready'))}
   }catch(err){failed=true;loadError='Check the connection and your sign-in.'}
   status();
  }
@@ -369,7 +425,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    <div class="hs-grades"><span>${fmt(tally.score)} points</span><span>${tally.good} hits</span><span>${accuracyOf(tally)}%</span></div>
    ${action('resume','Resume','hs-go')}
    <div class="hs-levels">${action('restart','Restart')}${action('options','Settings')}</div>
-   ${action('lobby',bonus[mode]?'Levels':'Main menu')}</section>`;
+   ${action('lobby',hasPicker()?'Levels':'Main menu')}</section>`;
   $('[data-act=resume]').focus({preventScroll:true});
  }
  function requestExit(restart=false){
@@ -435,7 +491,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   overlay.innerHTML=`<section class="hs-card hs-result" data-rank="${rank[0]}" data-steady="${quiet}" aria-label="Run results">
    <h2>${meter}<span class="hs-ink hs-glint" data-label="${headline}">${headline}</span>${meter}</h2>
    <div class="hs-totals">
-    ${record}
+    ${encore?'<div class="hs-vinyl">'+menu().gradeLogo(accuracy)+'</div>':record}
     <div class="hs-numbers">
      <div class="hs-points${score.length>7?' is-long':''}"><b class="hs-ink" data-label="${score}">${score}</b> <small>points</small></div>
      <div class="hs-precision"><b class="hs-ink" data-label="${accuracy}%">${accuracy}%</b> <small>accuracy</small></div>
@@ -449,7 +505,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    <div class="hs-recap">${detail}</div>
    ${timed()&&!cleared?'<p class="hs-goal">Reach '+levelRules[mode].pass+'% accuracy to clear '+titles[mode]+'.</p>':''}
    <div class="hs-payment" role="status">Saving run…</div>
-   <div class="hs-again">${action('lobby',bonus[mode]?'Levels':'Main menu')}${action('restart','Play again','hs-go')}</div>
+   <div class="hs-again">${action('lobby',hasPicker()?'Levels':'Main menu')}${action('restart','Play again','hs-go')}</div>
   </section>`;
   overlay.scrollTop=0;
   const note=$('.hs-payment');
@@ -506,13 +562,16 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   })().catch(e=>{trackData.delete(name);throw e}));
   return trackData.get(name);
  }
+ const practiceTrack=()=>mode==='endless'?'ashley':recording(mode);
  async function loadDeck(){
-  const names=practice&&course()?(mode==='fixed'?[]:[mode==='endless'?'ashley':recording(mode)]):practice?(boxing()?['velvet','ringside']:['velvet']):bonus[mode]?[recording(mode)]:mode==='tidal'?['tidal','ringside']:mode==='hell'?['hell']:mode==='endless'?['ashley']:[...playlists[style],'ringside'];
+  const names=practice&&!course()?(boxing()?['velvet','ringside']:['velvet']):
+   mode==='fixed'?[]:mode==='punch'?[...playlists[style],'ringside']:
+   mode==='tidal'?['tidal','ringside']:[practiceTrack()];
   if(boxing()&&!clips.size)names.push('tidal-hits');
   for(const key of audio.keys())if(!names.includes(key))audio.delete(key);
   await Promise.all(names.map(async key=>{
    if(audio.has(key))return;
-   if(bonus[key]&&lounge){
+   if((bonus[key]||key==='tidal')&&lounge){
     const track=await lounge.buffer(key);
     if(track.duration<levelRules[key].duration-.1)throw Error('Incomplete preview track');
     audio.set(key,track);return;
@@ -723,14 +782,16 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    if(span<.004)continue;
    scheduled.add(s);
    const src=ac.createBufferSource(),env=ac.createGain();
-   src.buffer=mode==='fixed'?song:audio.get(mode==='endless'?'ashley':recording(mode));
+   src.buffer=s.buffer;
+   if(s.loop){src.loop=true;src.loopStart=s.clip;src.loopEnd=s.loopEnd}
    const loud=mode==='endless'?.23:.76;
-   const ramp=Math.min(.028,span*.28);
+   const ramp=Math.min(begin===s.t?.44:.045,span*.28);
    env.gain.setValueAtTime(0,at);env.gain.linearRampToValueAtTime(loud,at+ramp);
-   env.gain.setValueAtTime(loud,at+span-ramp);env.gain.linearRampToValueAtTime(0,at+span);
+   env.gain.setValueAtTime(loud,at+span-Math.min(.74,span*.32));env.gain.linearRampToValueAtTime(0,at+span);
    src.connect(env).connect(deckGain);voices.add(src);
    src.onended=()=>{voices.delete(src);src.disconnect();env.disconnect()};
-   src.start(at,s.clip+begin-s.t,span);
+   const offset=s.loop?(begin-s.t)%(s.loopEnd-s.clip):begin-s.t;
+   src.start(at,s.clip+offset,span);
   }
   if(!practice&&mode==='punch')for(const s of segments){
    if(scheduled.has(s)||s.end<=pos||s.t>pos+6)continue;
@@ -765,7 +826,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function launchDeck(pos){
   deckGain=ac.createGain();deckGain.gain.value=1;deckGain.connect(musicBus);
   if(practice&&!course())practiceMusic(pos);
-  else if(mode==='tidal'){
+  else if(mode==='tidal'&&!practice){
    const src=ac.createBufferSource();src.buffer=audio.get('tidal');
    deckGain.gain.value=.46;src.connect(deckGain);music=src;src.start(start+pos,pos);
   }
@@ -800,6 +861,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  function leaveCalibration(){
   const to=calBack;stopCalibration();
+  if(course()&&introCalibration())save(calibratedKey(),true);
+  if(to==='run')return play();
   if(to==='tutorial')return play(false,true);
   settings(to);
  }
@@ -809,14 +872,15 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(course())topText.innerHTML=title('Sound and timing');else post(topText,'Sound and timing');
   overlay.innerHTML=`<section class="hs-card hs-cal">
    <h2>${title('Calibrate')}</h2>
+   ${course()?`<div class="hs-test-for">${gdText(boxing()?'Cube Break':'Hammer Showdown')}</div>`:''}
    <div class="cal-sub">${titles[mode]}  ·  96 BPM</div>
-   <p>Listen for two count-in clicks. Then tap with each of the next eight clicks as the stars meet. Use the same headphones and controls you’ll play with.</p>
-   <div class="cal-road"><i>★</i><i>★</i><b>${rewardIcon}</b></div>
+   <p>${course()?'Listen to two clicks. Then tap eight times as the stars meet.':'Listen for two count-in clicks. Then tap with each of the next eight clicks as the stars meet. Use the same headphones and controls you’ll play with.'}</p>
+   <div class="cal-road">${course()?'<i></i><i></i>':'<i>★</i><i>★</i>'}<b>${rewardIcon}</b></div>
    <div class="cal-dots" aria-hidden="true">${'<i></i>'.repeat(8)}</div>
    <div data-cal-status role="status">Tap the button or press Space to begin.</div>
    ${action('check-beat','Start test','hs-go')}
    <label><span>${setting('Hit offset')}</span> <output>${msLabel(offset)}</output><input name="suggestion" type="range" min="-160" max="160" step="5" value="${offset}"></label>
-   <div class="hs-levels">${action('cal-skip',to==='tutorial'?(course()?'Keep offset':'Skip'):'Cancel')}${action('cal-save',to==='tutorial'?'Save and learn':'Save','hs-go')}</div>
+   <div class="hs-levels">${action('cal-skip',introCalibration()?(course()?'Keep offset':'Skip'):'Cancel')}${action('cal-save',to==='tutorial'?'Save and learn':to==='run'?'Save and play':'Save','hs-go')}</div>
   </section>`;
   const slider=$('[name=suggestion]'),btn=$('[data-act=check-beat]'),status=$('[data-cal-status]');
   state.pad=btn;
@@ -914,15 +978,22 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  ];
  let lesson=null,lessons=[];
  function stageLesson(index,base,retry=false,tooMany=false,previous=null){
+  if(lessons[index].beat){
+   trainingBeat=lessons[index].beat;trainingBpm=60/trainingBeat;
+   segments[0].dt=trainingBeat;
+  }
   const step=lessons[index],box=boxing(),dt=trainingBeat,lead=dt*2;
   const targets=[];
-  const prior={};for(const key of ['perfect','nice','good','extra'])prior[key]=tally[key];
+  const prior={};for(const key of ['perfect','nice','good','extra','score','miss','best'])prior[key]=tally[key];
   if(course()){
-   excerpts=excerpts.filter(s=>{if(s.end>=base-.01)return true;scheduled.delete(s);return false});
-   excerpts.push({t:base,end:base+8*dt,clip:step.clip});
+   notes=[];boards=[];cues=[];chartEnd=0;hit=judge=null;burst=[];ashes=[];charging=null;
+   const buffer=mode==='fixed'?song:audio.get(step.track||practiceTrack());
+   const section=encore.practiceLoop(step,dt,buffer.duration);
+   excerpts=[{...section,buffer,t:base,end:base+section.span}];
   }
-  for(const [at,pattern] of step.groups){
-   const anchor=base+at*dt,count=pattern.length;
+  const rounds=course()?excerpts[0].rounds:1;
+  for(let cycle=0;cycle<rounds;cycle++)for(const [at,pattern] of step.groups){
+   const anchor=base+(8*cycle+at)*dt,count=pattern.length;
    if(step.charge){
     targets.push(chargeAt(anchor,dt,dt,chartEnd++,index+1));continue;
    }
@@ -944,24 +1015,55 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     }
     notes.push(n);targets.push(n);
    }
-   if(step.kinds)boards.push(...encore.planksFor(targets));
+   if(step.kinds)boards.push(...encore.planksFor(targets.slice(-count)));
    else if(!box)boards.push({from:anchor-.185,to:targets.at(-1).t+.185,wood:step.wood});
   }
   // The click track stays on the quarter note, including the lesson on offbeats.
   const ticks=step.kinds?16:8;
-  for(let i=0;i<ticks;i++){
+  for(let i=0;i<ticks*rounds;i++){
    const at=base+i*dt*8/ticks;
    cues.push({t:at,at,count:1,gap:0,click:true,accent:i%4===0});
   }
   cues.sort((a,b)=>a.t-b.t);
   lesson={index,base,targets,retry,tooMany,previous,prior,extras:tally.extra,required:Math.ceil(targets.length*2/3)};
-  roundStart=base+8*dt;
-  if(page==='play')showLesson();
+  roundStart=base+8*dt*rounds;
+  if(!course()&&page==='play')showLesson();
+ }
+ function briefLesson(){
+  held.clear();stopSong();view('briefing');
+  const step=lessons[lesson.index],box=boxing();
+  const name=box?'Cube Break':wood[step.wood].name;
+  const tip=step[box?'punch':'hammer'];
+  const first=lesson.targets[0].t;
+  const slots=lesson.targets.filter(n=>n.t<8*trainingBeat);
+  const width=slots.at(-1).t-first+(step.charge?trainingBeat:0);
+  const row=slots.map(n=>{
+   const pct=6+88*(n.t-(n.hold||0)-first+(step.charge?trainingBeat:0))/(width||1);
+   return `<i style="left:${pct}%;--delay:${n.t-first}s;--width:${n.hold?88*n.hold/width:0}%"></i>`;
+  }).join('');
+  topText.innerHTML=title('Tutorial');
+  overlay.innerHTML=`<section class="hs-card hs-brief" style="--ink:${box?'#68f5ff':wood[step.wood].color}">
+   <div class="hs-section-no">${gdText('Part '+(lesson.index+1)+' / '+steps())} <span>${name}</span></div>
+   <h2>${title(step.title)}</h2>
+   ${lesson.retry?`<div class="hs-retry">${lesson.previous}% · ${lesson.tooMany?'Avoid extra taps.':'Try this part again.'}</div>`:''}
+   <p>${tip}</p>
+   <div class="hs-example" aria-label="${slots.length} targets per pattern" style="--span:${width+1.1}s">${row}</div>
+   <div class="hs-lesson-keys">${step.charge?'Hold Space and release':box?'Punch':'Strike'} &nbsp; <kbd>Space</kbd> <kbd>F</kbd> <kbd>J</kbd></div>
+   <div class="hs-brief-info"><span>${Math.round(roundStart)} sec · ${excerpts[0].rounds} rounds</span><b>65% to pass</b></div>
+   ${action('drill',lesson.retry?'Try again':'Ready','hs-go')}
+  </section>`;
+  $('[data-act=drill]').focus({preventScroll:true});
+ }
+ function startLesson(){
+  if(!lesson||!practice||!course())return;
+  void ac.resume().catch(()=>{});
+  held.clear();resumeTime=0;lastBuzz=-10;start=ac.currentTime+.95;
+  launchDeck(0);view('play');showLesson();lastPaint=-1;
  }
  function showLesson(){
   $('.hs-lesson')?.remove();
   const step=lessons[lesson.index],box=boxing();
-  const tip=course()&&lesson.retry?lesson.previous+'% · '+(lesson.tooMany?'Avoid extra taps. ': 'Try again. ')+step.hammer:(lesson.tooMany?'Avoid extra taps. ':lesson.retry?`Land ${lesson.required} of ${lesson.targets.length}. `:``)+step[box?'punch':'hammer'];
+  const tip=course()&&lesson.retry?lesson.previous+'% · '+(lesson.tooMany?'Avoid extra taps. ': 'Try again. ')+step[box?'punch':'hammer']:(lesson.tooMany?'Avoid extra taps. ':lesson.retry?`Land ${lesson.required} of ${lesson.targets.length}. `:``)+step[box?'punch':'hammer'];
   if(course())topText.innerHTML=gdText('Tutorial','gold');
   else post(topText,'Practice · '+trainingBpm+' BPM');
   el.insertAdjacentHTML('beforeend',`<section class="hs-lesson" role="status">
@@ -979,7 +1081,12 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const {targets,base,index,pips,required}=lesson,beat=(t-base)/trainingBeat;
   const done=targets.reduce((sum,k)=>sum+(k.ok?1:0),0);
   const percent=course()?encore.markLesson(report()):0;
-  post(hudNodes.tip,done+' / '+targets.length+' hits'+(course()?' · '+percent+'%':''));
+  const count=targets.filter(n=>n.done).length;
+  const live=count&&course()?encore.markLesson({...report(),miss:count-done}):0;
+  const before=targets[0].t-(targets[0].hold||0)-t;
+  post(hudNodes.tip,course()&&before>.22?'Ready  ·  '+Math.ceil(before/trainingBeat):
+   done+' / '+targets.length+' hits'+(course()?' · '+live+'%':''));
+  if(course()&&hudNodes.time)post(hudNodes.time,durationText(Math.max(0,Math.ceil(roundStart-t))));
   const met=course()?percent>=encore.minimum:done>=required&&tally.extra-lesson.extras<=2;
   if(met!==lesson.met||hudNodes.tip.dataset.passed==null){
    lesson.met=met;hudNodes.tip.dataset.passed=String(met);
@@ -988,17 +1095,24 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    const current=Math.floor(Math.max(beat,0)*(lessons[index].kinds?2:1))%4;
    if(lesson.lastPulse!==current){pips.forEach((n,i)=>n.classList.toggle('lit',i===current));lesson.lastPulse=current}
   }
-  return (index+clamp(beat/8))/steps();
+  return (index+clamp((t-base)/(roundStart-base)))/steps();
  }
  function extendLesson(t){
   if(!lesson||drillReady)return;
-  if(t>=roundStart-.34){
+  if(t>=roundStart-(course()?0:.34)){
    const {targets,index,extras,required}=lesson;
    const mark=course()?report():null,accuracy=mark?encore.markLesson(mark):null;
    const won=mark?accuracy>=encore.minimum:targets.filter(k=>k.ok).length>=required&&tally.extra-extras<=2;
    if(won&&mark)checks.push(mark);
    if(won&&index===steps()-1){drillReady=roundStart;return}
    const tooMany=tally.extra-extras>2;
+   if(course()){
+    if(!won){
+     Object.assign(tally,lesson.prior);tally.combo=0;
+    }
+    stageLesson(index+(won?1:0),0,!won,tooMany,accuracy);
+    briefLesson();return;
+   }
    stageLesson(index+(won?1:0),roundStart,!won,tooMany,accuracy);
   }
   while(notes[0]?.t<t-2)notes.shift();
@@ -1027,7 +1141,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    ${boxing()||!encore?'':`<b>${gdText('Patterns learned')}</b>${menu().woodGuide(true)}`}
    <p>${aim} Only consecutive perfect hits build a combo.</p>
    <p>${timed()?'Finish the song with '+levelRules[mode].pass+'% accuracy to clear.':'Early and late hits cost 0.1 heart. A miss costs half a heart.'}</p>
-   ${action('begin','Start game','hs-go')}<div class="hs-levels">${action('practice','Practice again')}${action('lobby',bonus[mode]?'Levels':'Main menu')}</div></section>`;
+   ${action('begin','Start game','hs-go')}<div class="hs-levels">${action('practice','Practice again')}${action('lobby',hasPicker()?'Levels':'Main menu')}</div></section>`;
   if(bonus[mode]){
    const btn=$('[data-act=begin]'),snapshot={op:'hammer-course',mode,sections:checks};
    const complete=async()=>{
@@ -1100,11 +1214,18 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   notes=[];boards=[];cues=[];cueIndex=0;settled=false;roundStart=0;chartEnd=0;resumeTime=0;hit=judge=null;swingTime=-10;ashes=[];pulse=null;
   drillReady=0;burst=[];lesson=null;charging=null;segments=[];
   if(practice){
-   const grid=course()?encore.sampleGrid(mode,bonus[mode]):{bpm:72};
+   const grid=course()?encore.sampleGrid(mode,bonus[mode],style):{bpm:72};
    trainingBpm=grid.bpm;trainingBeat=60/trainingBpm;excerpts=[];checks=[];
    segments=[{i:0,t:0,end:Infinity,dt:trainingBeat,beats:32,track:'practice'}];
    lessons=boxing()?basicDrills:encore?encore.hammerLessons(mode,bonus[mode]):basicDrills.slice(0,4);
    if(bonus[mode])lessons=encore.songCourse(mode,bonus[mode],lessons,learnedParts);
+   else if(course()&&mode==='punch')lessons=lessons.map((step,i)=>{
+    const mix=playlists[style],track=mix[style==='funk'&&step.charge?1:i%mix.length];
+    const sourceBeat=60/bank.tracks[track].bpm;
+    // Rotate through the selected set. Later lessons use a new phrase even on a short loop.
+    const clip=sourceBeat*(i*8%bank.tracks[track].beats);
+    return {...step,track,beat:sourceBeat*grid.stride,clip};
+   });
    else if(course())lessons=lessons.map((step,i)=>({...step,clip:grid.phase+grid.bars[i%grid.bars.length]*trainingBeat/grid.stride}));
    stageLesson(0,0);
   }else if(bonus[mode])prepareBonus(bonus[mode]);
@@ -1132,22 +1253,19 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   scoreboard();
  }
  async function play(resume=false,lesson=false){
-  if(!resume&&!lesson&&course()&&required())return calibrate('tutorial');
+  if(!resume&&!lesson&&course()&&required())return enterPlay(true);
   if(failed){preload();return}
   if(!ready||page==='loading')return;
   if(!resume){stopSong();setTraining(lesson)}
   const id=++runId;
-  view('loading');overlay.innerHTML='<div class="hs-load">Getting the stage ready…</div>';
+  view('loading');overlay.innerHTML=course()?`<div role="status" class="hs-loading"><i></i>${gdText('Loading','gold')}<b></b></div>`:'<div class="hs-load">Getting the stage ready…</div>';
   try{
    openAudio();
    await ac.resume();
    if(!song||!knock||!wrong)[song,knock,wrong]=await Promise.all([songData,knockData,missData].map(b=>ac.decodeAudioData(b.slice(0))));
    if(mode==='punch')for(let i=0;i<4;i++)scene(i);
    if(practice&&bonus[mode]){
-    const [art]=await Promise.all([scenes.jackets(),loadDeck()]);
-    if(signal.aborted||id!==runId)return;
-    const picture=new Image();picture.src=art[bonus[mode].slot===2?0:1];
-    await picture.decode();tutorialArt=picture;
+    await Promise.all([jackets(),loadDeck()]);
    }
    else if(!practice&&bonus[mode])await Promise.all([loadDeck(),scenes.prepare(bonus[mode].slot)]);
    else if(practice||mode!=='fixed')await loadDeck();
@@ -1156,6 +1274,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    if(signal.aborted||id!==runId)return;
    stopSong();held.clear();
    if(!resume)prepare();
+   if(!resume&&practice&&course())return briefLesson();
    const pos=resume?resumeTime:0;
    const when=ac.currentTime+(resume?1.02:.12);
    start=when-pos;lastBuzz=-10;
@@ -1196,7 +1315,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(n.done)return;
   n.done=true;n.ok=true;n.hit=t;
   const grade=timingGrade(dt),perfect=grade==='Perfect',nice=grade==='Nice';
-  n.nice=nice;
+  n.nice=nice;n.grade=grade;
   if(nice)tally.nice++;
   tally.good++;tally.combo=perfect?tally.combo+1:0;
   if(mode==='endless'&&!practice){
@@ -1209,10 +1328,15 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   judge={t,label:grade+'!',timing:dt<0?'Early':'Late',combo:tally.combo};
   if(!boxing()){
    const fast=n.dense||mode==='endless'&&n.wood!==0;
-   hit={t,fast,n,lift:fast?.48:.76};swingTime=t;
+   hit={t,fast,n,lift:(fast?.48:.76)*(course()?(perfect?1.08:nice?.76:.9):1)};swingTime=t;
    driveNail(n);
-   if(!quiet)for(let i=0;i<(fast?4:7);i++)ashes.push({t:t+.022,vx:(Math.random()-.5)*420,vy:-65-Math.random()*285,a:i+Math.random()*3});
-   if(ashes.length>25)ashes.splice(0,ashes.length-25);
+   const count=course()?(perfect?fast?7:12:nice?3:6):fast?4:7;
+   if(!quiet)for(let i=0;i<count;i++){
+    const vx=(Math.random()-.5)*(course()&&perfect?570:420);
+    ashes.push({t:t+.022,vx,vy:-65-Math.random()*(course()&&nice?128:285),a:i+Math.random()*3,
+     icon:course()&&(perfect?['flashStar','p27','star','p19'][i%4]:nice?'p70':i%2?'p51':'p4')});
+   }
+   if(ashes.length>36)ashes.splice(0,ashes.length-36);
   }else{hit={t,n};impact(n,t)}
   scoreboard();
   if(tally.hp===0)finish();
@@ -1285,7 +1409,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(settled||page!=='play'||t<resumeTime)return;
   if(practice){
    if(drillReady){if(t>=drillReady)learned();return}
-   extendLesson(t);
+   extendLesson(t);if(page!=='play')return;
   }else if(!timed())extend(t);
   const corrected=t-offset*.001;
   for(const n of notes){
@@ -1309,14 +1433,17 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   }
  }
  function back(){
-  if(page==='calibrate'){stopCalibration();return calBack==='tutorial'?lobby():settings(calBack)}
+  if(dismissRanks)return dismissRanks();
+  if(page==='briefing')return hasPicker()?returnToLevel():lobby();
+  if(page==='calibrate'){stopCalibration();return introCalibration()?lobby():settings(calBack)}
   if(page==='catalog'){
    if(picker?.state().selected)return picker.collapse();
-   hammerHome=true;mode='fixed';lobby(false);$('[data-act=songs]')?.focus({preventScroll:true});return;
+   hammerHome=true;mode=boxing()?'tidal':'fixed';lobby(false);$('[data-act=songs]')?.focus({preventScroll:true});return;
   }
-  if((page==='done'||page==='learned')&&bonus[mode])return returnToLevel();
+  if((page==='done'||page==='learned')&&hasPicker())return returnToLevel();
   if(page==='songs'){hammerHome=true;lobby(false);$('.hs-mode [data-act='+picking+']')?.focus({preventScroll:true});return}
-  if(page==='lobby'&&encore&&!boxing()&&!hammerHome){
+  if(page==='lobby'&&encore&&!hammerHome){
+   if(boxing()){hammerHome=true;mode='tidal';lobby(false);return}
    if(mode==='endless'){hammerHome=true;lobby(false);$('[data-act=endless]')?.focus();return}
    return songMenu(bonus[mode]?'songs':'challenges');
   }
@@ -1333,19 +1460,30 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  on(el,'cancel',e=>{e.preventDefault();back()});
  for(const type of ['pointerdown','keydown'])on(el,type,e=>{if(!e.target.closest('[data-sound]'))lounge?.unlock()},true);
+ on(el,'pointerover',e=>{
+  const button=e.target.closest('button');
+  if(lounge&&e.pointerType==='mouse'&&button&&!button.disabled&&!button.contains(e.relatedTarget)&&
+    button.closest('.hs-jukebox,.hs-selection,.hs-list,.hs-chart-sheet'))void lounge.tap('hover');
+ },true);
  on(el,'click',e=>{
+  const button=e.target.closest('button');
+  if(!lounge||!button||button.disabled||button.matches('[data-strike],[data-act=check-beat]'))return;
+  void lounge.tap(['play','begin','drill','restart'].includes(button.dataset.act)?'accept':'click');
+ },true);
+ on(el,'click',e=>{
+  if(e.target.closest('[data-accuracy]'))return accuracyBoard();
   if(e.target.closest('[data-sound]'))return lounge?.toggle();
   const key=e.target.closest('[data-act]')?.dataset.act;if(!key)return;
   if(['back','done'].includes(key))return back();
   if(key==='calibrate')return calibrate($('.hs-card').dataset.return);
-  if(key==='reset-offset'){offset=0;save('offset',0);return settings($('.hs-card').dataset.return)}
+  if(key==='reset-offset'){offset=0;save(timingKey(),0);return settings($('.hs-card').dataset.return)}
   if(key==='cal-save'||key==='cal-skip'){
-   if(key==='cal-save'){offset=calibration.edits;save('offset',offset)}
+   if(key==='cal-save'){offset=calibration.edits;save(timingKey(),offset);if(course())save(calibratedKey(),true)}
    return leaveCalibration();
   }
   if(key==='settings'||key==='options')return settings(page);
   if(key==='lobby'){
-   if((page==='done'||page==='learned')&&bonus[mode])return returnToLevel();
+   if((page==='done'||page==='learned')&&hasPicker())return returnToLevel();
    if(page==='pause')return requestExit();
    if(page==='done')hammerHome=true;
    return lobby();
@@ -1353,18 +1491,19 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(key==='stay')return paused();
   if(key==='exit-run'&&page==='confirm'){
    if(el.dataset.exitIntent==='restart')return play(false,practice);
-   runId++;if(bonus[mode])return returnToLevel();hammerHome=true;return lobby();
+   runId++;if(hasPicker())return returnToLevel();hammerHome=true;return lobby();
   }
   if(key==='pause')return pause();
   if(key==='lofi'||key==='funk'){style=key;save('mix',style);lobby(false);return}
   if(key==='resume')return play(true);
-  if(key==='practice')return calibrate('tutorial');
+  if(key==='practice')return enterPlay(true);
+  if(key==='drill'&&page==='briefing')return startLesson();
   if(key==='begin'){
    if(course()&&(page!=='learned'||required()))return;
    if(!course())save(learnKey(),true);return play();
   }
   if(key==='play'&&bonus[mode]&&!available.has(recording(mode)))return prepareTrack(mode);
-  if(key==='play')return required()?calibrate('tutorial'):play();
+  if(key==='play')return enterPlay(required());
   if(key==='restart')return page==='pause'?requestExit(true):play(false,practice);
   if(difficulties.includes(key)){
    difficulty=key;
@@ -1376,6 +1515,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(['fixed','hell','tidal','endless','punch','hammer','punch-loop'].includes(key)){
    hammerHome=key==='hammer'||key==='punch';
    mode=key==='hammer'?'fixed':key==='punch'?'tidal':key==='punch-loop'?'punch':key;
+   if(course())loadTiming();
    lobby(false);
 
   }
@@ -1402,6 +1542,9 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(page==='calibrate'&&['Space','KeyD','KeyF','KeyJ','KeyK','Enter'].includes(k)){
    if(e.target.closest('button:not([data-act=check-beat]),input')&&['Enter','Space'].includes(k))return;
    e.preventDefault();e.stopPropagation();if(!e.repeat)calibration.tap(e.timeStamp);return;
+  }
+  if(page==='briefing'&&(k==='Enter'||k==='Space')&&!e.target.closest('[data-act=back]')){
+   e.preventDefault();e.stopPropagation();if(!e.repeat)$('[data-act=drill]')?.click();return;
   }
   if(page==='pause'&&k==='Space'&&!e.target.closest('button')){e.preventDefault();if(!e.repeat)play(true);return}
   if(page!=='play')return;
@@ -1644,6 +1787,10 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   pics.cable=cut('claw',470,8,84,320,44,100);
   pics.wheel=cut('saw',0,0,pics.saw.width,pics.saw.height,184,184);
   pics.shaft=cut('nail',148,35,54,289,54,289);
+  if(course()){
+   pics.nailEdge=edge(pics.shaft,20,4);
+   pics.hammerEdge=edge(pics.mallet,26,3.5);
+  }
   const strip=bitmap(128,160,g=>{
    g.scale(2,2);rect(0,0,64,80,'#091933');
    rect(0,2,64,68,grad(2,68,'#6685a5','#142643'));
@@ -2112,13 +2259,13 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function punchFrame(t,live){
   const left=screenX-130,right=screenX+W/scale+130,ground=485,cy=331;
   const x=live?(small?368:425):(small?442:307),target=x+(small?244:live?286:237);
-  const ocean=mode==='tidal'&&!practice;
-  const phase=live?phaseAt(t):ocean?334+(quiet?0:Math.sin(t*.12)*9):t*(style==='lofi'?1.333:2);
+  const ocean=mode==='tidal'&&(!practice||course());
+  const phase=live&&!(ocean&&practice)?phaseAt(t):ocean?334+(quiet?0:Math.sin(t*.12)*9):t*(style==='lofi'?1.333:2);
   const beat=quiet?0:Math.pow(.5+.5*Math.cos(phase*tau),4);
   const age=live&&hit?.n?t-hit.t:3,wallop=quiet?0:1-clamp(age/.195);
   const last=live?burst.findLast(q=>q.n.finish):null;
   const finale=last&&!quiet?1-clamp((t-last.t)/.61):0;
-  const fx=live?(ocean?(!quiet?oceanCamera(phase,beat):null):phraseFx(t)):null;
+  const fx=live&&!(practice&&course())?(ocean?(!quiet?oceanCamera(phase,beat):null):phraseFx(t)):null;
   const zoom=quiet?1:1+.012*Math.sin(phase*Math.PI/4)+wallop*.019+finale*.044+(fx?.zoom||0);
   // Give the distant scenery a shorter travel than the fighter.
   if(fx){
@@ -2161,7 +2308,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     decal(image,xx,yy,size,size,rot,alpha);
    }
   }else decal(ocean?'shell':'mana',target,cy-beat*8,94,94);
-  if(ocean&&live&&!quiet)breaker(c,phase,target,right,ground,decal);
+  if(ocean&&live&&!quiet&&!practice)breaker(c,phase,target,right,ground,decal);
   passObject(fx,target,cy);
   boxer(t,live,x,ground,target,cy,phase,beat);
   if(passing)passingShard(passing,t-passing.t,target,cy,left,ground,range);
@@ -2192,7 +2339,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     hearts(hx,117,5);
    }
    showJudge(t,target-49,197);
-   if(ocean){
+   if(ocean&&!practice){
     if(!small)post(topText,'Tidal Wave · '+(waveZones.findLast(([bar])=>phase>=bar*4)?.[1]||'The depths'));
     post(hudNodes.tip,tally.good+tally.miss+tally.extra?accuracyOf(tally)+'% · '+tally.good+' hits':'Aim for 70%');
    }else if(!practice)post(hudNodes.tip,tally.good+(tally.good===1?' hit':' hits'));
@@ -2250,7 +2397,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   belt(t,speed);
   const at=s=>x+(s-t)*speed;
   const beat=quiet?0:Math.pow(.5+.5*Math.cos(tau*(practice||endless?phaseAt(t):track?(t-track.phase)/dt:(t-(mode==='hell'?hellStart:.048))*2)),3);
-  const glow=(focus?.amount||0)*(quiet?.66:.87+.13*beat);
+  const accent=course()&&!quiet&&hit?.n?.grade==='Perfect'?.62*(1-clamp((t-hit.t)/.19)):0;
+  const glow=Math.max(accent,(focus?.amount||0)*(quiet?.66:.87+.13*beat));
   const since=hit?t-hit.t:10,fast=!!hit?.fast;
   const next=notes.find(n=>!n.done);
   const active=next?.t??t+10;
@@ -2333,19 +2481,24 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const y=topY-97*lift+(bottom-topY)*drive*carry;
   const hx=x-lift*102;
   const wobble=hit?.n?.nice?strain(since):0;
-  if(glow&&!quiet)scenes.halo(c,hx,y-46,(t-track.phase)/dt,glow);
+  if(focus?.amount&&!quiet)scenes.halo(c,hx,y-46,(t-track.phase)/dt,glow);
   hammer(hx+5*wobble,y+3*wobble,lift+.05*wobble,(small?.79:.91)-.04*tight,glow);
-  if(track&&hit?.n&&!quiet)scenes.hitSparks(c,since-lag,x,bottom-7,fast,glow);
+  if(track&&hit?.n?.grade==='Perfect'&&!quiet)scenes.hitSparks(c,since-lag,x,bottom-7,fast,glow);
   if(hit?.n&&since>lag&&since<.145&&!quiet){
    const a=(since-lag)/.135;
-   decal('p87',x,bottom-10,106+82*a,78+48*a,0,1-a);
-   decal('p27',x,bottom-5,69+90*a,34,0,1-a);
+   const grade=hit.n.grade;
+   if(!course()||grade==='Perfect'){
+    decal('p87',x,bottom-10,106+82*a,78+48*a,0,1-a);
+    decal('p27',x,bottom-5,69+90*a,34,0,1-a);
+    if(course())circle(x,bottom-10,18+62*a,'transparent','#ffed93',5*(1-a));
+   }else if(grade==='Good')decal('p51',x,bottom-9,86+41*a,72+20*a,-.2,1-a);
+   else decal('p70',x,bottom-9,39+30*a,48,.42,1-a);
   }
   ashes=ashes.filter(s=>t-s.t<.42);
   for(const s of ashes){
    const a=t-s.t;if(a<0)continue;
    c.save();c.translate(x+a*s.vx,426+a*s.vy+760*a*a);c.rotate(a*15+s.a);c.globalAlpha=1-a/.42;
-   rect(-4,-2,9,4,'#ffc679');c.restore();
+   if(s.icon)decal(s.icon,0,0,12+8*Math.sin(s.a),16);else rect(-4,-2,9,4,'#ffc679');c.restore();
   }
   c.restore();
   c.restore();
@@ -2391,14 +2544,14 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(doc.hidden)return;
   if(page!=='play'&&ts-lastPaint<40)return;
   lastPaint=ts;
-  if(lounge&&['catalog','lobby','songs'].includes(page)&&!boxing()){
+  if(lounge&&['catalog','lobby','songs'].includes(page)){
    const {pulse,fraction,muted,silent,failed}=lounge.tick();
    el.style.setProperty('--pulse',quiet?'0':pulse.toFixed(3));
    const meter=$('.hs-beatline i');
    if(meter)meter.style.transform='scaleX('+fraction+')';
    const audioButton=$('[data-sound]');
    if(audioButton){
-    const label=muted?'Music off':failed?'Retry audio':silent?'Tap for sound':page==='catalog'?'Preview · 40%':'Rhythm Doctor · Tutorial';
+    const label=muted?'Music off':failed?'Retry audio':silent?'Tap for sound':'Preview · 40%';
     if(audioButton.dataset.label!==label){
      post($('[data-now]'),label);audioButton.dataset.label=label;
      audioButton.setAttribute('aria-pressed',String(muted));
@@ -2423,11 +2576,15 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const pos=songView?(t-songView.phase)*songView.bpm/60:0;
   const focus=songView?encore.focusState(songView.slot,pos,quiet):null;
   c=ctx;c.setTransform(1,0,0,1,0,0);
-  const drill=playMode&&practice&&bonus[mode]&&tutorialArt;
+  const between=course()&&['calibrate','loading','learned','briefing'].includes(page);
+  const useCover=bonus[mode]&&(between||playMode&&practice);
+  const drill=useCover&&tutorialArt?.[bonus[mode].slot===2?0:1];
+  if(useCover&&!drill){c.fillStyle=bonus[mode].slot===2?'#32194d':'#091838';c.fillRect(0,0,W,H);return}
   const railTop=oy+scale*conveyorY;
   const painted=drill?scenes.practiceFrame(c,W,H,drill,railTop,bonus[mode].slot):songView&&scenes.frame(c,W,H,songView.slot,pos,quiet,focus,railTop);
+  if(drill&&between)return;
   if(!painted&&!boxing()&&!backdrop){shop();c=ctx;c.setTransform(1,0,0,1,0,0)}
-  const fx=mode==='endless'&&playMode?phraseFx(t):null;
+  const fx=mode==='endless'&&playMode&&!practice?phraseFx(t):null;
   if(fx){
    const zoom=1+.48*fx.zoom;
    c.translate(W/2+fx.pan*scale*.22,H/2-fx.lift*scale*.4);c.scale(zoom,zoom);
@@ -2442,6 +2599,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    }
    progress.style.transform='scaleX('+ratio+')';
    if(boxing())punchFrame(t,true);else hammerFrame(t,fx,focus);
+   if(page==='play'&&practice&&course()&&resumeTime===0&&clock()<0)print('Ready!',small?565:640,249,36,'#feff77');
    if(page==='play'&&resumeTime>0&&clock()<resumeTime)print('Resume in '+Math.ceil((resumeTime-clock())*2),small?565:640,249,36,'#feff77');
   }else if(boxing())punchFrame(t,false);else{belt(t,270);boothPreview(t)}
  }

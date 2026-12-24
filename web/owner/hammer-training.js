@@ -50,9 +50,25 @@ export function songCourse(mode,track,drills,mastered){
 
 // The two challenges and Endless use their own soundtracks too. For these
 // drills, practice at half time on fast tracks and keep the original pitch.
-export function sampleGrid(mode,track){
+export function sampleGrid(mode,track,mix){
+ if(mode==='tidal')return {bpm:75,phase:.06,stride:2,bars:[0,48,96,160,304]};
+ if(mode==='punch')return {bpm:mix==='lofi'?80:60,stride:mix==='lofi'?1:2};
  if(track)return {bpm:track.bpm/2};
  if(mode==='endless')return {bpm:82,bars:[4,28,60,92,116,148,196,240],phase:.024,stride:2};
  return {bpm:60,phase:mode==='hell'?2.75:.048,stride:2,
-  bars:mode==='hell'?[0,8,16,24,32,40,48,56]:[0,8,16,24,32,40,48,56]};
+  bars:mode==='hell'?[0,4,8,16,20,24,32]:[0,8,16,24,32]};
+}
+
+// Each section is a continuous excerpt of the selected recording. Keep the
+// drill on the original grid even when a cue is near the end of the song.
+export function practiceLoop(step,dt,duration){
+ const bar=8*dt,rounds=Math.max(1,Math.round(25/bar));
+ const span=rounds*bar;
+ let clip=step.clip;
+ while(clip+span>duration+.001&&clip>=bar)clip-=bar;
+ const available=duration-clip;
+ const loop=available<span-.001;
+ const loopEnd=clip+Math.floor((available+.001)/bar)*bar;
+ if(loop&&loopEnd<=clip)throw Error('Track too short for a lesson');
+ return {rounds,span,clip,loop,loopEnd:Math.min(duration,loopEnd)};
 }

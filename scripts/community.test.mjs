@@ -1489,7 +1489,19 @@ test('only the configured game owner can opt into bonus Hammer charts or read th
  assert.equal((await me.post('/api/game?view=plaza',{op:'scores'})).hammerPreview,undefined);
 });
 
-import {missingLessons,markLesson,songCourse} from '../web/owner/hammer-training.js';
+import {missingLessons,markLesson,songCourse,practiceLoop} from '../web/owner/hammer-training.js';
+test('Private rhythm lessons play whole patterns, keep late cues aligned and loop short recordings',()=>{
+ for(const [bpm,duration] of [[148,133.5],[150,68],[150,182],[164,123],[120,43.58]]){
+  const dt=120/bpm,step={clip:duration-3};
+  const {rounds,span,clip,loop}=practiceLoop(step,dt,duration);
+  assert.ok(rounds>=3&&span>=23&&span<=26);
+  assert.equal(span,rounds*8*dt);
+  assert.ok(Math.abs(Math.round((step.clip-clip)/(8*dt))-(step.clip-clip)/(8*dt))<1e-7);
+  assert.ok(clip>=0&&clip+span<=duration&&!loop);
+ }
+ assert.deepEqual(practiceLoop({clip:0},1,16.02),{rounds:3,span:24,clip:0,loop:true,loopEnd:16});
+ assert.throws(()=>practiceLoop({clip:0},1,5),/too short/);
+});
 test('owner Hammer drills separate the beat grid, preserve mixed checks and include exactly 65 percent',()=>{
  const song={phase:.05,bpm:150,phrases:[
   {kind:0,beats:[8,9,10,11,12,13]},
@@ -1671,4 +1683,31 @@ test('lighter Glamour route keeps the original onsets and omits rapid hits',asyn
  assert.deepEqual(song.phrases[0].beats,[8,9,10.5,12.5]);
  assert.equal(song.mode,'stage3a');
  assert.equal(base.phrases[0].beats.length,6);
+});
+
+test('Private accuracy boards paginate existing saves, include ties and exclude the owner and hidden players',t=>{
+ const {s,add}=world(t),own='discord:'+admin;
+ const query=(mode,opts={})=>plazaRequest(s,own,{op:'rhythm-accuracy',mode,...opts},start,own,true);
+ const insert=(player,acc)=>s.prepare('INSERT INTO game_rhythm VALUES(?,?)').run(player.id,JSON.stringify({levelBests:{fixed:acc,hard:acc-1},previewBests:{stage3:acc}}));
+ insert(add('Owner'),100);
+ const disabled=add('Hidden');insert(disabled,98);
+ s.prepare('UPDATE game_profiles SET leaderboard_excluded=1 WHERE player_id=?').run(disabled.id);
+ const banned=add('Banned');insert(banned,99);
+ s.prepare('UPDATE game_profiles SET banned_at=? WHERE player_id=?').run(start-100,banned.id);
+ const on=add('First');insert(on,97.4);insert(add('Other'),97.4);
+ for(let i=0;i<25;i++)insert(add('Row'+i),90-i);
+ assert.throws(()=>plazaRequest(s,own,{op:'rhythm-accuracy',mode:'fixed'},start,own,false),/Invalid/);
+ assert.throws(()=>plazaRequest(s,'discord:1490000000000000001',{op:'rhythm-accuracy',mode:'fixed'},start,own,true));
+ assert.throws(()=>query('tidal',{difficulty:'x'}));assert.throws(()=>query('punch',{offset:-1}));
+ const a=query('fixed'),b=query('fixed',{offset:25});
+ assert.equal(a.total,27);assert.equal(a.rows.length,25);assert.equal(b.rows.length,2);
+ assert.deepEqual(a.rows.slice(0,3).map(v=>v.place),[1,1,3]);
+ assert.equal(new Set([...a.rows,...b.rows].map(v=>v.id)).size,27);
+ assert.equal(query('stage3').rows[0].accuracy,97.4);
+ assert.equal(query('stage4').total,0);
+ assert.equal(query('tidal',{difficulty:'hard'}).rows[0].accuracy,96.4);
+ assert.equal(query('tidal',{difficulty:'easy'}).rows.length,0);
+ s.prepare('INSERT INTO game_rhythm_best(player,mode,score,good,combo,accuracy,at) VALUES(?,?,?,?,?,?,?)').run(on.id,'endless',100,1,1,75,start);
+ assert.equal(query('endless').rows[0].accuracy,75);
+ assert.equal(query('punch').total,0);
 });
