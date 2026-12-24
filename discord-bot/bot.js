@@ -1,5 +1,5 @@
 import { oldPickerId, pickerId, pickGames, showPickerId, syncLikers } from './liker-roles.js';
-import { announceLikers } from './liker-announcement.js';
+import { manageOG } from './og.js';
 import { startMedia } from './media-posts.js';
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits } from 'discord.js';
 import { syncChatHistory } from './chat-activity.js';
@@ -55,10 +55,10 @@ export function supportReady() {
 }
 
 let roleGuideUpdate = Promise.resolve();
-let roleGuideTimer;
+let roleGuideTimer, updateOG;
 
 function refreshRoleGuide(guild) {
-  const update = roleGuideUpdate.then(() => syncRoleRequirements(guild));
+  const update = roleGuideUpdate.then(() => syncRoleRequirements(guild, chatProgress?.og));
   roleGuideUpdate = update.catch(() => {});
   return update;
 }
@@ -100,11 +100,10 @@ client.once(Events.ClientReady, async (readyClient) => {
     tickets?.start(guild).catch((error) => console.error('Could not start support tickets.', describeError(error)));
     if (chatProgress) {
       const store = chatProgress.gameRoles;
-      syncLikers(guild, store).then(async () => {
-        if (process.env.RAILWAY_VOLUME_MOUNT_PATH && guild.id === '1575128305231859732') {
-          await announceLikers(guild, store);
-        }
-      }).catch(error => console.error('Could not prepare game roles or announcement.', describeError(error)));
+      syncLikers(guild, store).catch(error => console.error('Could not prepare game roles.', describeError(error)));
+      if (guild.id === '1575128305231859732') {
+        updateOG = manageOG(guild, chatProgress.og, () => queueRoleGuideRefresh({ guild }));
+      }
     }
     const moderator = guild.roles.cache.find((role) => role.name.toLowerCase() === 'moderator');
     if (moderator && !moderator.permissions.has(PermissionFlagsBits.ModerateMembers)) {
@@ -137,6 +136,7 @@ client.once(Events.ClientReady, async (readyClient) => {
     if (rules.status === 'rejected') {
       console.error('Could not post the GDKingdom rules.', describeError(rules.reason));
     }
+    if (roleGuide.status === 'fulfilled') console.log('[roles] Requirements guide synced.');
     if (roleGuide.status === 'rejected') {
       console.error('Could not post the role requirements guide.', describeError(roleGuide.reason));
     }
@@ -157,10 +157,12 @@ client.on(Events.MessageDelete, (message) => {
 });
 client.on(Events.ShardResume, () => {
   if (tickets) tickets.fullSync = true;
+  updateOG?.();
 });
 
 client.on(Events.GuildMemberAdd, async (member) => {
   if (member.guild.id !== guildId || member.user.bot) return;
+  updateOG?.(member);
   const [role, welcome] = await Promise.allSettled([markNewMemberUnverified(member), sendWelcome(member)]);
   if (role.status === 'rejected') {
     console.error('Could not give the new member the unverified role.', describeError(role.reason));
@@ -172,6 +174,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
 
 client.on(Events.GuildMemberUpdate, async (previous, member) => {
   if (member.guild.id !== guildId || member.user.bot || previous.pending !== true || member.pending !== false) return;
+  updateOG?.(member);
   try {
     await markNewMemberUnverified(member);
   } catch (error) {
@@ -214,7 +217,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } else if (interaction.isButton() && interaction.customId === verificationButtonId) {
       await runVerification(interaction);
     } else if (interaction.isButton() && interaction.customId.startsWith(roleGuidePagePrefix)) {
-      await showRoleGuidePage(interaction);
+      await showRoleGuidePage(interaction, chatProgress?.og);
     }
   } catch (error) {
     const setupIssue = error instanceof ServerSetupError;

@@ -77,7 +77,7 @@ function panelIsCurrent(panel, payload) {
     matchesAuthoredValue(panel.components.map((component) => component.toJSON()), components, attachments);
 }
 
-async function savePanel(channel, isPanel, payload, { keepAttachments = false } = {}) {
+async function savePanel(channel, isPanel, payload, { keepAttachments = false, editOnly = false } = {}) {
   const guild = channel.guild;
   const botMember = guild.members.me ?? await guild.members.fetchMe();
   const permissions = channel.permissionsFor(botMember);
@@ -95,6 +95,7 @@ async function savePanel(channel, isPanel, payload, { keepAttachments = false } 
     before = history.lastKey();
   }
 
+  if (editOnly && !panel) throw new ServerSetupError('No existing panel to update in #' + channel.name);
   if (panel && panelIsCurrent(panel, payload)) return panel;
   if (!permissions.has(PermissionFlagsBits.SendMessages) ||
       (payload.embeds?.length && !permissions.has(PermissionFlagsBits.EmbedLinks))) {

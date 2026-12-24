@@ -1,3 +1,4 @@
+import { ogStore } from './og.js';
 import { roleStore } from './liker-roles.js';
 import { randomInt } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -24,6 +25,7 @@ export class ChatProgressStore {
 
   constructor(path = process.env.GDK_CHAT_DB_PATH || defaultDatabase) {
     this.#database = new DatabaseSync(path, { timeout: 2000 });
+    this.og = ogStore(this.#database);
     this.gameRoles = roleStore(this.#database);
     this.tickets = new TicketStore(this.#database);
     this.#database.exec(`
