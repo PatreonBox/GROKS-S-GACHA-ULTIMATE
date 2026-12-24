@@ -58,3 +58,16 @@ test('guide lists live badges, automatic OG and chat XP',()=>{
   assert.match(body,/first \*\*200/);assert.match(body,/verify/);assert.match(body,/XP/);
 });
 
+
+test('include the boost role, official profile roles, and only members’ visible badges',()=>{
+  const {role,guild,store} = fixture();
+  const labels = ['✨ Head Admin', 'Trial Mod', 'CC1 Winner','Community Figure','VIP+', 'Bug Hunter', 'Developer', 'Level 70 (MAX)'];
+  for(const name of labels) guild.roles.cache.set(name,{...role,id:name,name});
+  const boost = {...role,managed:true,id:'premium',name:'Custom boost'};
+  guild.roles.premiumSubscriberRole = boost;
+  guild.roles.cache.set(boost.id, boost);
+  guild.roles.cache.set('bot',{...role,managed:true,id:'bot',name:'Admin'});
+  const body=guidePages(guild,store).join('');
+  for(const id of [...labels,boost.id])assert(body.includes('<@&'+id+'>'),id);
+  assert(!body.includes('<@&bot>'));
+});

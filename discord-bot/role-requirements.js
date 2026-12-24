@@ -22,6 +22,12 @@ const requirements = new Map([
   ['unverified', ['Community Roles', 'Assigned on arrival. Verify in **#verify** to remove it.']],
   ...games.map(game => [game.name.toLowerCase(), ['Game badges', game.description]]),
   ['groks', ['Staff Roles', 'Reserved for Groks.']],
+  ['owner', ['Staff Roles', 'Reserved for the GD Kingdom owner.']],
+  ['server owner', ['Staff Roles', 'Reserved for the Discord server owner.']],
+  ['developer', ['Staff Roles', 'Join the GD Kingdom development team.']],
+  ['helper', ['Staff Roles', 'Selected by staff to help members with questions.']],
+  ['trial moderator', ['Staff Roles', 'Selected by staff for a moderation trial.']],
+  ['head moderator', ['Staff Roles', 'Appointed to lead the moderation team.']],
   ['head-admin', ['Staff Roles', 'Appointed by the server owner to lead the admin team.']],
   ['administrator', ['Staff Roles', 'Assigned by the server owner.']],
   ['moderator', ['Staff Roles', 'Appointed by the server team.']],
@@ -29,21 +35,42 @@ const requirements = new Map([
   ['early supporter', ['Community Roles', 'Reserved for the first 10 members to join the server. `(Unavailable)`']],
   ['youtuber', ['Community Roles', 'Have **5,000+ subscribers** and **500,000+ total channel views** on YouTube.']],
   ['artist', ['Community Roles', 'Staff randomly select from **verified** members whose artwork they’ve reviewed and approved for quality.']],
+  ['bug hunter', ['Community Roles', 'Recognized by staff for helping find and reproduce game bugs.']],
+  ['cc1 winner', ['Community Roles', 'Win Creator Contest 1.']],
+  ['community figure', ['Community Roles', 'Community recognition awarded by the team.']],
+  ['contributor', ['Community Roles', 'Recognized by the team for contributions to GD Kingdom.']],
+  ['supporter', ['Community Roles', 'Recognized for supporting GD Kingdom.']],
+  ['vip', ['Community Roles', 'Member of the VIP support tier.']],
+  ['vip+', ['Community Roles', 'Member of the VIP+ support tier.']],
   ['no-life', ['Community Roles', '**Unavailable for now.**']],
   ['announcement ping', ['Other Roles', 'Open **Channels & Roles** and opt in to major GDKingdom announcements.']],
   ['sub-announcement ping', ['Other Roles', 'Open **Channels & Roles** and opt in to smaller updates and patch notes.']],
 ]);
-const milestones = new Map(levelRoleMilestones.map((milestone) => [milestone.name.toLowerCase(), milestone]));
+// Recognize the same labels as the in-game profile without showing
+// decorative dividers or roles belonging to bots and integrations.
+const normalize = name => name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9+]/g, '');
+const aliases = new Map([
+  ['owner','game owner'], ['server owner','guild owner'], ['developer','dev','game developer'],
+  ['administrator','admin'], ['moderator','mod'], ['helper','staff helper'], ['trial moderator','trial mod'],
+  ['bug hunter','gdk bug hunter'], ['cc1 winner','creator contest 1 winner'], ['community figure','community figurehead'],
+  ['contributor','contrib'], ['vip+','vip plus','gdk vip+','gdk vip plus','gd kingdom vip+','gd kingdom vip plus'],
+  ['vip','gdk vip'], ['gdk booster','server booster','booster'],
+  ['youtuber','youtube','yt','gdk youtuber','gd kingdom youtuber','youtube creator','verified youtuber'],
+  ['announcement ping','announcement pings','announcements ping'],
+  ['sub-announcement ping','sub-announcement pings','sub-announcements ping'],
+].flatMap(([main,...labels])=>labels.map(label=>[normalize(label),main])));
+for (const label of requirements.keys()) aliases.set(normalize(label),label);
+const milestones = new Map(levelRoleMilestones.map(m => [normalize(m.name),m]));
 
 function describeRole(role, closed) {
-  const name = role.name.trim().toLowerCase().replace(/[\s\p{Extended_Pictographic}\ufe0e\ufe0f\u200d]+$/gu, '');
+  const name = normalize(role.name);
   if (name === 'og') return ['Community Roles', 'Automatic for the first **200 members**. Bots do not count. ' +
     (closed ? '**Closed. All places claimed.**' : 'Each person counts once, even if they leave and rejoin.')];
   const milestone = milestones.get(name);
   if (milestone) {
     return ['Level Roles', `Reach chat level **${milestone.level}** · ${milestone.xp.toLocaleString('en-US')} XP.`];
   }
-  return requirements.get(name);
+  return requirements.get(aliases.get(name));
 }
 
 export function guidePages(guild, store) {
@@ -51,8 +78,9 @@ export function guidePages(guild, store) {
   const groups = new Map(sections.map((section) => [section, []]));
   const roles = [...guild.roles.cache.values()].sort((a, b) => b.comparePositionTo(a));
   for (const role of roles) {
-    if (role.managed || role.id === guild.id) continue;
-    const requirement = describeRole(role, closed);
+    const booster = role.id === guild.roles.premiumSubscriberRole?.id;
+    if ((role.managed && !booster) || role.id === guild.id) continue;
+    const requirement = booster ? requirements.get('gdk booster') : describeRole(role, closed);
     if (!requirement) continue;
     const [section, description] = requirement;
     groups.get(section).push(`- <@&${role.id}> — ${description}`);
