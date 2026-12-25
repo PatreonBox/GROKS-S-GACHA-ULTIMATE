@@ -801,3 +801,28 @@ body dialog.hs-room .hs-selection [data-file] label{position:relative;display:bl
 body dialog.hs-room .hs-selection [data-file] label:focus-within{outline:2px solid #ffe75f}
 body dialog.hs-room .hs-selection [data-file] input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 body dialog.hs-room .hs-selection [data-file] small{font:600 14px/1.2 Barlow,sans-serif;color:#f9f3b4;text-align:left}
+
+/* The rail stays clear of the striker, timer and lesson buttons. */
+.hs-room .hs-rail{position:absolute;inset:calc(var(--top) + 81px) max(12px,env(safe-area-inset-right)) auto auto;z-index:2;display:flex;align-items:center;gap:7px;background:#051832e8;color:#a4ecff;font:800 13px/1.3 system-ui;font-variant-numeric:tabular-nums;border:1px solid #91dfff;border-radius:9px;padding:7px 9px;pointer-events:none}
+.hs-room:not([data-view=play]) .hs-rail,.hs-room .hs-rail[hidden]{display:none}
+.hs-rail>div{position:relative;width:clamp(84px,14vw,188px);height:8px;border-radius:3px;background:linear-gradient(90deg,#ff9565 9%,#ffda47 9% 20%,#63dffc 20% 41%,#b2ff53 41% 59%,#63dffc 59% 80%,#ffda47 80% 91%,#ff9565 91%)}
+.hs-rail b{min-width:57px;text-align:center;color:#fff}
+.hs-rail i{position:absolute;width:4px;top:-4px;bottom:-4px;transform:translateX(-50%);background:#fff;border-radius:3px;box-shadow:0 0 0 1px #081129}
+.hs-rail[data-grade=Perfect] b{color:#b9ff6b}
+.hs-rail:is([data-grade=Miss],[data-grade=Extra]) b{color:#ff927f}
+.hs-rail[data-hold] div{background:linear-gradient(90deg,#2a96ec,#96f8ff 82%,#ffdb42 82%)}
+.hs-rail[data-hold] b{color:#ffe058}
+.hs-room .hs-report{background:#071736cc;border-radius:12px;border:1px solid #5d9cc9;box-shadow:inset 0 2px 0 #040b20;display:grid;gap:6px;padding:10px 14px;width:100%;box-sizing:border-box;font:700 clamp(12px,2.5cqi,16px)/1.25 system-ui;color:white;font-variant-numeric:tabular-nums;min-width:0}
+.hs-report .timing-head,.hs-report .timing-count{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.timing-count b,.timing-head b{color:#c6ff64}.timing-count span:first-child{color:#6ce7ff}.timing-count span:last-child{color:#ffb371}
+.hs-report .timing-bars,.hs-report .timing-history{display:flex;align-items:end;gap:3px;height:36px}
+.timing-bars i{flex:1;background:#68daff;border-radius:3px 3px 0 0;box-shadow:inset 0 2px #fff6}
+.timing-bars i.center{background:#a2fc48}.timing-bars i.slow{background:#ffab56}
+.hs-report .timing-history{height:9px;margin-top:4px}
+.timing-history div{flex:1;height:100%;border-radius:2px;background:linear-gradient(90deg,#99f862 var(--pct),#34477c var(--pct))}
+body dialog.hs-room .hs-report button{background:linear-gradient(#368fea,#2456a7);min-height:43px;font:800 clamp(13px,3cqi,17px)/1.2 system-ui;padding:6px 9px;white-space:normal;touch-action:manipulation}
+body dialog.hs-room:is([data-view=done],[data-view=learned],[data-view=settings]) .hs-overlay{align-items:safe center;padding-block:12px max(20px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+body dialog.hs-room[data-view=play]{touch-action:none;-webkit-touch-callout:none;user-select:none}
+body dialog.hs-room[data-view=play] .hs-controls [data-strike]{min-height:46px;touch-action:none}
+@media(max-width:600px),(max-height:480px){.hs-room .hs-rail{padding:6px;gap:4px;top:calc(var(--top) + 75px);font-size:12px}.hs-rail span{display:none}.hs-rail b{min-width:52px}.hs-room .hs-controls{max-width:calc(100vw - 20px)}}
+@media(max-height:480px){.hs-room .hs-rail{top:calc(var(--top) + 55px)}}

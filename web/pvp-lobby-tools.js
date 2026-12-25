@@ -1,3 +1,4 @@
+import {arenaStats} from './pvp-rules.js';
 import {preferredCopy} from './card-copies.js';
 import {openSquadEditor} from './squad-editor.js';
 import {gdText} from './gd-text.js';
@@ -103,8 +104,8 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
    title:rival?'Edit rival test squad':practice?'Edit your test squad':'Edit PvP squad',
    minimum:practice?1:4,initial:deck.filter(card=>!card.loan),coverSource,enc,
    loadCards:async()=>[...await (practice?gameRead('practice-catalog'):readCollection())].sort(strongestMergeFirst),
-   statsFor:(card,finish)=>practice?statsFor(card.row,maxPracticeProgress(card.row),undefined,finish):
-    ownedPrintStats(card,wallet,preferredCopy(card,finish)),
+   statsFor:(card,finish)=>arenaStats(card.row,practice?statsFor(card.row,maxPracticeProgress(card.row),undefined,finish):
+    ownedPrintStats(card,wallet,preferredCopy(card,finish))),
    onSave:async(ids,finishes)=>onSave(await arenaRequest({action:'squad',ids,finishes,...(rival?{side:'rival'}:{})})),
    onClose:()=>{squad=null;}
   });

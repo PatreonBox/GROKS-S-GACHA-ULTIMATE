@@ -385,3 +385,19 @@
  .pvp-rank-table thead img{display:inline-block;vertical-align:middle;object-fit:contain;width:18px;height:18px}
  .pvp-rank-table td:nth-child(2),.pvp-rank-table tbody th{white-space:normal}
 }
+
+.duel-room{margin:12px auto;padding:clamp(10px,2vw,22px);background:linear-gradient(#174d85,#102959);border:2px solid #81eaff;border-radius:16px;box-shadow:0 3px 0 #030b26,inset 0 0 0 3px #071c41;color:white;text-align:center;width:min(96%,650px);box-sizing:border-box}
+.duel-options{padding:9px 12px;width:min(100%,480px)}
+.duel-options summary{cursor:pointer;min-height:42px;align-content:center}
+.duel-options summary span,.room-code{color:#ffe357;font-weight:900}
+.duel-room .room-code{display:block;font:900 clamp(26px,6vw,40px) monospace;letter-spacing:.18em;user-select:all}
+.duel-room button,.room-join :is(input,select){margin:5px;min-height:44px;touch-action:manipulation}
+.duel-room button{min-width:0;max-width:100%;padding-inline:12px}
+.room-join,.room-teams{display:grid;gap:6px;grid-template-columns:1fr 1fr;margin-top:12px}
+.room-join{grid-template-columns:1fr 1fr auto;align-items:center}
+.room-join :is(input,select){border:2px solid #9addff;background:#081834;color:white;font:700 16px system-ui;border-radius:9px;min-width:0;text-align:center;margin:0}
+.room-join input{text-transform:uppercase;letter-spacing:.09em}
+.duel-team{background:#081633ab;padding:10px;border-radius:9px;min-width:0;overflow-wrap:anywhere}
+.duel-team b{color:#75eeff}.duel-team:last-child b{color:#ffdc58}
+.duel-team small{display:block;color:#a7ef8a}
+@media(max-width:520px){.room-join{grid-template-columns:1fr 1fr}.room-join button{grid-column:1/-1}.duel-room{padding-inline:8px}.duel-options summary span{display:block}}

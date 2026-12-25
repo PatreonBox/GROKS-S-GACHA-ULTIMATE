@@ -28,7 +28,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
  }});
  const action=(key,label,primary=false,disabled=false)=>'<button type="button" class="'+(primary?'pvp-primary':'outline')+'" data-pvp="'+key+'" '+(disabled||pending?'disabled':'')+'>'+label+'</button>';
  function card(c){
-  return playableCard(c,coverSource,{classes:'pvp-card',flags:c.loan?'<span class="card-action-tag">Starter loan</span>':''});
+  return playableCard(c,coverSource,{classes:'pvp-card',flags:'<span class="card-action-tag">'+enc(c.role||'Card')+(c.loan?' · Loan':'')+'</span>'});
  }
  function standing(stats){
   const rank=arenaRank(stats.elo),next=arenaRanks[arenaRanks.indexOf(rank)+1],end=next?.start??eloCap;
@@ -46,7 +46,28 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
     action('edit',ico('players')+gdText('Edit your squad'))+action('edit-rival',ico('players')+gdText('Edit rival squad'))+'</div></div></div>'+
    team('Your squad',data.deck)+team('Test rival',data.rivalDeck);
  }
+ function roomPanel(){
+  const {members,code,size,seat,rematch}=data.room,me=members.find(m=>m.seat===seat);
+  const teams=['Cyan','Gold'].map((color,i)=>`<div class="duel-team"><b>${color}</b>${Array.from({length:size/2},(_,j)=>{
+   const member=members.find(m=>m.seat===i+j*2);
+   return member?`<p>${enc(member.alias)}${member===me?' (you)':''}<small>${member.ready?'Ready':'Waiting'}</small></p>`:'<p>Open seat</p>';
+  }).join('')}</div>`).join('');
+  return `<section class="duel-room"><h2>${gdText(rematch?'Rematch':size===4?'Team battle':'Private duel','gold')}</h2>
+   ${rematch?'<p>Waiting for the same players</p>':'<p>Share your room code</p><strong class="room-code">'+enc(code)+'</strong>'}
+   <div class="room-teams" aria-live="polite">${teams}</div>
+   <p>${size===4?'Play your first two cards. Teammates alternate as their cards act and share charge.':'Bring your four equipped cards.'} Everyone must be ready. No Elo changes.</p>
+   ${action('room-ready',gdText(me.ready?'Unready':'Ready'),!me.ready)}${action('room-leave',gdText('Leave room'))}</section>`;
+ }
+ function privateButtons(){
+  return `<details class="duel-room duel-options"><summary>${gdText('Play with friends')} <span>1v1 / 2v2</span></summary>
+    <p>Private rooms are unrated. In 2v2 each player brings their first two cards.</p>
+    ${action('duel',gdText('Host 1v1'))}${action('teams',gdText('Host 2v2'))}
+    <div class="room-join"><input aria-label="Room code" data-room-code maxlength="6" placeholder="CODE" spellcheck="false" autocapitalize="characters">
+    <select data-room-side aria-label="Team"><option value="-1">Any team</option><option value="0">Cyan</option><option value="1">Gold</option></select>
+    ${action('room-enter',gdText('Join'),true)}</div></details>`;
+ }
  function lobby(){
+  if(data.room)return roomPanel();
   if(data.sandboxPractice)return practiceLobby();
   const queued=data.status==='queued',incomplete=data.deck.length!==4,s=data.stats,placing=s.placements<placementCount;
   const play=queued?action('leave',gdText('Cancel search')):action('join',pending==='join'?gdText('Joining search…'):ico('pvp')+gdText('Find a player'),true,incomplete);
@@ -59,6 +80,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    '<div class="pvp-lobby-actions">'+play+edit+'</div>'+
    (!queued?'<div class="pvp-practice-action">'+action('learn',gdText('Learn PvP'))+
     (placing?action('practice',gdText(pending==='practice'?'Starting practice…' :'Practice placement'),false,incomplete):'')+'</div>':'')+
+   (!queued?privateButtons()+'<small class="pvp-placement-help">Clanmates play for 0 Elo.</small>':'')+
    (!queued&&placing?'<small class="pvp-placement-help">Live and practice matches count toward your first three placements.</small>':'')+
    '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(data.deck.length+' / 4 ready')+'</span></div>'+
    '<div class="pvp-grid">'+data.deck.map(card).join('')+
@@ -115,7 +137,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   if(controller)listen=controller;
   pending=body?.action||'';
   clearTimeout(timer);
-  if(['join','practice'].includes(body?.action))joining=true;
+  if(['join','practice','room-ready'].includes(body?.action))joining=true;
   if(body)draw();
   const match=!immediate&&!body&&!reconnecting&&data?.status==='battle'?data.match:null;
   const queue=!immediate&&!body&&!reconnecting&&data?.status==='idle';
@@ -127,7 +149,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    if(queue){updateSearchCount(next.searching);schedule(3000);return;}
    joining=false;
    const changed=message||reconnecting||!data||data.status!==next.status||data.stats.elo!==next.stats.elo||
-    data.match?.id!==next.match?.id||data.match?.revision!==next.match?.revision;
+    JSON.stringify(data.room)!==JSON.stringify(next.room)||data.match?.id!==next.match?.id||data.match?.revision!==next.match?.revision;
    if(data?.match?.id!==next.match?.id){target=0;confirmForfeit=false;}
    if(!body&&!changed&&!next.match)updateSearchCount(next.searching);
    const wasActive=data?.status==='battle';
@@ -138,6 +160,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    if(!next.sandboxPractice&&wasActive!==active)broadcastArenaState();
    if(body||changed)draw();
    if(next.status==='idle'&&!next.sandboxPractice){offerLesson();schedule(3000)}
+   if(next.status==='room')schedule(1800);
    if(next.status==='queued')schedule(1000);
    if(next.status==='battle')schedule(match&&performance.now()-startedAt<150&&!changed?300:40);
   }catch(error){
@@ -190,6 +213,11 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   if(button.hasAttribute('data-target')){target=Number(button.dataset.target);draw();return;}
   const cmd=button.dataset.pvp,m=data?.match;
   if(!cmd)return;
+  if(cmd==='duel'||cmd==='teams')return refresh({action:'room-create',size:cmd==='teams'?4:2});
+  if(cmd==='room-enter')return refresh({action:cmd,code:root.querySelector('[data-room-code]').value,team:Number(root.querySelector('[data-room-side]').value)});
+  if(cmd==='room-ready'||cmd==='room-leave'){
+   const r=data.room;return refresh({action:cmd,code:r.code,ready:!r.members.find(m=>m.seat===r.seat).ready});
+  }
   if(cmd==='learn'){offerLesson(true);return;}
   if(lessonLobby){
    if(cmd==='dismiss'){endLesson();return;}
@@ -232,6 +260,9 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    open=next;version++;pending='';cancelListen();clearInterval(clock);root.hidden=!next;
    if(!next){
     tools.close();matchView.close();intro?.close();
+    if(data?.status==='room')arenaRequest({action:'room-leave',code:data.room.code}).then(next=>{
+     if(!open&&next.status==='battle')location.hash='#battle/pvp';
+    }).catch(()=>{});
     if(data?.status==='queued')arenaRequest({action:'leave'}).then(state=>{
      if(!open&&state.status==='battle')location.hash='#battle/pvp';
     }).catch(()=>{});

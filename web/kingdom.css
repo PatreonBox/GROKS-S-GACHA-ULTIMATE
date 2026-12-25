@@ -671,3 +671,20 @@ body button[data-build-blocked]::before{content:"";display:inline-block;width:1.
  .kingdom-build-menu .build-option-info header{grid-column:1/-1}
  .kingdom-build-menu .build-option-info header h3{font-size:1.3rem}
 }
+
+.kingdom-room-panel .home-gallery{border:2px solid #79edff;background:#0d2956;border-radius:12px;padding:8px 10px;min-width:0;color:white}
+.home-gallery summary{font-weight:900;cursor:pointer;line-height:32px;color:#ffe580}
+.home-gallery :is(.display-picks,.display-find,.display-live):not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-block:7px}
+.home-gallery .display-live:not([hidden]){grid-template-columns:84px minmax(0,1fr)}
+.home-gallery .display-live button{position:relative;height:94px;border:3px solid #89c7ff;background:#080e1d;padding:0;overflow:hidden}
+.home-gallery .display-live[data-frame=aurora] button{border-color:#69ffdf;box-shadow:0 0 10px #24fac3;background:linear-gradient(27deg,#26ebff,#3422cf,#ff67ed)}
+.home-gallery .display-live[data-frame=solar] button{border-color:#fff467;box-shadow:0 0 11px #ff7918;background:linear-gradient(25deg,#ed3d24,#ffce32)}
+.home-gallery img{width:100%;height:76px;object-fit:cover}
+.home-gallery .display-live b{position:absolute;bottom:0;left:0;right:0;background:#170a29ed;color:#ff85b4}
+.home-gallery .display-frames:not([hidden]){display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.home-gallery small,.home-gallery .display-bank{display:block;font-size:13px;line-height:1.33;color:#cdedff;margin-top:4px}
+.home-gallery strong{overflow-wrap:anywhere}
+.kingdom-room-panel .home-gallery :is(input,select,button){min-width:0;max-width:100%;min-height:40px;white-space:normal;touch-action:manipulation}
+.kingdom-room-panel .home-gallery input{border-radius:6px;color:white;background:#041532;border:1px solid #45bbff;font:600 16px system-ui;padding:6px}
+.home-gallery .display-frames button{font-size:13px;line-height:1.15}
+.home-gallery .display-frames [aria-pressed=true]{filter:none;color:#a4ff62}

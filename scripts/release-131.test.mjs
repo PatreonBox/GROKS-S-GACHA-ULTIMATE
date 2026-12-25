@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {openGameDatabase} from '../server/sqlite.mjs';
+import {pvpArena} from '../server/pvp-arena.mjs';
+import {createCardPool,cardCategories} from '../web/pack-engine.js';
+import {arenaBuild,newDuel,applyMove,duelPreview,duelMoves,duelStatsVersion,legalMove} from '../web/pvp-rules.js';
+import {maxPracticeProgress} from '../web/pvp-practice.js';
+
+const pool=createCardPool(async path=>JSON.parse(readFileSync(new URL('../web'+path,import.meta.url))));
+const rows=(await Promise.all(cardCategories.map(pool))).flat(),byId=new Map(rows.map(row=>[row[0],row]));
+function fixture(t){
+ const {DB,sqlite}=openGameDatabase(':memory:');
+ t.after(()=>sqlite.close());
+ const players=['a','b','c','d'].map(player_id=>{
+  sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,0)').run(player_id,'guest:'+player_id,JSON.stringify({playerXp:1e9}));
+  return sqlite.prepare('SELECT * FROM game_profiles WHERE player_id=?').get(player_id);
+ });
+ const request=(i,action,props={})=>pvpArena(DB,players[i],{action,...props},{inventory:async()=>[],getPool:pool});
+ return {sqlite,request};
+}
+test('private 2v2, seat authorization, charge, rematch and all four dismissals',async t=>{
+ const {sqlite,request}=fixture(t);
+ const {room:{code}}=await request(0,'room-create',{size:4});
+ await request(2,'room-enter',{team:0,code});
+ await assert.rejects(request(3,'room-enter',{team:0,code}));
+ await request(1,'room-enter',{code});
+ await request(3,'room-enter',{code});
+ for(let round=0,token=code;round<2;round++){
+  for(let i=0;i<4;i++)await request(i,'room-ready',{code:token,ready:true});
+  let {match:m}=await request(0,'status');
+  assert.ok(m.team&&m.friendly);
+  assert.equal(m.sides[1].cards.length,4);
+  for(let k=0;k<4;k++){
+   const n=m.turn+2*(m.sides[m.turn].cursor%2);
+   const body={match:m.id,revision:m.revision,move:{kind:'guard'}};
+   await assert.rejects(request(n^2,'move',body));
+   m=(await request(n,'move',body)).match;
+   await assert.rejects(request(n,'move',body));
+  }
+  await request(3,'forfeit',{match:m.id,revision:m.revision});
+  for(let i=0;i<4;i++){
+   const reply=await request(i,round?'dismiss':'rematch',{match:m.id});
+   if(!round)token=reply.room.code;
+   assert.equal(reply.stats.placements,0);
+  }
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM game_pvp_matches').get().n,0);
+ }
+});
+for(const clan of [true,false])test('settlement with same clan = '+clan,async t=>{
+ const {sqlite,request}=fixture(t);
+ if(clan){
+  sqlite.exec("INSERT INTO game_clans(id,name,owner,settings,created_at) VALUES('c','Clan','a','{}',0)");
+  sqlite.exec("INSERT INTO game_clan_members VALUES('a','c','owner',0),('b','c','member',0)");
+ }
+ await request(0,'join');
+ const {match}=await request(1,'join');
+ assert.equal(!!match.sameClan,clan);
+ const result=await request(1,'forfeit',{match:match.id,revision:0});
+ assert.equal(result.stats.losses,clan?0:1);
+ assert.equal((await request(0,'status')).stats.placements,clan?0:1);
+});
+const team=()=>({cards:[126242564,142896409,109780665,86407629].map(id=>{
+ const r=byId.get(id);return arenaBuild(r,maxPracticeProgress(r));
+})});
+test('Flamewall, Green Bullet, Nullscapes, previews and legacy isolation',()=>{
+ const m=newDuel([team(),team()],0);
+ m.sides[0].energy=4;
+ const preview=duelPreview(m,0,'ultimate',2);
+ assert.equal(preview.count,4);
+ applyMove(m,{kind:'ultimate',target:2});
+ assert.equal(m.lastAction.amount,preview.damage);
+ assert.ok(m.sides[1].cards.every(c=>c.weakened&&c.hp<c.maxHp));
+ const d=newDuel([team(),team()],0);
+ d.sides[0].cursor=1;
+ applyMove(d,{kind:'strike',target:2});
+ const n=d.sides[1].cards[2];
+ assert.ok(n.hp/n.maxHp>.55);
+ const z=newDuel([team(),team()],0);
+ z.sides[1].cards.forEach(c=>c.shield=2000);
+ z.sides[0].cursor=2;z.sides[0].energy=4;
+ applyMove(z,{kind:'ultimate',target:1});
+ assert.ok(z.sides[1].cards.every(c=>!c.shield));
+ assert.equal(z.sides[1].cards.filter(c=>c.hp<c.maxHp).length,1);
+ assert.equal(duelPreview({...z,statsVersion:4},1,'strike',1),null);
+});
+test('all catalogue moves resolve on standing squads',()=>{
+ const base=team();
+ for(const row of rows){
+  const card=arenaBuild(row,maxPracticeProgress(row));
+  for(const skill of duelMoves(card,duelStatsVersion)){
+   const d=newDuel(structuredClone([base,teamTemplate]),0);
+   d.sides[0].cards[0]={...card};d.sides[0].energy=4;
+   const move={kind:skill.id,target:1};
+   assert.ok(legalMove(d,move),card.name+' '+skill.id);
+   applyMove(d,move,false);
+   for(const c of d.sides.flatMap(s=>s.cards))assert.ok(c.shield>=0&&c.hp>=0&&c.hp<=c.maxHp,card.name);
+  }
+ }
+});
+const teamTemplate=team();
+
+import {timingLog,practiceRange,inputTime,reportMarkup} from '../web/plaza/rhythm/feedback.js';
+import {timingGrade} from '../web/plaza/rhythm/levels.js';
+import {homeDisplay,visitDelay} from '../web/home-collection.js';
+import {palette,levelPalette} from '../web/arena-palettes.js';
+import {castPalette} from '../web/arena-choreography.js';
+test('35 visual families resolve with level overrides',()=>{
+ assert.equal(Object.keys(palette).length,35);
+ assert.equal(Object.keys(levelPalette).length,126);
+ for(const [sourceCard,kind] of Object.entries(levelPalette)){
+  assert.ok(byId.has(+sourceCard));
+  assert.equal(castPalette({sourceCard}).kind,kind);
+  assert.ok(palette[kind]?.dust.length);
+ }
+});
+test('timing windows, median, hold reports, device clamps and both event clocks',()=>{
+ assert.deepEqual([.079,.080,-.110,.135].map(timingGrade),['Perfect','Good','Nice','Miss']);
+ const log=timingLog();
+ for(let i=0;i<14;i++)log.record(i/2,.035);
+ log.record(11,0,{hold:true,miss:true,release:true});
+ log.record(12,-.03,{hold:true});
+ const stats=log.summary(150);
+ assert.equal(stats.suggested,160);assert.equal(stats.weakest.index,1);
+ assert.equal(stats.holds,2);assert.equal(stats.releases,1);
+ assert.equal(stats.late,14);assert.equal(stats.early,1);
+ assert.ok(reportMarkup(log,0,true,n=>n).includes('focus-loop'));
+ assert.ok(!reportMarkup(log,0,false,n=>n).includes('focus-loop'));
+ const span=practiceRange([{t:6},{t:10,hold:1.3},{t:14},{t:20}],1,30);
+ assert.equal(span.targets,2);assert.ok(span.start<8.7);assert.ok(span.end>14&&span.end<20);
+ for(const shift of [0,1800000000000])assert.equal(inputTime(4,shift+900,1000,shift,.105),3.9);
+ assert.equal(inputTime(4,700,1000,0,.105),3.895);
+ assert.equal(timingLog().summary(0).suggested,0);
+});
+test('house collection verifies ownership, greeting cooldown, purchases and lifetime Stars',()=>{
+ const k={houses:[{id:'one'},{id:'two'}],stars:7.2,mana:200,earnedStars:90};
+ const run=(op,time=100,extra={})=>homeDisplay({kingdom:k},[{id:42,copies:1,row:[42,'Example']}],{op,houseId:'one',id:42,...extra},time);
+ assert.throws(()=>run('place',0,{id:43}));run('place');
+ assert.equal(run('hello').level,1);assert.throws(()=>run('hello',150));
+ run('hello',100+visitDelay);assert.equal(run('hello',100+2*visitDelay).level,2);
+ for(const frame of ['solar','aurora','solar'])run('frame',100,{frame});
+ assert.equal(k.mana,20);assert.equal(k.stars,1.2);assert.equal(k.earnedStars,90);
+ run('place',100,{houseId:'two'});
+ assert.equal(k.houses[1].display.visits,3);assert.ok(!k.houses[0].display);
+});
+test('solo room expiration, cancel ready, refuse stale code and start again',async t=>{
+ const {sqlite,request}=fixture(t);
+ const {room}=await request(0,'room-create',{size:2});
+ const {code}=room;
+ await request(0,'room-ready',{code,ready:true});
+ await request(0,'room-ready',{code,ready:false});
+ await request(1,'room-enter',{code});
+ await assert.rejects(request(2,'room-enter',{code}));
+ assert.equal((await request(1,'room-ready',{code,ready:true})).status,'room');
+ assert.equal((await request(0,'room-ready',{code,ready:true})).status,'battle');
+ const room2=(await request(2,'room-create',{size:2})).room;
+ sqlite.prepare('UPDATE game_pvp_rooms SET seen=0').run();
+ await assert.rejects(request(3,'room-enter',{code:room2.code}));
+ assert.equal((await request(2,'status')).status,'idle');
+});
+import {createRequire} from 'node:module';
+import {prepareChoreography,paintChoreography} from '../web/arena-choreography.js';
+test('all effect families draw from the production WebP at windup, contact and fade',async t=>{
+ const {loadImage,createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
+ const texture=await loadImage(readFileSync(new URL('../web/interface-art/arena/arena-v131.webp',import.meta.url)));
+ assert.equal(texture.width,14*72);
+ assert.equal(texture.height,12*72);
+ const prev=globalThis.Image;
+ Object.defineProperty(texture,'src',{set(){}});
+ globalThis.Image=class {constructor(){return texture}};
+ t.after(()=>{if(prev)globalThis.Image=prev;else delete globalThis.Image});
+ prepareChoreography();
+ const ctx=createCanvas(420,260).getContext('2d');
+ const a={x:55,y:165},b={x:285,y:135},targets=[{x:227,y:65},{x:332,y:65},{x:382,y:141}];
+ for(const art of Object.keys(palette)){
+  const look=castPalette({art,sourceCard:987654321,ultimate:true});
+  assert.equal(look.kind,art);assert.match(look.flash,/^#[0-9a-f]{6}$/);
+  ctx.clearRect(0,0,420,260);
+  for(const u of [.12,.38,.51,.59,.62,.75,.96]){
+   paintChoreography(ctx,()=>{},{a,b,targets,look,at:.6,size:72,angle:-.13,large:true},u);
+   assert.equal(ctx.globalAlpha,1);
+  }
+  assert.ok(ctx.getImageData(0,0,420,260).data.some(v=>v),art);
+ }
+});

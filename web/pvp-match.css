@@ -100,3 +100,7 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
 }
 .pvp-match-view .arena-card-body .fighter.targeted:not(.down){--selection-ink:#ffad79}
 .pvp-match-view .fighter.acting[data-unit^="enemies-"]:not(.targeted){outline-color:#e6ae92;outline-style:dashed}
+
+.pvp-match-view .fighter-state b{padding:2px 4px;background:#161533e6;border:1px solid #a1eeff;border-radius:5px;color:#ffd974;font-size:clamp(9px,1.6vh,14px)}
+.pvp-match-view button{touch-action:manipulation}
+@media(max-width:620px){.pvp-match-view .pvp-command-status{line-height:1.25;overflow-wrap:anywhere}.pvp-match-view .console-move{min-width:0}.pvp-match-view .pvp-match-result button{min-height:42px}}

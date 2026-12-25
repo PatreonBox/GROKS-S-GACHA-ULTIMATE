@@ -2,8 +2,28 @@ import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {drillSprites} from './drill-sprites.js';
 
-const version='1.3',readKey='gdkingdom.readRelease';
+const version='1.31',readKey='gdkingdom.readRelease';
 const sections=[
+ ['Arena battles',[
+  ['pvp','Arena stats and five card roles'],
+  ['arena','Restored area hits, chains and shield breaks'],
+  ['star','35 effect families and 126 level themes'],
+  ['players','Host a duel or team up in private 2v2'],
+  ['/community-art/shield.webp','Same clan battles give zero Elo']
+ ]],
+ ['Rhythm games',[
+  ['/interface-art/music-note.png','Hammer Showdown and Cube Break timing meter'],
+  ['chart','See early taps, late taps and hold releases'],
+  ['gamePlay','Replay a tough section without risking a score'],
+  ['settings','Separate offsets and optional timing suggestions']
+ ]],
+ ['Your Kingdom',[
+  ['kingdom','Display a collected card in each house'],
+  ['star','Build friendship and unlock two new frames'],
+  ['info','Top questions now show the matching List rank']
+ ]]
+];
+const v13=[
  ['Kingdom Plaza',[
   ['/interface-art/branding/winter-castle.webp','Meet friends, chat and trade at level 15'],
   ['gamePlay','Hammer Showdown and Cube Break'],
@@ -92,8 +112,9 @@ if(button){
   dialog.innerHTML=`<header>${ico('kingdom')}<h2>${gdText('Update')} ${gdText(version,'gold')}</h2>
    <button type="button" aria-label="Close">${ico('exit')}</button></header>
    <div class="update-body" tabindex="0" role="region" aria-label="Release notes">
-    <div style="position:relative"><img class="update-banner" src="/plaza/banner.webp" alt="The Kingdom Plaza fountain and arcade stalls"><strong style="position:absolute;bottom:12%;left:0;width:100%;text-align:center;font-size:clamp(20px,4vw,38px);filter:drop-shadow(0 3px 1px #13233c)">${gdText('Kingdom Plaza','gold')}</strong></div>
+    <div style="position:relative"><img class="update-banner" src="/plaza/banner.webp" alt="The Kingdom Plaza fountain and arcade stalls"><strong style="position:absolute;bottom:12%;left:0;width:100%;text-align:center;font-size:clamp(20px,4vw,38px);filter:drop-shadow(0 3px 1px #13233c)">${gdText('Arena and Rhythm','gold')}</strong></div>
     ${sections.map(([name,rows])=>`<section><h3>${gdText(name,'gold')}</h3>${entries(rows)}</section>`).join('')}
+    <details><summary>${gdText('Update 1.3')}</summary>${entries(v13.flatMap(([,rows])=>rows))}</details>
     <details><summary>${gdText('Update 1.2')}</summary>${entries(v12.flatMap(([,rows])=>rows))}</details>
     <details><summary>${gdText('Update 1.1')}</summary>${entries(v11.flatMap(([,rows])=>rows))}</details>
     <details><summary>${gdText('Update 1.0')}</summary><img class="update-banner" src="/assets/release-v1.webp" width="2020" height="832" loading="lazy" alt="GD Kingdom launch">${entries(previous)}</details>

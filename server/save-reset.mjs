@@ -35,9 +35,9 @@ export function clearPlayerProgress(db,id,now,guard,params){
   guarded("UPDATE game_trades SET status='cancelled',resolved_at=? WHERE status='pending' AND (sender_id=? OR recipient_id=?)",now,id,id),
   guarded('DELETE FROM game_friendly_invites WHERE (player_a=? OR player_b=?)',id,id),
   guarded(`UPDATE game_pvp_players SET match_id=NULL WHERE match_id IN (
-   SELECT id FROM game_pvp_matches WHERE finished=0 AND (player_a=? OR player_b=?))`,id,id),
+   SELECT id FROM game_pvp_matches WHERE finished=0 AND (? IN (player_a,player_c) OR ? IN (player_b,player_d)))`,id,id),
   guarded('DELETE FROM game_pvp_players WHERE player_id=?',id),
-  guarded(`DELETE FROM game_pvp_matches WHERE (player_a=? OR player_b=?)
+  guarded(`DELETE FROM game_pvp_matches WHERE (? IN (player_a,player_c) OR ? IN (player_b,player_d))
    AND NOT EXISTS(SELECT 1 FROM game_pvp_players q WHERE q.match_id=game_pvp_matches.id)`,id,id),
   guarded('DELETE FROM game_notifications WHERE player_id=?',id)
  ];

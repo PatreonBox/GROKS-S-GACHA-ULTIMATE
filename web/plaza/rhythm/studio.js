@@ -1,3 +1,5 @@
+import {timingLog,inputTime,signedMs,reportMarkup,practiceRange} from './feedback.js';
+import {lowDetail,ultraPerformance} from '../../render-quality.js';
 import {ashley,hammerBeat as ashDt,woods,createHammerPhrases,percussionBuffer} from './hammer-endless.js';
 import {clearAccuracy,timingGrade,rhythmAccuracy,rhythmGrade,levelRules as regularLevels,tidalChart,waveRevision,hellRevision,hellStart,hellChart,waveStep,waveZero,waveZones,difficulties} from './levels.js';
 import {oceanStage,makeCargo,makeSpeedboat,breaker,oceanCamera} from './ocean.js';
@@ -14,7 +16,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const course=()=>!!encore;
  let dismissRanks=null,artPromise=null,waveJacket;
  const deviceKey=()=>boxing()?'cube':'hammer';
- const timingKey=()=>course()?'offset-'+deviceKey():'offset';
+ const timingKey=()=>'offset-'+deviceKey();
  const calibratedKey=()=>'calibrated-'+deviceKey();
  function loadTiming(){
   offset=clamp(+read(timingKey(),read('offset',0)),-160,160);
@@ -253,6 +255,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  });
  let mode=booth==='punch'?'tidal':'fixed',page='lobby',raf=0,ready=false,failed=false,loadError='';
  let effects,musicBus,fxLevel=clamp(+read('effectLevel',.75)),trackLevel=clamp(+read('trackLevel',1));
+ let analysis=timingLog(),focusLoop=null;
+ let meterOn=read('timing-meter',true)!==false,pulseOn=read('pulse-on',true)!==false;
  let ac,mix,song,knock,music,start=0,resumeTime=0,gain=clamp(+read('level',.8)),offset=clamp(+read('offset',0),-160,160);
  const held=new Set();
  let songData,knockData,assetVersion=0;
@@ -267,8 +271,38 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   <button aria-label="Pause" data-act="pause">${icon('M8 5v14M16 5v14')}</button>
   <button aria-label="Sound and timing" data-act="settings">${icon('M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4')}</button>
  </div><div class="hs-progress"><i></i></div>
+ <div class="hs-rail" aria-hidden="true"><span>Early</span><div><i></i></div><span>Late</span><b>Ready</b></div>
  <div class="hs-controls"></div><div class="hs-overlay"></div>`;
  doc.body.append(el);el.showModal();
+ const rail=$('.hs-rail'),needle=rail.querySelector('i'),signalText=rail.querySelector('b');
+ function feedback(ms,grade){
+  if(!meterOn)return;
+  rail.dataset.grade=grade;
+  needle.style.left=(50+clamp(ms/135,-1,1)*48)+'%';
+  signalText.textContent=grade==='Miss'?'Miss':grade==='Extra'?'Extra':signedMs(ms);
+  if(pulseOn&&!quiet&&!lowDetail()){
+   rail.getAnimations?.().forEach(a=>a.cancel());
+   rail.animate?.([{filter:'brightness(1.55)'},{filter:'none'}],{duration:170});
+  }
+ }
+ function holdMeter(t){
+  if(!charging){if(rail.dataset.hold){delete rail.dataset.hold;signalText.textContent='Ready'}return}
+  const n=charging.n,progress=clamp(1-(n.t-t)/n.hold);
+  rail.dataset.hold='yes';needle.style.left=(2+progress*96)+'%';
+  post(signalText,n.t-t<=.045?'Release':'Hold');
+ }
+ function recap(loops=false){return reportMarkup(analysis,offset,loops,durationText)}
+ function loopResult(){
+  const span=focusLoop;
+  view('done');
+  overlay.innerHTML=`<section class="hs-card hs-result" data-rank="A">
+   <h2>${title('Practice complete')}</h2>
+   <div class="hs-recap">${accuracyOf(tally)}% · ${tally.perfect} perfect · ${tally.miss} missed</div>
+   ${recap()}<small>${durationText(span.begin)} · Practice only · No score submitted</small>
+   <div class="hs-again">${action('lobby','Levels')}${action('retry-focus','Loop again','hs-go')}${action('restart','Full run')}</div></section>`;
+  overlay.scrollTop=0;
+ }
+
  const canvas=$('canvas'),ctx=canvas.getContext('2d',{alpha:false}),overlay=$('.hs-overlay'),controls=$('.hs-controls'),topText=$('.hs-heading strong'),progress=$('.hs-progress i');
  const done=new Promise(resolve=>el.addEventListener('close',()=>{
   stopCalibration();lifetime.abort();cancelAnimationFrame(raf);stopSong();held.clear();runId++;ac?.close().catch(()=>{});el.remove();resolve();
@@ -278,6 +312,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function openAudio(){
   if(!ac){
    ac=new AudioContext({latencyHint:'interactive'});
+   on(ac,'statechange',()=>{if(page==='play'&&['suspended','interrupted'].includes(ac.state))pause()});
    mix=ac.createGain();mix.gain.value=gain;
    musicBus=ac.createGain();musicBus.gain.value=trackLevel;musicBus.connect(mix);
    effects=ac.createGain();effects.gain.value=fxLevel;effects.connect(mix);
@@ -301,6 +336,9 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   else topText.textContent=heading;
   el.querySelector('.hs-clock')?.remove();
   if(page==='play'){
+   rail.hidden=!meterOn;rail.dataset.grade='';delete rail.dataset.hold;
+   signalText.textContent='Ready';needle.style.left='50%';
+   if(focusLoop)topText.textContent='Practice · '+durationText(focusLoop.begin);
    if(timed()&&!practice||practice&&course())el.insertAdjacentHTML('beforeend','<time class="hs-clock" aria-label="Song time remaining"></time>');
    el.focus({preventScroll:true});
    controls.innerHTML='<div data-tip></div><button data-strike>'+gdText(boxing()?'Punch':'Strike')+' <kbd>Space</kbd></button>';
@@ -335,6 +373,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  let dataRequest=0;
  function lobby(refresh=true){
+  focusLoop=null;
   stopSong();held.clear();charging=null;setTraining(false);view('lobby');hit=judge=null;ashes=[];burst=[];lesson=null;
   if(hasPicker()&&!hammerHome)return catalog(bonus[mode]?.slot===2?0:1,true);
   const punch=boxing(),endless=mode==='endless',wave=mode==='tidal',hell=mode==='hell';
@@ -399,9 +438,13 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   <label><span>${setting('Hit offset')}</span> <output>${offset} ms</output><input type="range" name="offset" min="-160" max="160" step="5" value="${offset}"></label>
   <div class="hs-levels">${action('calibrate','Calibrate')}${action('reset-offset','Reset offset')}</div>
   <label class="hs-steady"><input type="checkbox" name="steady" ${quiet?'checked':''}> ${course()?gdText('Reduce motion'):encore?'Reduce motion · no shake, zoom or particles':'Steady camera and clear view'}</label>
+  <label class="hs-steady"><input type="checkbox" name="meter" ${meterOn?'checked':''}> Show timing meter</label>
+  <label class="hs-steady"><input type="checkbox" name="pulse" ${pulseOn?'checked':''}> Pulse on hit</label>
   ${action('done','Done','hs-go')}</section>`;
  }
  on(el,'input',e=>{
+  if(e.target.name==='meter'){meterOn=e.target.checked;save('timing-meter',meterOn);return}
+  if(e.target.name==='pulse'){pulseOn=e.target.checked;save('pulse-on',pulseOn);return}
   if(!e.target.matches('input[type=range],input[name=steady]')||e.target.name==='suggestion')return;
   if(e.target.name==='steady'){quiet=e.target.checked;el.dataset.steady=String(quiet);save('steady',quiet);return}
   const v=+e.target.value;
@@ -505,6 +548,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function finish(){
   if(settled)return;settled=true;
   stopSong();held.clear();charging=null;resumeTime=timed()?Math.min(chartEnd,clock()):clock();
+  if(focusLoop)return loopResult();
   if(!course())return results();
   // Keep the last frame, including the final wide shot, until fully covered.
   const id=runId,curtain=document.createElement('div');
@@ -552,6 +596,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     </div>
    </div>
    <div class="hs-recap">${detail}</div>
+   ${recap(timed())}
    ${timed()&&!cleared?'<p class="hs-goal">Reach '+levelRules[mode].pass+'% accuracy to clear '+titles[mode]+'.</p>':''}
    <div class="hs-payment" role="status">Saving run…</div>
    <div class="hs-again">${action('lobby',hasPicker()?'Levels':'Main menu')}${action('restart','Play again','hs-go')}</div>
@@ -1250,6 +1295,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   overlay.innerHTML=`<section class="hs-card"><h2>${title('Ready to play!')}</h2>
    <div class="hs-grades"><span>${tally.perfect} perfect</span><span>${tally.good} hits</span><span>${steps()} / ${steps()} steps</span></div>
    ${boxing()||!encore?'':`<b>${gdText('Patterns learned')}</b>${menu().woodGuide(true)}`}
+   ${recap()}
    <p>${aim} Only consecutive perfect hits build a combo.</p>
    <p>${timed()?'Finish the song with '+levelRules[mode].pass+'% accuracy to clear.':'Early and late hits cost 0.1 heart. A miss costs half a heart.'}</p>
    ${action('begin','Start game','hs-go')}<div class="hs-levels">${action('practice','Practice again')}${action('lobby',hasPicker()?'Levels':'Main menu')}</div></section>`;
@@ -1321,6 +1367,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   chartEnd=Math.min(audio.get(recording(mode)).duration,track.duration);
  }
  function prepare(){
+  analysis=timingLog();
   tally={score:0,good:0,perfect:0,nice:0,combo:0,best:0,miss:0,extra:0,hp:timed()||practice?null:5};
   notes=[];boards=[];cues=[];cueIndex=0;settled=false;roundStart=0;chartEnd=0;resumeTime=0;hit=judge=null;swingTime=-10;ashes=[];pulse=null;
   drillReady=0;burst=[];lesson=null;charging=null;segments=[];
@@ -1364,11 +1411,11 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(course()&&!practice&&timed()&&!boxing())for(const n of notes)placeNail(n);
   scoreboard();
  }
- async function play(resume=false,lesson=false){
+ async function play(resume=false,lesson=false,range=null){
   if(!resume&&!lesson&&course()&&required())return enterPlay(true);
   if(failed){preload();return}
   if(!ready||page==='loading')return;
-  if(!resume){stopSong();setTraining(lesson)}
+  if(!resume){stopSong();setTraining(lesson);loadTiming();focusLoop=range}
   const id=++runId;
   const recordKey=mode==='tidal'?difficulty:mode;
   const gold=course()&&hasPicker()&&!practice&&(highs[recordKey]?.accuracy??(bonus[mode]?personal:levelBests)[recordKey])===100;
@@ -1385,13 +1432,18 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    else if(!practice&&bonus[mode])await Promise.all([loadDeck(),scenes.prepare(bonus[mode].slot)]);
    else if(practice||mode!=='fixed')await loadDeck();
    if(id!==runId||signal.aborted)return;
-   if(!resume)runKey=practice?null:(await studio({op:'start',mode,difficulty,chartRevision:bonus[mode]?2:undefined,hellRevision:mode==='hell'?hellRevision:undefined,waveRevision:mode==='tidal'?waveRevision:undefined},signal)).id;
+   if(!resume)runKey=(practice||focusLoop)?null:(await studio({op:'start',mode,difficulty,chartRevision:bonus[mode]?2:undefined,hellRevision:mode==='hell'?hellRevision:undefined,waveRevision:mode==='tidal'?waveRevision:undefined},signal)).id;
    if(signal.aborted||id!==runId)return;
    stopSong();held.clear();
    if(!resume)prepare();
    if(!resume&&practice&&course())return briefLesson();
-   const pos=resume?resumeTime:0;
-   const when=ac.currentTime+(resume?1.02:.12);
+   if(!resume&&focusLoop){
+    notes=notes.filter(n=>n.t>=focusLoop.begin&&n.t<focusLoop.begin+10);
+    if(!notes.length)throw Error('Practice section unavailable');
+    resumeTime=focusLoop.start;
+   }
+   const pos=resumeTime;
+   const when=ac.currentTime+(resume?1.02:focusLoop?.48:.12);
    start=when-pos;lastBuzz=-10;
    if(!boxing()&&timed()&&!practice){
     music=ac.createBufferSource();music.buffer=mode==='fixed'?song:audio.get(recording(mode));
@@ -1430,6 +1482,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function judgeHit(n,t,dt){
   if(n.done)return;
   n.done=true;n.ok=true;n.hit=t;
+  analysis.record(n.t,dt,{hold:!!n.hold,release:!!n.badRelease});
+  delete rail.dataset.hold;feedback(Math.round(dt*1000),timingGrade(dt));
   const grade=timingGrade(dt),perfect=grade==='Perfect',nice=grade==='Nice';
   n.nice=nice;n.grade=grade;
   if(nice)tally.nice++;
@@ -1464,7 +1518,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  let lastBuzz=-10;
  function miss(n,t,extra=false){
-  if(n){n.done=true;n.missed=t}
+  if(n){n.done=true;n.missed=t;analysis.record(n.t,0,{miss:true,hold:!!n.hold,release:!!n.badRelease})}
+  delete rail.dataset.hold;feedback(0,extra?'Extra':'Miss');
   if(extra)tally.extra++;else tally.miss++;
   tally.combo=0;
   loseHealth(5);
@@ -1479,8 +1534,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  // Give the browser one short queue allowance before marking a frame miss.
  const queueSlack=.105;
  function eventClock(now,stamp){
-  const age=(performance.now()-stamp)/1000;
-  return now-(stamp&&age>0&&age<1?Math.min(age,queueSlack):0);
+  return inputTime(now,stamp,performance.now(),performance.timeOrigin,queueSlack);
  }
  function strike(key,stamp){
   if(page!=='play'||clock()<resumeTime||held.has(key)||drillReady)return;
@@ -1518,6 +1572,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(page!=='play'||!charging||charging.key!==key)return;
   const {n,error}=charging;charging=null;
   const now=clock(),t=now-offset*.001,dt=eventClock(now,stamp)-offset*.001-n.t;
+  n.badRelease=timingGrade(dt)!=='Perfect';
   if(cancelled||timingGrade(dt)==='Miss')miss(n,t);
   else judgeHit(n,t,Math.abs(error)>Math.abs(dt)?error:dt);
  }
@@ -1531,9 +1586,9 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   for(const n of notes){
    if(n.done)continue;
    const target=charging?.n===n?n.t:n.t-(n.hold||0);
-   if(target>Math.max(t+.015,corrected))break;
+   if(target>Math.max(t+.015,corrected))continue;
    if(corrected>=target&&timingGrade(Math.max(0,corrected-target-(fromInput?0:queueSlack)))==='Miss'){
-    if(charging?.n===n)charging=null;
+    if(charging?.n===n){n.badRelease=true;charging=null}
     miss(n,corrected);if(settled)return
    }
   }
@@ -1544,6 +1599,11 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    hudNodes.skipping=!!skipAt;
   }
   if(!practice&&timed()){
+   if(focusLoop){
+    post(hudNodes.time,durationText(Math.ceil(Math.max(0,focusLoop.end-t))));
+    if(t>=focusLoop.end&&corrected>=focusLoop.end)return finish();
+    return;
+   }
    post(hudNodes.time,durationText(Math.ceil(Math.max(0,chartEnd-t))));
    if(t>=chartEnd+.02&&corrected>=chartEnd+.02)finish();
   }
@@ -1593,6 +1653,23 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(e.target.closest('[data-sound]'))return lounge?.toggle();
   const key=e.target.closest('[data-act]')?.dataset.act;if(!key)return;
   if(['back','done'].includes(key))return back();
+  if(key==='focus-loop'&&page==='done'&&timed()){
+   const range=practiceRange(notes,Number(e.target.closest('[data-index]').dataset.index),chartEnd);
+   if(range)return play(false,false,range);
+   return;
+  }
+  if(key==='retry-focus'&&page==='done'&&focusLoop)return play(false,false,focusLoop);
+  if(key==='apply-offset'&&['done','learned'].includes(page)){
+   const btn=e.target.closest('button');
+   if(btn.dataset.restore){
+    offset=Number(btn.dataset.restore);delete btn.dataset.restore;
+    btn.textContent='Restored '+signedMs(offset);btn.disabled=true;
+   }else{
+    btn.dataset.restore=String(offset);offset=analysis.summary(offset).suggested;
+    btn.textContent='Saved '+signedMs(offset)+' · Undo';
+   }
+   save(timingKey(),offset);return;
+  }
   if(key==='calibrate')return calibrate($('.hs-card').dataset.return);
   if(key==='reset-offset'){offset=0;save(timingKey(),0);return settings($('.hs-card').dataset.return)}
   if(key==='cal-save'||key==='cal-skip'){
@@ -1648,7 +1725,12 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  },true);
  // A child losing implicit capture isn't a release. Observe the actual end
  // even if the finger leaves the canvas or the strike label changes.
- for(const k of ['pointerup','pointercancel'])on(window,k,e=>releaseKey('p'+e.pointerId,e.timeStamp,k==='pointercancel'),true);
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])on(window,k,e=>{
+  const key='p'+e.pointerId;
+  if(!held.has(key)||k==='lostpointercapture'&&e.target!==el)return;
+  if(k!=='pointerup'&&charging?.key===key){pause();return}
+  releaseKey(key,e.timeStamp,k!=='pointerup');
+ },true);
  on(window,'keydown',e=>{
   if(!el.open||page!=='play'&&!el.contains(e.target))return;
   if(e.ctrlKey||e.altKey||e.metaKey||!e.target?.closest)return;
@@ -1815,7 +1897,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function layout(){
   const w=el.clientWidth,h=el.clientHeight;
   if(!w||!h)return;
-  const ratio=Math.min(devicePixelRatio||1,2,1728/Math.max(w,h));
+  const ratio=Math.min(devicePixelRatio||1,ultraPerformance()?1:lowDetail()?1.25:2,(lowDetail()?1280:1728)/Math.max(w,h));
   const cw=Math.floor(w*ratio),ch=Math.floor(h*ratio);
   if(canvas.width!==cw)canvas.width=cw;
   if(canvas.height!==ch)canvas.height=ch;
@@ -2478,8 +2560,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    }
    showJudge(t,target-49,197);
    if(ocean&&!practice){
-    if(!small)post(topText,'Tidal Wave · '+(waveZones.findLast(([bar])=>phase>=bar*4)?.[1]||'The depths'));
-    post(hudNodes.tip,tally.good+tally.miss+tally.extra?accuracyOf(tally)+'% · '+tally.good+' hits':'Aim for 70%');
+    if(!small&&!focusLoop)post(topText,'Tidal Wave · '+(waveZones.findLast(([bar])=>phase>=bar*4)?.[1]||'The depths'));
+    post(hudNodes.tip,tally.good+tally.miss+tally.extra?accuracyOf(tally)+'% · '+tally.good+' hits':'Aim for '+levelRules[mode].pass+'%');
    }else if(!practice)post(hudNodes.tip,tally.good+(tally.good===1?' hit':' hits'));
    const pending=notes.find(n=>!n.done);
    const state=pending?.hold&&t>=pending.t-pending.lead?holdPrompt(pending,t):'Punch';
@@ -2712,7 +2794,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(page==='play'){
    update(raw);
    if(page!=='play')return;
-   paintScore();
+   paintScore();if(meterOn)holdMeter(t);
   }
   const songView=playMode&&!practice&&bonus[mode];
   const pos=songView?(t-songView.phase)*songView.bpm/60:0;
@@ -2739,7 +2821,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     const label=trackLabels[locate(t).track];
     post(topText,(mode==='punch'?'Cube Break':'Endless')+(small?'':' · '+label));
    }
-   progress.style.transform='scaleX('+ratio+')';
+   const shown=focusLoop?clamp((raw-focusLoop.start)/(focusLoop.end-focusLoop.start)):ratio;
+   progress.style.transform='scaleX('+shown+')';
    if(boxing())punchFrame(t,true);else hammerFrame(t,fx,focus);
    if(page==='play'&&practice&&course()&&resumeTime===0&&clock()<0)print('Ready!',small?565:640,249,36,'#feff77');
    if(page==='play'&&resumeTime>0&&clock()<resumeTime)print('Resume in '+Math.ceil((resumeTime-clock())*2),small?565:640,249,36,'#feff77');

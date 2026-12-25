@@ -1,3 +1,4 @@
+import {homeGallery,displayMarkup} from './home-gallery.js';
 import {buildGate,buildNotice,buildShortfalls} from './build-feedback.js';
 import {compactStat} from './display-numbers.js';
 import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
@@ -34,7 +35,7 @@ export const interiorControls='<section class="kingdom-room-panel" aria-label="H
  '<p data-room-occupancy hidden></p>'+
  '<label><span class="room-slot-heading">Resident 1<small data-room-location="resident"></small></span><select data-room-resident="resident"></select></label>'+
  '<label data-room-roommate><span class="room-slot-heading">Resident 2<small data-room-location="roommate"></small></span><select data-room-resident="roommate"></select></label>'+
- '<button type="button" class="outline room-furniture" data-furnish="desk">'+monitor+'<span><b data-room-desk></b><small data-room-contents></small></span></button></section>'+
+ '<button type="button" class="outline room-furniture" data-furnish="desk">'+monitor+'<span><b data-room-desk></b><small data-room-contents></small></span></button>'+displayMarkup+'</section>'+
  '<section data-pane="resident" hidden><label>Inspect resident<select data-room-inspect-resident></select></label><h3 data-resident-name></h3><p data-resident-stats></p><label><span data-mood-label></span>'+
  '<progress data-mood max="100" aria-label="Resident rage"></progress></label><div class="room-actions">'+button('resident-play','Play GD')+
  '<button type="button" class="outline" data-furnish="max-rage" hidden>'+gdText('Max Rage')+'</button></div></section>'+
@@ -84,6 +85,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    preview();
   }catch{clearReplay();message.textContent='Unable to load the replay. Reopen the house and try again.'}
  }
+ const gallery=homeGallery(panel,command,clock);
  const state=()=>getState();
  const activeHouse=()=>state().plot.houses.find(h=>h.id===houseId);
  const label=house=>'GD House '+(state().plot.houses.findIndex(h=>h.id===house.id)+1);
@@ -202,6 +204,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const house=activeHouse();if(!house){close();return;}
   const {wallet,plot}=state(),pc=house.computer,assigned=houseResidents(house),inside=present(house);
   const owned=computerHouses(wallet).length,capacity=computerLimit(plot.tower.level,wallet.kingdom),player=playerFor(house);
+  gallery.draw(house,wallet.kingdom,working);
   const hp=housePlan(house,clock()),slots=houseResidentCapacity(hp.level),cells=houseRoomCells(hp.level);
   const people=[...new Set([...inside,...assigned])].map(id=>findResident(id)).filter(Boolean);
   if(!people.some(r=>r.id===inspected))inspected=people[0]?.id;
@@ -323,6 +326,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  }
  function close(){
   houseId=null;draft=null;clearReplay();rageBurst=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
+  gallery.reset();
   state().world?.setInterior(null);
  }
  function choose(source){
@@ -362,6 +366,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    return true;
   }
   if(working)return true;
+  if(gallery.handle(key,el))return true;
   if(key==='desk'){
    if(!house.computer&&!action('buy').hidden)open(houseId,true);
    else{pane='computer';message.textContent='';refresh();}
@@ -418,6 +423,10 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  function pick(hit){
   if(working||replay?.cleanup)return;
   if(draft){if(hit?.kind==='cell')chooseCell(hit.cell);return;}
+  if(hit?.kind==='display'){
+   pane='house';refresh();const details=get('.home-gallery');details.open=true;
+   details.scrollIntoView({block:'nearest'});gallery.handle('hello',action('hello'));return;
+  }
   if(hit?.kind==='resident'&&hit.id)inspected=hit.id;
   panel.scrollTop=0;pane=hit?.kind==='resident'?'resident':hit?.kind==='computer'?'computer':'house';message.textContent='';refresh();
  }

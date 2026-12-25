@@ -1,3 +1,4 @@
+import {homeDisplay} from './home-collection.js';
 import {boost} from './plaza/rates.js';
 import {earnGems} from './card-economy.js';
 import {orderLook} from './profile-cosmetics.js';
@@ -61,7 +62,7 @@ const gatedActions={
  'mine.tap':'mine','mine.machine':'mine','mine.skill':'mine','mine.code':'mine',
  'kingdom.house':'kingdom','kingdom.tower':'kingdom','kingdom.tower.finish':'kingdom',
  'kingdom.forge':'kingdom','kingdom.collect':'kingdom','kingdom.expand':'kingdom','kingdom.campfire':'kingdom','kingdom.trail':'kingdom',
- 'kingdom.computer.place':'kingdom','kingdom.house.assign':'kingdom','kingdom.house.enter':'kingdom','kingdom.computer.repair':'kingdom','kingdom.campfire.upgrade':'kingdom','kingdom.building.skip':'kingdom','kingdom.computer.play':'kingdom',
+ 'kingdom.computer.place':'kingdom','kingdom.house.assign':'kingdom','kingdom.display':'kingdom','kingdom.house.enter':'kingdom','kingdom.computer.repair':'kingdom','kingdom.campfire.upgrade':'kingdom','kingdom.building.skip':'kingdom','kingdom.computer.play':'kingdom',
  'kingdom.computer.upgrade':'kingdom','kingdom.computer.collect':'kingdom',
  'kingdom.gem-mine':'kingdom','kingdom.gem-mine.collect':'kingdom',
  'kingdom.spike-shooter':'kingdom','kingdom.spike-shooter.upgrade':'kingdom',
@@ -302,6 +303,7 @@ const rules={
  'kingdom.computer.repair':{run:({w,args,now})=>repairHouseComputer(w,args,now)},
  'kingdom.building.skip':{run:({w,args,now})=>skipBuilding(w,args,now)},
  'kingdom.campfire.upgrade':{run:({w,args,now})=>({campfire:upgradeCampfire(w,args.id,args.level,now)})},
+ 'kingdom.display':{cards:true,run:({w,records,args,now})=>homeDisplay(w,records,args,now)},
  'kingdom.house.assign':{run:({w,args,now})=>assignHouseResident(w,args,now)},
  'kingdom.computer.play':{run:({w,args,now})=>playHouseComputer(w,args,now)},
  'kingdom.computer.upgrade':{run:({w,args,now})=>upgradeHouseComputer(w,args,now)},

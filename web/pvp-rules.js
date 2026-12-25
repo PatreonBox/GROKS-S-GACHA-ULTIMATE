@@ -4,7 +4,7 @@ import {wardShield} from './combat-shield.js';
 import {combatTarget,weakDamageBonus} from './combat-status.js';
 import {defeatFromHit} from './arena-defeat.js';
 import {statsFor} from './battle-engine.js';
-import {arenaSkillsFor} from './card-skills.js';
+import {arenaSkillsFor,technique} from './card-skills.js';
 import {ratingChange} from './pvp-ranks.js';
 import {authoredArenaSignatures} from './arena-move-catalog.js';
 import {allyEffects,castConditions,effectTargets,signatureProfile} from './signature-rules.js';
@@ -16,7 +16,7 @@ const pvpSignatureSplash=new Map([[bloopId,.24],[86407629,.28]]);
 const duelEffects=new Set(['hit','mark','weak','strip','heal','mend','drain','shield','steal','purge','fury','charge']);
 const sweepTargets=new Set(['allOthers','allEnemies','neighbors','markedOthers','shieldedOthers','weakOthers']);
 export const fixedDuelMovesVersion=3;
-export const duelStatsVersion=4;
+export const duelStatsVersion=5;
 export function arenaCard(row,training,loan=false,finish,condition){
  const stats=statsFor(row,training,undefined,finish,condition),kit=arenaSkillsFor(row);
  const {maxHp,attack,level,stage}=stats;
@@ -25,6 +25,29 @@ export function arenaCard(row,training,loan=false,finish,condition){
   basic:kit.basicName,special:kit.signatureName,school:kit.signature,
   basicSchool:kit.basic,basicArt:kit.basicArt,signatureArt:kit.signatureArt};
 }
+// Arena uses its own scale. Preserve training and finish growth without importing
+// the campaign's multi-order-of-magnitude gap into a four-seat duel.
+export function arenaRole(row){
+ const id=row[0]??row.id;
+ if(id===142896409)return 'Burst';
+ if(id===109780665)return 'Breaker';
+ if(id===126242564||id===86407629)return 'Area';
+ const kit=arenaSkillsFor(row),fx=kit.native?.effects||[];
+ if(kit.basic==='ward'||kit.signature==='ward')return 'Tank';
+ if(kit.basic==='chain'||kit.signature==='chain'||fx.some(([t,a])=>t==='hit'&&a!=='target'))return 'Area';
+ if(kit.basic==='siphon'||fx.some(([t])=>['heal','mend','purge','haste'].includes(t)))return 'Support';
+ if(['shatter','vortex'].includes(kit.basic)||fx.some(([t])=>t==='lock'||t==='strip'))return 'Breaker';
+ return 'Burst';
+}
+const profiles={Tank:[1.19,.84],Area:[1,.94],Support:[1.06,.91],Breaker:[1.04,.98],Burst:[.91,1.12]};
+export function arenaStats(row,stats){
+ const role=arenaRole(row),[health,offense]=profiles[role];
+ const scale=n=>1+.018*clamp(Math.log2(Math.max(1,n)),0,25);
+ const maxHp=Math.round(9500*scale(stats.maxHp/300)*health);
+ const attack=Math.round(2620*scale(stats.attack/100)*offense);
+ return {...stats,role,maxHp,hp:maxHp,attack};
+}
+export function arenaBuild(row,...args){return arenaStats(row,arenaCard(row,...args))}
 export const arenaPower=card=>card.maxHp+3*card.attack;
 export function squadStrength(cards){
  const powers=cards.map(arenaPower);
@@ -55,10 +78,15 @@ export function duelMoves(actor,version){
  return arenaLoadout(actor).map(({id,key,label,level,kit})=>{
   const basic=id==='strike',kind=basic?'basic':'signature';
   const profile=kit.native;
-  const native=!basic&&(authoredArenaSignatures.has(kit.card)||profile?.levelTechnique)&&profile&&!profile.legacy?profile:null;
+  const native=!basic&&(version>=5||authoredArenaSignatures.has(kit.card)||profile?.levelTechnique)&&profile&&!profile.legacy?profile:null;
   const rule=native&&signatureProfile([native.rank,kit.card,native.name,native.art,native.pose,kit.power,
-   native.effects.filter(([type])=>duelEffects.has(type)),{pierce:native.pierce}]);
-  return {id:id==='pulse'?'signature':id,key,label,level,kind,kit,
+   version>=5?native.effects:native.effects.filter(([type])=>duelEffects.has(type)),{pierce:native.pierce,copy:version>=5&&native.copy}]);
+  if(version>=5&&rule){
+    rule.detail=rule.detail.replace(/Shortens the signature cooldown of .*? turns?\./g,'Gives the squad 1 charge.')
+     .replace(/Staggers .*? skipped\./g,'Reduces the next basic attack by half.')
+     .replace(' Locking an announced caster cancels its signature.','');
+   }
+   return {modern:version>=5,id:id==='pulse'?'signature':id,key,label,level,kind,kit,
    name:kit[kind+'Name'],art:kit[kind+'Art'],school:kit[kind],
    cost:basic?0:id==='ultimate'?Math.max(3,kit.cost):2,
    power:basic?1:id==='ultimate'&&!rule?Math.max(1.85,kit.power):kit.power,
@@ -72,7 +100,7 @@ export function legalMove(state,move){
  if(move.kind==='guard')return true;
  if(!Number.isInteger(move.target))return false;
  const actor=side.cards[side.cursor],skill=duelMoves(actor,state.statsVersion).find(item=>item.id===move.kind);
- return Boolean(skill&&(actor.level??1)>=skill.level&&side.energy>=skill.cost&&
+ return Boolean(skill&&(actor.level??1)>=skill.level&&!(skill.cost&&actor.lock)&&side.energy>=skill.cost&&
   combatTarget(state.sides[1-state.turn].cards,move.target)===move.target);
 }
 const damageTaken=(card,raw)=>Math.round(raw*(card.weakened?1+weakDamageBonus:1));
@@ -89,10 +117,22 @@ function strikePower(actor,target,skill){
  let power=actor.attack*skill.power;
  if(actor.fury)power*=1+actor.fury;
  if(target.marked)power*=1+(typeof target.marked==='number'?target.marked:!skill.rule&&special&&skill.school==='lance'?.45:.20);
+ if(skill.modern){
+  if(!special&&actor.stagger)power*=.5;
+  if(target.evade)power*=1-target.evade;
+  if(!skill.rule){
+   const mult=technique(skill.kit,skill.school).mult;
+   if((skill.school==='shatter'&&target.shield)||(skill.school==='lance'&&target.marked)||
+      (skill.school==='surge'&&target.hp>target.maxHp*.70))power*=1+mult;
+   if(special&&target.hp<target.maxHp*.4&&['finisher','encore'].includes(skill.kit.rider))power*=1.45;
+  }
+  return Math.round(power);
+ }
  if(!skill.rule&&special&&skill.school==='surge'&&target.hp>target.maxHp*.70)power*=1.16;
  return Math.round(power);
 }
 function remainingShield(target,skill){
+ if(skill.modern&&!skill.rule&&skill.school==='shatter')return 0;
  return !skill.rule&&skill.cost&&skill.school==='shatter'?Math.round(target.shield*.35):target.shield;
 }
 export function previewDuelStrike(actor,target,kind,version){
@@ -117,6 +157,7 @@ function nextCard(side,from){
 }
 const cardStates=state=>state.sides.flatMap((side,i)=>side.cards.map((card,index)=>({
  side:i,index,hp:card.hp,shield:card.shield,marked:card.marked||false,weakened:card.weakened||false,fury:card.fury||0,
+ ...(card.statsVersion>=5?{evade:card.evade||0,lock:card.lock||0,stagger:card.stagger||0}:{}),
  ...(card.defeat?{defeat:card.defeat}:{})
 })));
 
@@ -125,10 +166,15 @@ function resolveDuelEffects(state,side,foe,actor,skill,event,conditions,opening)
  for(const [type,aim,amount,condition] of skill.rule.effects){
   if(condition&&!conditions[condition])continue;
   const ally=allyEffects.has(type),cards=ally?side.cards:foe.cards;
-  const indices=effectTargets(aim,cards,ally?side.cursor:event.to);
+  const indices=effectTargets(aim,state.statsVersion>=5&&aim==='weakOthers'?cards.map(c=>({...c,weak:c.weakened})):cards,ally?side.cursor:event.to);
   for(const index of indices){
    const card=cards[index];
+   if(state.statsVersion>=5&&!ally&&index!==event.to&&sweepTargets.has(aim))event.area=true;
    switch(type){
+    case 'evade':card.evade=Math.max(card.evade||0,Math.min(1,amount));break;
+    case 'lock':card.lock=Math.max(card.lock||0,amount);break;
+    case 'stagger':card.stagger=1;break;
+    case 'haste':if(index===indices[0])side.energy=Math.min(4,side.energy+1);break;
     case 'hit':{
      const reply=hit(card,Math.round(actor.attack*amount),{...event,pierce:0});
      if(card===target){event.amount+=reply.damage;event.rawDamage+=reply.amount;event.absorbed+=reply.absorbed;}
@@ -156,6 +202,32 @@ function resolveDuelEffects(state,side,foe,actor,skill,event,conditions,opening)
   }
  }
 }
+// Basic schools and legacy techniques keep the same recipients as campaign.
+function resolveSchool(state,side,foe,actor,skill,event,conditions,damage){
+ const school=skill.school, n=technique(skill.kit,school).mult;
+ const rider=skill.cost&&skill.kit.rider,form=skill.cost&&skill.kit.form;
+ const effects=[],add=(...args)=>effects.push(args);
+ if(school==='chain')add('hit','next',damage*n/actor.attack);
+ if(school==='siphon')add('drain','hurtAlly',n);
+ if(school==='ward')add('shield','hurtAlly',n);
+ if(school==='rupture'||rider==='expose'||rider==='watch')add('mark','target',school==='rupture'?n:.25);
+ if(school==='vortex'||rider==='hive')add('weak','target',1);
+ if(rider==='repair')add('heal','hurtAlly',.4);
+ if(rider==='blood')add('heal','self',.55,'selfHalf');
+ if(rider==='checkpoint')add('mend','hurtAlly',.14);
+ if(rider==='hive'||rider==='barrier')add('shield','allAllies',.18);
+ if(rider==='ricochet')add('hit','next',.42);
+ if(rider==='tidal'||rider==='collapse')add('hit','allOthers',rider==='tidal'?.32:conditions.shielded?.52:.26);
+ if(rider==='undertow')add('hit','lowestOther',.43);
+ if(rider==='bloom'||form==='backline')add('hit','strongestOther',rider==='bloom'?.4:.32);
+ if(form==='crossfire')add('hit','allOthers',.18);
+ if(rider==='harvest')add('heal','self',.45,'knockout');
+ if(rider==='flurry'||rider==='rings')for(let i=0;i<2;i++)add('hit','target',rider==='rings'?.36:.23);
+ if(['refund','checkpoint','key'].includes(rider))add('charge','self',1);
+ if(rider==='encore')add('charge','self',2,'knockout');
+ if(['watch','interrupt','night','key'].includes(rider))add('lock','target',1,'charging');
+ resolveDuelEffects(state,side,foe,actor,{rule:{effects}},event,conditions,damage);
+}
 export function applyMove(state,move,record=true){
  if(!legalMove(state,move))throw Error('Choose an available move and a surviving target.');
  const i=state.turn,side=state.sides[i],foe=state.sides[1-i],actor=side.cards[side.cursor];
@@ -171,15 +243,29 @@ export function applyMove(state,move,record=true){
  let line;
  if(guard){
   actor.shield+=previewDuelGuard(actor,state.statsVersion);
+  if(actor.role==='Tank'){
+   const [i]=effectTargets('otherHurtAlly',side.cards,side.cursor),ally=side.cards[i];
+   if(ally)ally.shield=shieldTotal(ally,ally.maxHp*.07,state.statsVersion);
+  }
   side.energy=Math.min(4,side.energy+2);line=actor.name+' guarded and charged the squad.';
  }else{
-  const target=foe.cards[move.target],power=strikePower(actor,target,skill);
+  const target=foe.cards[move.target];
+  if(skill.modern&&skill.rule?.copy){
+   const copied=duelMoves(target,state.statsVersion).find(x=>x.id==='signature');
+   if(copied?.rule&&!copied.rule.copy){
+    Object.assign(skill,{power:copied.power,rule:copied.rule});
+    event.copied=copied.name;event.art=copied.art;
+   }
+  }
+  const power=strikePower(actor,target,skill);
+  const context=skill.modern&&castConditions(actor,target,move.target===foe.cursor&&foe.energy>=2);
+  if(skill.modern){delete target.evade;if(!special)delete actor.stagger}
   const conditions=skill.rule&&castConditions({...actor,weak:actor.weakened},{...target,weak:target.weakened},
    move.target===foe.cursor&&foe.energy>=2);
   if(actor.fury)delete actor.fury;
   if(target.marked)target.marked=false;
   target.shield=remainingShield(target,skill);
-  const pierce=skill.rule?.pierce||0;
+  const pierce=skill.modern&&special&&skill.kit.rider==='green'?.65:skill.rule?.pierce||0;
   if(pierce)event.pierce=pierce;
   const {damage,amount,absorbed}=hit(target,power,event);
   event.amount=damage;event.rawDamage=amount;event.absorbed=absorbed;
@@ -188,6 +274,10 @@ export function applyMove(state,move,record=true){
    conditions.knockout=!target.hp;
    event.area=false;
    resolveDuelEffects(state,side,foe,actor,skill,event,conditions,damage);
+  }else if(skill.modern){
+   context.knockout=!target.hp;
+   event.area=false;
+   resolveSchool(state,side,foe,actor,skill,event,context,damage);
   }else if(special){
    const weakest=survivors(side).reduce((a,b)=>a.hp/a.maxHp<=b.hp/b.maxHp?a:b);
    const splash=skill.area||(skill.school==='chain'?(ultimate?.28:.18):0);
@@ -209,14 +299,19 @@ export function applyMove(state,move,record=true){
   const moveName=name.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
   line=actor.name+' used '+moveName+' on '+target.name+' · '+event.amount+' damage'+(target.hp?'':', knockout')+'.';
  }
+ if(actor.lock)actor.lock--;
  state.turns++;
  if(record){
   event.turn=state.turns;
   event.changes=cardStates(state).filter((card,index)=>{
    const previous=before[index];
    return card.hp!==previous.hp||card.shield!==previous.shield||card.marked!==previous.marked||
-    card.weakened!==previous.weakened||card.fury!==previous.fury;
+    card.weakened!==previous.weakened||card.fury!==previous.fury||card.evade!==previous.evade||card.lock!==previous.lock||card.stagger!==previous.stagger;
   });
+  if(state.statsVersion>=5&&!guard){
+   const others=event.changes.filter(c=>c.side!==i&&c.index!==event.to);
+   if(others.length)line=line.slice(0,-1)+' · '+others.length+' more affected.';
+  }
   const actions=state.actions??(state.lastAction?[state.lastAction]:[]);
   state.actions=[...actions.slice(-5),event];
   state.lastAction=event;state.log=[...state.log.slice(-3),line];
@@ -233,7 +328,7 @@ export function applyMove(state,move,record=true){
 }
 function choices(state){
  const moves=[{kind:'guard'}],side=state.sides[state.turn],actor=side.cards[side.cursor];
- const usable=duelMoves(actor,state.statsVersion).filter(skill=>skill.level<=(actor.level??1)&&skill.cost<=side.energy);
+ const usable=duelMoves(actor,state.statsVersion).filter(skill=>!(actor.lock&&skill.cost)&&skill.level<=(actor.level??1)&&skill.cost<=side.energy);
  state.sides[1-state.turn].cards.forEach((card,target)=>{
   if(combatTarget(state.sides[1-state.turn].cards,target)===target)for(const {id:kind} of usable)moves.push({kind,target});
  });
@@ -257,3 +352,17 @@ export function placementMove(state,random=Math.random){
  }
  return best;
 }
+
+
+// Use the exact server resolver for area, shields, HP and conditional follow-ups.
+export function duelPreview(match,seat,kind,target){
+ if(!(match.statsVersion>=5))return null;
+ const state=structuredClone({statsVersion:match.statsVersion,sides:match.sides,turn:seat,turns:match.turns,winner:null,friendly:true});
+ const move={kind,target};
+ if(!legalMove(state,move))return null;
+ const before=match.sides[1-seat].cards;
+ const after=applyMove(state,move,false).sides[1-seat].cards;
+ const hits=after.map((c,i)=>({damage:before[i].hp-c.hp,shield:before[i].shield-c.shield}));
+ return {...hits[target],count:hits.filter(h=>h.damage||h.shield).length,total:hits.reduce((a,b)=>a+b.damage,0)};
+}
+export const myPilotTurn=m=>m.turn===m.seat&&(!m.team||m.pilot===(m.sides[m.seat].cursor%2));

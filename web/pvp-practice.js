@@ -1,7 +1,7 @@
 import {cardLevelCap,xpAt} from './card-growth.js';
 import {finishLabels} from './card-finishes.js';
 import {trainingCapacity} from './card-skills.js';
-import {applyMove,arenaCard,duelResult,legalMove,newDuel} from './pvp-rules.js';
+import {applyMove,arenaBuild,duelResult,legalMove,newDuel} from './pvp-rules.js';
 import {combatTarget} from './combat-status.js';
 
 const defaults=[
@@ -35,7 +35,7 @@ export async function openPvpPractice(loadRanked,loadCatalogue,saved,onChange){
  if(squads.flat().some(card=>!ranked.has(card.id)))await catalogue();
  const ready=(picks)=>picks.filter(card=>ranked.has(card.id)).map(({id,finish})=>{
   const row=ranked.get(id);
-  return {...arenaCard(row,maxPracticeProgress(row),false,finish),finish};
+  return {...arenaBuild(row,maxPracticeProgress(row),false,finish),finish};
  });
  const state=()=>({
   sandboxPractice:true,searching:0,stats,deck:ready(squads[0]),rivalDeck:ready(squads[1]),

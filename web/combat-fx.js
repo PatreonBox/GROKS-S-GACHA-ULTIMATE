@@ -1,3 +1,4 @@
+import {prepareChoreography,castPalette,paintChoreography} from './arena-choreography.js';
 import {arenaAtlas,arenaSprite,motifAtlas,motifSprite,spriteCell,signatureAtlas,signatureSprite,signatureCell,ultimateAtlas,ultimateSprite,propAtlas,propSprite,propCell} from './arena-sprites.js';
 import {attackFinish,paintAttackFinish,prepareAttackParticles} from './attack-particles.js';
 import {schoolArt} from './combat-arts.js';
@@ -44,7 +45,7 @@ function preload(source,clear){
 }
 
 export function prepareArenaSprites(){
- loadArenaParticles();prepareAttackParticles();
+ loadArenaParticles();prepareAttackParticles();prepareChoreography();
  atlas??=preload(arenaAtlas,()=>{atlas=null});
  rankedAtlas??=preload(signatureAtlas,()=>{rankedAtlas=null});
  heroAtlas??=preload(ultimateAtlas,()=>{heroAtlas=null});
@@ -194,6 +195,7 @@ export function combatEffects(field,{lane=false}={}){
   for(const item of traces){
    const phase=progress((now-item.start)/item.ms);
    ctx.save();ctx.globalAlpha=progress((1-phase)*6);
+   if(!motion?.matches)paintChoreography(ctx,paintSprite,item,phase);
    if(item.ratchet)paintRatchetBreach(ctx,item,phase);
    else if(item.level===86407629&&props?.naturalWidth)paintTidalAttack(ctx,paintSprite,item,phase);
    else if(item.level===5098465&&props?.naturalWidth)paintLightFlyby(ctx,paintSprite,item,phase);
@@ -272,7 +274,7 @@ export function combatEffects(field,{lane=false}={}){
   const scene=arenaAttackScene(event.arenaScene,event.moveSlot),angle=Math.atan2(b.y-a.y,b.x-a.x);
   const art=artFor(event);
   const basic=basicFor(event,art);
-  enqueue(traces,{a,b,art,ms,at:combatTraceContact,size:basic?size*1.20:size,targets:[],scene,angle,basic,
+  enqueue(traces,{a,b,art,look:castPalette(event),ms,at:combatTraceContact,size:basic?size*1.20:size,targets:[],scene,angle,basic,
    level:event.arenaScene??event.sourceCard,bloop:isBloop(event),ratchet:isRatchetBreach(event),profile:profile(event,art,basic?.pattern??scene?.impact[0])});
  }
  function cast(a,b,event,{duration,at},cardWidth,targets=[]){
@@ -283,7 +285,7 @@ export function combatEffects(field,{lane=false}={}){
   const bloop=isBloop(event),ratchet=isRatchetBreach(event);
   const size=ultimate||bloop||scene?.grand?Math.max(62,Math.min(157,cardWidth*1.04)):
    scene?Math.max(42,Math.min(118,cardWidth*.81)):Math.max(43,Math.min(108,cardWidth*.76));
-  enqueue(traces,{a,b,art,ms:duration,at,size,targets,large:true,scene,angle,ultimate,bloop,ratchet,level:event.arenaScene??event.sourceCard,slot:event.moveSlot,
+  enqueue(traces,{a,b,art,look:castPalette(event),ms:duration,at,size,targets,large:true,scene,angle,ultimate,bloop,ratchet,level:event.arenaScene??event.sourceCard,slot:event.moveSlot,
    contactFx:!ratchet&&Boolean(scene&&scene.impact[0]!=='bless'),profile:profile(event,bloop?'wave':scene?.art??art,scene?.impact[0])});
  }
  function impact(point,event,cardWidth,origin,maxHp){

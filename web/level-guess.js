@@ -11,12 +11,13 @@ const face=d=>`<img class="guess-face" src="${cardFace(d)}" alt="">`;
 
 const nameOf=tier=>difficulties[tier]||'All tiers';
 function tile(c,action,highlight){
- const rank=c.order&&c.rating?(c.difficulty==='Extreme Demon'?'List #'+c.rating:'Tier '+Number(c.rating.toFixed(2))):'';
+ const place=c.position||c.rating;
+ const rank=c.difficulty==='Extreme Demon'&&place?'List #'+place:c.order&&c.rating?'Tier '+Number(c.rating.toFixed(2)):'';
  const offline=!c.local&&globalThis.document?.documentElement?.hasAttribute('data-offline-preview');
  const source=c.local?'/assets/shots/'+c.id+'.webp':offline?cardFace(c.difficulty):thumbnailPath(c.id,'small');
  return `<button type="button" class="guess-card${highlight?' mine':''}${c.crossed?' crossed':''}" data-guess-id="${c.id}" ${action?'data-card-choice="'+c.id+'"':''} aria-label="${esc(c.name)} · ${esc(c.creator)} · ${c.difficulty}${rank?' · '+rank:''}">
   <img class="guess-art${offline?' no-shot':''}" loading="lazy" decoding="async" src="${source}" data-fallback="${cardFace(c.difficulty)}" alt="">
-  ${rank?'<b class="guess-rank">'+c.order+' · '+rank+'</b>':''}
+  ${rank?'<b class="guess-rank">'+rank+'</b>':''}
   <span>${face(c.difficulty)} ${esc(c.name)}</span><small>${esc(c.creator)} · ${esc(c.length)}<br>#${c.id}</small></button>`;
 }
 function canPick(r,id,spectator){
@@ -65,6 +66,7 @@ export function guessScene(data,draft){
   action=left?heading('Ask a question')+`<form data-kr-form="ask">
    <input aria-label="Question" placeholder="${r.solo?'Easy–Insane?':'Does it start with A?'}" maxlength="150" value="${esc(draft.text)}" required>
    <button class="primary">${gdText('Ask')}</button></form>`:heading('Final guess');
+  if(!g.legacy&&nameOf(g.tier)==='Extreme Demon')action+='<p class="guess-order">Top questions use List rank. Top 100 includes List #1 through #100.</p>';
   action+='<p>Choose a card when you’re ready. You get one guess.</p>';
  }else action=heading(left?'Waiting for a question':'Final guess')+`<p>${name(g.guesser)} is ${left?'studying the board':'making the final guess'}.</p>`;
  if(selected)action+=`<div class="guess-selection"><b>${esc(selected.name)}</b> · ${esc(selected.creator)}

@@ -150,7 +150,7 @@ export function paintPortal(view,enter){
    <span>${token} Rhythm Tokens</span><span>${sprite('GJ_hammerIcon')} 2 rhythm minigames</span>
    <span><img src="/interface-art/friends/messages.png" alt="">Chat with friends</span>
   </div>
-  <div class="v13-welcome"><strong>v1.3 &nbsp; • &nbsp; LEVEL 15+</strong>
+  <div class="v13-welcome"><strong>v1.31 &nbsp; • &nbsp; LEVEL 15+</strong>
    <h2>${golden('Kingdom Plaza')}</h2><button class="v13-action" data-kingdom-plaza>${gdText('Enter Plaza')}</button>
   </div>
   <div class="v13-daily">${bank()}<span>Rhythm tokens</span><meter min="0" max="1800" value="0"></meter><small><b data-v13-daily>…</b> today</small></div>${corners}

@@ -47,8 +47,8 @@ export function accountDeletion(sqlite,{origin,account,forgotSessions,clearedCoo
    sqlite.prepare('DELETE FROM game_trades WHERE sender_id=? OR recipient_id=?').run(id,id);
    sqlite.prepare('DELETE FROM game_admin_player_actions WHERE admin_id=? OR player_id=?').run(id,id);
    sqlite.prepare(`UPDATE game_pvp_players SET match_id=NULL WHERE match_id IN (
-    SELECT id FROM game_pvp_matches WHERE player_a=? OR player_b=?)`).run(id,id);
-   sqlite.prepare('DELETE FROM game_pvp_matches WHERE player_a=? OR player_b=?').run(id,id);
+    SELECT id FROM game_pvp_matches WHERE ? IN (player_a,player_c) OR ? IN (player_b,player_d))`).run(id,id);
+   sqlite.prepare('DELETE FROM game_pvp_matches WHERE ? IN (player_a,player_c) OR ? IN (player_b,player_d)').run(id,id);
    sqlite.prepare('DELETE FROM game_profiles WHERE player_id=?').run(id);
    sqlite.prepare(`DELETE FROM game_discord_flows WHERE profile_session_hash IN (
     SELECT token_hash FROM game_discord_sessions WHERE discord_id=?)`).run(discordId);

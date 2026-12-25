@@ -151,6 +151,30 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  function removeWorksite(){
   if(worksite){releaseObject(worksite.site);worksite=null;}
  }
+ let showcase=null,printKey='';
+ function wallCard(house){
+  const d=house.display,key=d?[d.id,house.frame,house.level].join('/'):'';
+  if(key===printKey&&(!key||showcase?.parent===backWall))return;
+  if(showcase?.parent===backWall)releaseObject(showcase);
+  printKey=key;showcase=null;
+  if(!d||!backWall)return;
+  const group=new THREE.Group(),color=house.frame==='solar'?0xffce38:house.frame==='aurora'?0x4affd8:0xa26d44;
+  group.name='level-showcase';group.position.set(.65,1.142,-.837);
+  const border=new THREE.Mesh(new THREE.BoxGeometry(.65,.517,.048),new THREE.MeshStandardMaterial({color}));
+  border.renderOrder=-4;group.add(border);
+  const cover=new THREE.Mesh(new THREE.PlaneGeometry(.58,.45),new THREE.MeshBasicMaterial({color:0x142750}));
+  cover.position.z=.027;cover.renderOrder=-3;group.add(cover);
+  backWall.add(group);showcase=group;
+  if(typeof Image==='undefined')return;
+  new THREE.TextureLoader().load('/api/thumbnail/'+d.id+'/small.webp',texture=>{
+   if(showcase!==group||!group.parent){texture.dispose();return}
+   texture.colorSpace=THREE.SRGBColorSpace;
+   const span=Math.min(1,(.58/.45)*texture.image.height/texture.image.width);
+   texture.repeat.x=span;texture.offset.x=(1-span)/2;
+   cover.material.map=texture;cover.material.color.set(0xffffff);
+   cover.material.needsUpdate=true;invalidate();
+  },undefined,()=>{});
+ }
  function set(state){
   const {house,cell=null,rotation=0,level=1,skin=null}=state;
   if(!house)return;
@@ -167,6 +191,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
    leftWall=shell.getObjectByName('room-left');backWall=shell.getObjectByName('room-back');
    if(renderer.software)shell.traverse(panel=>{if(panel.isMesh)panel.renderOrder=panel.userData.roomOrder;});
   }
+  wallCard(house);
   if(house.id!==houseId){
    houseId=house.id;focusedReplay=null;viewBeforeReplay=null;reset();lastDraw=-Infinity;
   }
@@ -352,6 +377,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
    if(cube?.distance<best){best=cube.distance;hit={kind:'resident',id:actor.id};}
   }
   if(hit)return hit;
+  if(showcase&&backWall.visible&&ray.intersectObjects([showcase],true)[0]?.distance<=blockedAt+.001)return {kind:'display'};
   // Broaden the thin model edges while preserving the foreground wall and
   // exact clicks on the cube, screen, tower, keys or general furniture.
   for(const actor of residents){
@@ -371,7 +397,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  function dispose(){
   controls.removeEventListener('change',invalidate);
   if(canvas){controls.dispose();canvas.removeEventListener('keydown',keyCamera);}
-  removeWorksite();releaseObject(scene);sunlight.shadow.dispose();
+  showcase=null;removeWorksite();releaseObject(scene);sunlight.shadow.dispose();
  }
  return {set,setActive,render,pick,placementPoint,zoom,reset,panMode,invalidate,dispose};
 }
