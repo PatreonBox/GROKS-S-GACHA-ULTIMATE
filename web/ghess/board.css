@@ -103,6 +103,24 @@ body .gh-sprite.gh-b.gh-n img.gh-body,body .gh-sprite.gh-b.gh-r img.gh-body{filt
 body .gh-sprite.gh-b.gh-p:not(.gh-custom) img.gh-body{filter:brightness(1.85)}
 body .gh-sprite.gh-b.gh-bishop img.gh-body{filter:brightness(2)}
 body .gh-sprite.gh-bishop img.gh-body{transform:rotate(calc(-90deg + var(--lean,0deg)));transition:transform .18s ease}
+/* Christmas hats are part of the moving piece, including drag ghosts and replays. */
+.gh-sprite:is(.gh-p,.gh-k)::after,.gh-coach-portrait::after{
+ content:"";display:block;position:absolute;pointer-events:none;z-index:2;
+ background:url("/ghess/grades/santa-hat.png") center/100% 100% no-repeat;
+ transform-origin:38% 69%;transform:rotate(-13deg)
+}
+body .gh-sprite.gh-p img.gh-body{inset:16% 6% -4%;width:88%;height:88%}
+.gh-sprite.gh-p::after{width:108%;height:76%;left:4%;top:-26%}
+/* Leave the crown readable at mobile board sizes. */
+.gh-sprite.gh-k::after{width:50%;height:39%;left:51%;top:20%;transform:rotate(9deg)}
+.gh-coach-portrait{display:block;position:relative;flex:none;pointer-events:none;overflow:visible}
+body .gh-coach-portrait>img{display:block;position:absolute;inset:12% 4% 0;width:92%;height:88%;max-width:none;max-height:none;margin:0;object-fit:contain;border-radius:inherit}
+.gh-coach-portrait::after{width:97%;height:70%;left:8%;top:-17%}
+.gh-player .gh-face>.gh-coach-portrait>img{object-fit:cover}
+.gh-bots button[aria-pressed=true] .gh-coach-portrait::after{transform:rotate(-18deg)}
+@media(prefers-reduced-motion:no-preference){
+ .gh-bots .gh-coach-portrait::after{transition:transform .18s ease-out}
+}
 .gh-tile .gh-man{position:absolute;inset:9%;width:82%}
 .gh-tile .gh-man[data-piece$=p]{inset:19%;width:62%}
 .gh-tile .gh-man[data-piece$=k]{inset:4%;width:92%}
@@ -154,9 +172,9 @@ body .gh-sheet :is(.gh-gelo,.gh-rating) svg{width:100%;height:100%;display:block
 .gh-player[data-moving=true] time:not(.gh-low){background:#aff13d;color:#102639}
 .gh-player time{font-size:clamp(22px,2.1vw,42px);min-width:3.6em;font-variant-numeric:tabular-nums}
 .gh-player .gh-face{display:grid;place-items:center;position:relative;width:clamp(38px,4vw,66px);aspect-ratio:1;flex:none}
-.gh-player .gh-face>img{position:absolute;width:97%;height:97%;object-fit:cover;border-radius:50%;top:1px;left:0}
+.gh-player .gh-face>:is(img,.gh-coach-portrait){position:absolute;width:97%;height:97%;object-fit:cover;border-radius:50%;top:1px;left:0}
 .gh-player .gh-face .gh-man{width:80%}
-.gh-player .gh-face:has(>img) .gh-man{width:46%;position:absolute;bottom:-4px;right:-4px;z-index:2}
+.gh-player .gh-face:has(>img,>.gh-coach-portrait) .gh-man{width:46%;position:absolute;bottom:-4px;right:-4px;z-index:2}
 .gh-person strong{font-size:clamp(16px,1.55vw,23px)}
 .gh-person small{font-size:clamp(14px,1.2vw,19px);display:flex;align-items:center;white-space:nowrap;gap:2px}
 .gh-strip,.gh-online,.gh-talk{display:flex;justify-content:space-between;gap:8px;align-items:center;box-sizing:border-box}
@@ -466,10 +484,10 @@ body dialog.gh-sheet .gh-bots button{
  height:auto;padding:5px 7px;gap:6px;border-radius:9px;text-align:left;line-height:1.1;letter-spacing:0
 }
 body .arcade-hub [data-feature=ghess] .gh-bots button{min-height:54px;padding:6px 12px;gap:10px}
-body .arcade-hub [data-feature=ghess] .gh-bots button>img,body dialog.gh-sheet .gh-bots button>img{
+body .arcade-hub [data-feature=ghess] .gh-bots button>:is(img,.gh-coach-portrait),body dialog.gh-sheet .gh-bots button>:is(img,.gh-coach-portrait){
  width:clamp(24px,2.4vw,36px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:6px;flex:none;filter:drop-shadow(0 1px 1px #030b2d)
 }
-body .arcade-hub [data-feature=ghess] .gh-bots button>img{width:36px}
+body .arcade-hub [data-feature=ghess] .gh-bots button>:is(img,.gh-coach-portrait){width:36px}
 body .gh-bots button span{display:flex;flex-direction:column;gap:2px;min-width:0}
 body .gh-bots button strong,body .gh-bots button small{display:block;color:#fff;margin:0;white-space:nowrap;text-transform:none;letter-spacing:0;font:400 clamp(10px,.91vw,15px)/1.16 'Russo One',sans-serif;text-shadow:0 1.4px 1px #04113c,0 0 3px #04113c}
 body .gh-bots button small{font:800 clamp(10px,.84vw,13px)/1.15 Barlow,system-ui,sans-serif;color:#f4fbff}
@@ -514,7 +532,7 @@ body .gh-convo form input{width:0;min-width:0;flex:1;padding:10px 9px;font:16px 
 body .gh-convo form button{background:#76d32d;color:#122b11;padding:10px 15px}
 body .gh-convo small{color:#ffdf72}
 .gh-finding{display:flex;gap:10px;align-items:center;justify-content:center}
-.gh-finding img{width:55px;height:55px;border-radius:10px}
+.gh-finding>:is(img,.gh-coach-portrait){width:55px;height:55px;border-radius:10px}
 body dialog.gh-sheet .gh-bots button[data-choice=creatorgoal] strong{letter-spacing:-.3px}
 @media(min-width:951px){
  body .arcade-hub [data-feature=ghess] .arcade-featured-art{min-height:clamp(158px,24dvh,235px)}
@@ -526,7 +544,7 @@ body dialog.gh-sheet .gh-bots button[data-choice=creatorgoal] strong{letter-spac
 }
 @media (max-width:1140px){
  body dialog.gh-sheet .gh-bots button{flex-direction:column;text-align:center;padding:7px 1px;gap:2px}
- body dialog.gh-sheet .gh-bots button>img{width:27px}
+ body dialog.gh-sheet .gh-bots button>:is(img,.gh-coach-portrait){width:27px}
  body dialog.gh-trial .gh-rival button img{display:none}
  body dialog.gh-trial .gh-setup .gh-panel{gap:10px}
 }
@@ -540,7 +558,7 @@ body dialog.gh-sheet .gh-bots button[data-choice=creatorgoal] strong{letter-spac
  body .gh-trial .gh-strip small{font-size:12px}
  .gh-trial .gh-match{max-width:min(100%,max(260px,100dvh - 334px))}
  body .arcade-hub [data-feature=ghess] .gh-bots button{flex-direction:column;padding:4px 1px;gap:3px;text-align:center}
- body .arcade-hub [data-feature=ghess] .gh-bots button>img{width:26px}
+ body .arcade-hub [data-feature=ghess] .gh-bots button>:is(img,.gh-coach-portrait){width:26px}
  body .arcade-hub [data-feature=ghess] .gh-bots button strong{font-size:clamp(9px,2.6vw,13px)}
  body .arcade-hub [data-feature=ghess] .gh-bots button small{font-size:10px}
 }
@@ -561,7 +579,7 @@ body dialog.gh-sheet .gh-bots button[data-choice=creatorgoal] strong{letter-spac
 body .gh-trial .gh-arrows{opacity:.45}
 body .gh-trial .gh-card-pair>strong{display:none}
 body .gh-trial .gh-card-pair>span{width:49.5%;min-width:0;box-sizing:border-box;display:flex;align-items:center;padding:5px;gap:5px}
-body .gh-trial .gh-card-pair>span>img{width:clamp(22px,2.4vw,36px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:22%;flex:none}
+body .gh-trial .gh-card-pair>span>:is(img,.gh-coach-portrait){width:clamp(22px,2.4vw,36px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:22%;flex:none}
 body .gh-trial .gh-card-pair>span>strong{min-width:0;flex:1;text-align:left;color:inherit;font-size:clamp(12px,1.1vw,17px)}
 body .gh-trial .gh-card-pair>span>strong span,body .gh-trial .gh-card-pair small{display:block;min-width:0;background:none;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit;box-shadow:none;font-weight:700}
 body .gh-trial .gh-card-pair small{font-size:clamp(10px,.93vw,13px);opacity:.86}
@@ -610,7 +628,7 @@ body :is(dialog.gh-sheet,.arcade-hub) .gh-bots button:is([data-choice="groks"],[
  grid-column:1/-1;justify-content:center;flex-direction:row;gap:10px;
 }
 body .gh-bots button[aria-label^="Groks"] span{display:flex;align-items:center;flex-direction:row;gap:10px}
-body dialog.gh-sheet .gh-bots button[data-choice="groks"]>img{width:36px;height:30px}
+body dialog.gh-sheet .gh-bots button[data-choice="groks"]>.gh-coach-portrait{width:36px;height:30px}
 body .gh-trial button[data-undo-plan]{all:unset;cursor:pointer;text-decoration:underline;color:#8ff3ff;font-weight:800;margin-right:9px}
 body img[src$="/groks.webp"]{object-fit:contain!important;background:#041b4c;border-radius:6px}
 

@@ -2,7 +2,7 @@ import {gdText} from '../gd-text.js';
 import {cubeFaceUrl} from '../cube-appearance.js';
 import {cubeCatalog} from '../cube-catalog.js';
 import {rivals} from './rules.js';
-import {lineup,portrait,isCreator,opponentGrid} from './roster.js';
+import {lineup,portrait,portraitIcon,isCreator,opponentGrid} from './roster.js';
 export {chatBox} from './chat.js';
 import {narrator as createNarrator} from './voices.js';
 // Original in-game dialogue for the creator bots.
@@ -240,8 +240,7 @@ if(trick)cubeFaceUrl({...trick,palette:{primary:'#f5b7e3',secondary:'#575064'}})
 }).catch(()=>{});
 export function face(id){return id==='trick'&&trickFace?trickFace:portrait(id,all[id]||all.normal)}
 export function icon(id){
- const bot=all[id];
- return '<img alt="" '+(id==='trick'?'data-trick ':'')+'src="'+(id==='trick'&&trickFace||portrait(id,bot))+'">';
+ return portraitIcon(id,all[id],id==='trick'&&trickFace);
 }
 export function choices(active,shelf=false){
  return opponentGrid(all,active,shelf,icon);

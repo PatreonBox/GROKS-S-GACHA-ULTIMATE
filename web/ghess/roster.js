@@ -18,7 +18,13 @@ export function portrait(id,bot){
  return isCreator(id)?id==='trick'?'/cube-faces/kit-232.webp':'/ghess/play/'+id+'.webp':'/assets/faces/'+bot.art+'.webp';
 }
 
-export function opponentGrid(all,active,shelf,icon){
+// Put the trim on its own layer so switching a cube palette leaves it in color.
+export function portraitIcon(id,bot,url){
+ const image='<img alt="" '+(id==='trick'?'data-trick ':'')+'src="'+(url||portrait(id,bot))+'">';
+ return isCreator(id)?'<i class="gh-coach-portrait">'+image+'</i>':image;
+}
+
+export function opponentGrid(all,active,shelf,icon=portraitIcon){
  const coach=isCreator(active);
  const list=Object.entries(all).filter(([id])=>isCreator(id)===coach);
  return '<div class="'+(shelf?'arcade-difficulties':'gh-switch')+' gh-bots '+(coach?'gh-coaches':'gh-tiers')+'" role="group" aria-label="'+(coach?'Choose a coach':'Choose a bot')+'">'+list.map(([id,b])=>{

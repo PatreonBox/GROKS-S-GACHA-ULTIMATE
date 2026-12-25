@@ -1,3 +1,4 @@
+import {isCreator} from './roster.js';
 import {accuracy,copyReview} from './share.js';
 import {gradeTint,mark,evaluation} from './trace.js';
 const colorOf=i=>i%2?'Black':'White';
@@ -122,7 +123,11 @@ export function annotations(dialog,shared=null){
     if(player.bot&&dialog.ghPortrait)picture.src=dialog.ghPortrait(player.bot);
     else picture.src=player.avatar||'/cube-faces/kit-'+(match.cubes?.[side]||'1')+'.webp';
     picture.onerror=()=>{picture.onerror=null;picture.src='/cube-faces/kit-'+(match.cubes?.[side]||'1')+'.webp'};
-    target.replaceChildren(picture,label,target.querySelector('b'));
+    let portrait=picture;
+    if(isCreator(player.bot)){
+     portrait=document.createElement('i');portrait.className='gh-coach-portrait';portrait.append(picture);
+    }
+    target.replaceChildren(portrait,label,target.querySelector('b'));
    }
   }
   const copy=q('[data-copy-review]');

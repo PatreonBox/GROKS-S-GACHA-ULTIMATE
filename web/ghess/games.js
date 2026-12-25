@@ -5,7 +5,7 @@ import {gdText} from '../gd-text.js';
 import {ico} from '../icons.js';
 import {rivals} from './rules.js';
 import {setGameMusicActive} from '../game-music-focus.js';
-import {lineup,portrait,isCreator,opponentGrid} from './roster.js';
+import {lineup,isCreator,opponentGrid} from './roster.js';
 
 const all=lineup(rivals);
 for(const file of ['/ghess/board.css']){
@@ -21,7 +21,7 @@ function picker(active){
  remembered[kind]=active;
  const tab=(key,label)=>'<button type="button" class="'+(key===kind?'primary':'outline')+'" data-gh-roster="'+key+'" aria-pressed="'+(key===kind)+'">'+gdText(label)+'</button>';
  return '<div class="gh-picker"><div class="gh-categories" role="group" aria-label="Opponents">'+tab('bot','Bots')+tab('coach','Coaches')+'</div>'+
-  opponentGrid(all,active,true,(id,b)=>'<img alt="" src="'+portrait(id,b)+'">')+'</div>';
+  opponentGrid(all,active,true)+'</div>';
 }
 document.addEventListener('click',e=>{
  const tile=e.target.closest?.('[data-feature=ghess] .gh-picker button');
