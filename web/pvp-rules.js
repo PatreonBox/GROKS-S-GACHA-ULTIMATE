@@ -4,7 +4,7 @@ import {wardShield} from './combat-shield.js';
 import {combatTarget,weakDamageBonus} from './combat-status.js';
 import {defeatFromHit} from './arena-defeat.js';
 import {statsFor} from './battle-engine.js';
-import {arenaSkillsFor,technique} from './card-skills.js';
+import {arenaSkillsFor,mirroredSkill,technique} from './card-skills.js';
 import {ratingChange} from './pvp-ranks.js';
 import {authoredArenaSignatures} from './arena-move-catalog.js';
 import {allyEffects,castConditions,effectTargets,signatureProfile} from './signature-rules.js';
@@ -211,7 +211,8 @@ function resolveSchool(state,side,foe,actor,skill,event,conditions,damage){
  if(school==='siphon')add('drain','hurtAlly',n);
  if(school==='ward')add('shield','hurtAlly',n);
  if(school==='rupture'||rider==='expose'||rider==='watch')add('mark','target',school==='rupture'?n:.25);
- if(school==='vortex'||rider==='hive')add('weak','target',1);
+ if(skill.cost&&skill.kit.style===3)add('drain','self',.18,'selfHalf');
+ if(school==='vortex'||rider==='hive'||skill.cost&&skill.kit.style===2)add('weak','target',1);
  if(rider==='repair')add('heal','hurtAlly',.4);
  if(rider==='blood')add('heal','self',.55,'selfHalf');
  if(rider==='checkpoint')add('mend','hurtAlly',.14);
@@ -251,10 +252,14 @@ export function applyMove(state,move,record=true){
  }else{
   const target=foe.cards[move.target];
   if(skill.modern&&skill.rule?.copy){
-   const copied=duelMoves(target,state.statsVersion).find(x=>x.id==='signature');
-   if(copied?.rule&&!copied.rule.copy){
-    Object.assign(skill,{power:copied.power,rule:copied.rule});
-    event.copied=copied.name;event.art=copied.art;
+   // Copy the base skill exactly as campaign does. An Arena signature may
+   // be a separate move even when the default skill appears on the ultimate.
+   const copied=mirroredSkill(skill.kit,target,arenaSkillsFor);
+   if(copied){
+    Object.assign(skill,{kit:copied,power:copied.power,school:copied.signature,
+     rule:copied.native&&!copied.native.legacy?copied.native:null});
+    event.copied=copied.signatureName;event.art=copied.signatureArt;event.school=copied.signature;
+    event.copiedId=target.id;event.visual=copied.native?.visual;
    }
   }
   const power=strikePower(actor,target,skill);
@@ -297,7 +302,7 @@ export function applyMove(state,move,record=true){
   }
   event.knockout=!target.hp;
   const moveName=name.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
-  line=actor.name+' used '+moveName+' on '+target.name+' · '+event.amount+' damage'+(target.hp?'':', knockout')+'.';
+  line=actor.name+(event.copied?' mirrored '+event.copied:' used '+moveName)+' on '+target.name+' · '+event.amount+' damage'+(target.hp?'':', knockout')+'.';
  }
  if(actor.lock)actor.lock--;
  state.turns++;

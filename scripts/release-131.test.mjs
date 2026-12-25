@@ -183,3 +183,19 @@ test('all effect families draw from the production WebP at windup, contact and f
   assert.ok(ctx.getImageData(0,0,420,260).data.some(v=>v),art);
  }
 });
+
+test('GRIEF mirrors the target default skill and never copies another mirror',()=>{
+ const m=newDuel([team(),team()],0),r=byId.get(149992717);
+ const grief=arenaBuild(r,maxPracticeProgress(r));
+ m.sides[0].cards[0]=grief;m.sides[0].energy=4;
+ m.sides[1].cards.forEach(c=>c.shield=1000);
+ const mirror=structuredClone(m);
+ mirror.sides[1].cards[2]={...grief};
+ const move={kind:'ultimate',target:2};
+ applyMove(m,move);
+ assert.equal(m.lastAction.copiedId,109780665);
+ assert.equal(m.sides[1].cards.filter(c=>c.shield>0).length,0);
+ applyMove(mirror,move);
+ assert.equal(mirror.lastAction.copiedId,undefined);
+ assert.equal(mirror.sides[1].cards.filter(c=>c.marked).length,3);
+});

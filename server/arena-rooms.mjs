@@ -1,10 +1,9 @@
-import {randomBytes} from 'node:crypto';
 import {one,reject} from './game-http.mjs';
 import {unbannedSql} from './ban-status.mjs';
 import {newDuel,turnMs} from '../web/pvp-rules.js';
 
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const freshCode=()=>Array.from(randomBytes(6),byte=>alphabet[byte%alphabet.length]).join('');
+const freshCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),byte=>alphabet[byte%alphabet.length]).join('');
 const expires=90000;
 export const lobbyCommands=['room-create','room-enter','room-leave','room-ready','rematch'];
 
@@ -80,7 +79,7 @@ export async function roomAction(db,record,row,body,services,policy){
    const cards=team?[decks[0][0],decks[1][0],decks[0][1],decks[1][1]]:decks[0];
    return {alias:pilots.join(' + '),pilots,cards,elo:players[0].elo};
   });
-  const first=randomBytes(1)[0]%2,match=crypto.randomUUID();
+  const first=crypto.getRandomValues(new Uint8Array(1))[0]%2,match=crypto.randomUUID();
   const state={...newDuel(sides,first),friendly:true,privateRoom:true,team,tiebreak:1-first};
   run('INSERT INTO game_pvp_matches(id,player_a,player_b,player_c,player_d,state,deadline) VALUES(?,?,?,?,?,?,?)',
    match,members[0].player,members[1].player,members[2]?.player??null,members[3]?.player??null,JSON.stringify(state),now+turnMs);

@@ -183,7 +183,7 @@ function combatReplay(before,after,move){
  const name=move.name||(move.guard?'Guard':move.signature?actor.special:actor.basic);
  const sceneId=move.arenaScene??((before.statsVersion??0)<fixedDuelMovesVersion&&!move.guard?actor.id:null);
  const scene=arenaAttackScene(sceneId,move.moveSlot);
- const attack={native:before.statsVersion>=5,copied:move.copied,kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,sourceCard:move.sourceCard??actor.id,
+ const attack={native:before.statsVersion>=5,copied:move.copied,kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,sourceCard:move.copiedId??move.sourceCard??actor.id,
   side:team(defender),index:move.to,from:move.guard?undefined:move.from,amount:move.amount,signature:move.signature,ultimate:move.ultimate,visual:move.visual,
   absorbed:move.absorbed,rawDamage:move.rawDamage,shield:after.sides[defender].cards[move.to].shield,castKey:move.turn,
   ...(scene?{arenaScene:sceneId,moveSlot:move.moveSlot,signatureRank:scene.rank}:{})};
