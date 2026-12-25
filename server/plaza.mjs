@@ -171,6 +171,16 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
    account.hammerLearned=learned;save();
    return {hammerLearned:learned};
   }
+  // A skip is a per-mode preference, never a passing mark or a completed run.
+  if(op==='skip-tutorial'){
+   if(!trial&&!['tidal','endless','punch'].includes(mode))return invalidRequest();
+   account.skippedTutorials??=[];
+   if(!account.skippedTutorials.includes(mode)){
+    account.skippedTutorials.push(mode);
+    save();
+   }
+   return {skippedTutorials:account.skippedTutorials};
+  }
   if(!marketOps.has(op)&&!['scores','start','finish','plaza-claim'].includes(op))return invalidRequest();
   if((op==='start'||op==='finish')&&!trial&&!['fixed','hell','tidal','endless','punch'].includes(mode))return invalidRequest();
   if(marketOps.has(op))return market(sql,user,data,account,save,now,wallet,preview,limit);
@@ -193,7 +203,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
    const runs=['endless','punch'].flatMap(k=>top.all(k,adminOwner||'',now,preview?25:10))
     .map(({discord_id,avatar_hash,default_avatar_index,name,...r})=>({...r,name:cleanText(name,40),
      avatar:avatar_hash?'https://cdn.discordapp.com/avatars/'+discord_id+'/'+avatar_hash+'.webp?size=64':'https://cdn.discordapp.com/embed/avatars/'+(default_avatar_index||0)+'.png'}));
-    return ({balance:account.balance,paid:account.paid,runs,award,eligible,
+   return ({balance:account.balance,paid:account.paid,runs,award,eligible,skippedTutorials:account.skippedTutorials||[],
      ...(preview?{hammerPreview:true,rhythmPlayer:user.id,hammerLearned:account.hammerLearned||[],previewBests:account.previewBests||{},previewRecords:account.previewRecords||{},personalRecords:account.personalRecords||{}}:{}),
      boarded:boardingDone(account),hellPaid:account.hellPaid||0,tidalPaid:!!account.tidalPaid,levelBests:account.levelBests||{},
      quest:{...quest,reward:questPrize},limit,earned:account.earned,reset:(day+1)*86400000});
@@ -207,7 +217,7 @@ export function plazaRequest(sql,owner,data,now,adminOwner,allowPreview=false){
    }
    if(op==='start'){
     const id=crypto.randomUUID();
-    if(trial&&missingLessons(mode,account.hammerLearned).length)reject('Pass the song tutorial first.',403);
+    if(trial&&!account.skippedTutorials?.includes(mode)&&missingLessons(mode,account.hammerLearned).length)reject('Pass or skip the song tutorial first.',403);
     if(mode==='hell'&&!boardingDone(account))reject('Finish Supermarket Boarding first.',403);
     const difficulty=mode==='tidal'?data.difficulty??'normal':null;
     if(mode==='tidal'&&!difficulties.includes(difficulty))return invalidRequest();

@@ -260,7 +260,6 @@ body .hs-room .hs-tiers>div{display:grid;gap:6px;grid-template-columns:repeat(4,
 body .hs-room .hs-payment{display:grid;justify-content:stretch;gap:6px;border-radius:10px;background:#081f3f;padding:10px 14px}
 .hs-room[data-training=yes] .hs-stats{display:none}
 .hs-room .hs-lesson{position:absolute;bottom:calc(var(--bottom) + 71px);left:50%;transform:translateX(-50%);border-radius:12px;border:2px solid #9efaff;background:#081f42ed;color:#fff2a1;padding:9px 14px;font-size:clamp(14px,1.3vw,20px);text-align:center;width:max-content;max-width:90vw;box-sizing:border-box;pointer-events:none}
-body .hs-room .hs-skip{padding:8px 12px;font-size:inherit}
 @media(max-height:730px){
  body .hs-room .hs-card{gap:9px;padding:13px 15px 16px}
  body .hs-room .hs-card p{font-size:15px}
@@ -342,7 +341,7 @@ body .hs-room button:focus-visible{outline:3px solid #fff391;outline-offset:4px}
 body .hs-room .hs-levels button .gd-text-art{font-size:min(1em,3.55vw)}
 body .hs-room .hs-controls [data-strike] .gd-text-art{font-size:clamp(14px,1.27vw,19px)}
 body .hs-room[data-training=yes] .hs-lesson{
- top:auto;bottom:calc(var(--bottom) + 61px);z-index:2;
+ top:calc(var(--top) + 80px);bottom:auto;z-index:2;
  width:min(545px,91vw);max-width:91vw;text-shadow:0 2px #050d31;
  color:#e8f8ff;box-shadow:0 3px #051735;background:#071e45eb;
  padding:8px 13px;border:2px solid #89edff;border-radius:14px}
@@ -393,7 +392,6 @@ body .hs-room[data-view=lobby] .hs-levels button .gd-text-art{font-size:min(17px
 body .hs-room[data-view=lobby] .hs-levels button[data-act=endless] .gd-text-art{font-size:min(17px,15cqw)}
 body .hs-room .hs-deck button .gd-text-art{font-size:min(16px,12cqw)}
 body .hs-room .hs-tabs button:not(.on) .gd-text-art,body .hs-room .hs-deck button[aria-pressed=false] .gd-text-art{opacity:.76}
-body .hs-room .hs-skip .gd-text-art{font-size:14px}
 .hs-room[data-training=yes] .hs-controls [data-passed=true]{color:#aeff87;box-shadow:0 0 0 2px #91f38b}
 .hs-cal .cal-sub{text-align:center;color:#a1eefe;font-size:14px}
 .hs-cal .cal-road{position:relative;height:65px;overflow:hidden;background:linear-gradient(90deg,#071c3e,#124775,#071c3e);border:2px solid #76d6eb80;border-radius:12px}
@@ -444,10 +442,9 @@ body dialog.hs-room[data-view=lobby] .hs-overlay{align-items:safe center}
 .hs-room .hs-selection [data-runs]>div:not(.hs-ranking){display:flex;justify-content:space-between;align-items:center}
 .hs-room .hs-selection [data-runs]>div>b{color:#b8f694;font-size:14px;font-weight:400}
 .hs-room .hs-selection [data-runs]>small{font:600 15px/1.16 Barlow,sans-serif;text-shadow:none;color:#cce9ff}
-.hs-room .hs-clock,.hs-room .hs-space-skip{background:#051831ed;color:#fff;border:1px solid #9bdfff;border-radius:10px;font-variant-numeric:tabular-nums;position:absolute;pointer-events:none;display:flex;gap:9px;align-items:center;justify-content:center}
+.hs-room .hs-clock{background:#051831ed;color:#fff;border:1px solid #9bdfff;border-radius:10px;font-variant-numeric:tabular-nums;position:absolute;pointer-events:none;display:flex;gap:9px;align-items:center;justify-content:center}
 .hs-room .hs-clock{left:max(12px,env(safe-area-inset-left));top:calc(var(--top) + 80px);font-size:clamp(17px,1.6vw,23px);padding:6px 12px}
 .hs-room .hs-clock:before{content:"";box-sizing:border-box;width:.9em;height:.9em;border:2px solid #8bfbff;border-radius:50%;background:linear-gradient(#8bfbff,#8bfbff) 50% 23% / 2px 37% no-repeat,linear-gradient(#8bfbff,#8bfbff) 73% 50% / 37% 2px no-repeat}
-.hs-room .hs-space-skip{font:600 14px/1.2 Barlow,sans-serif;white-space:nowrap;left:50%;transform:translateX(-50%);bottom:calc(100% + 9px);padding:4px 13px;background:linear-gradient(90deg,#1888be var(--skip,0%),#051831ed var(--skip,0%))}
 body dialog.hs-room [data-strike][data-label=Hold],body dialog.hs-room [data-strike][data-label=Release]{background:linear-gradient(#ffeb67,#ff990c);border-color:#6e360a}
 @media(max-height:850px){
  body dialog.hs-room .hs-selection{padding:13px;gap:9px}
@@ -480,7 +477,6 @@ body dialog.hs-room [data-strike][data-label=Hold],body dialog.hs-room [data-str
  body dialog.hs-room .hs-selection .hs-song{padding:4px}
 
  .hs-room .hs-clock{top:calc(var(--top) + 57px);font-size:15px;padding:4px 7px}
- .hs-room .hs-space-skip{bottom:4px;left:-4px;transform:translateX(-100%);font-size:12px;padding:4px}
 }
 
 /* Keep the play controls in view when the Endless rankings fill up. */
@@ -826,3 +822,40 @@ body dialog.hs-room[data-view=play]{touch-action:none;-webkit-touch-callout:none
 body dialog.hs-room[data-view=play] .hs-controls [data-strike]{min-height:46px;touch-action:none}
 @media(max-width:600px),(max-height:480px){.hs-room .hs-rail{padding:6px;gap:4px;top:calc(var(--top) + 75px);font-size:12px}.hs-rail span{display:none}.hs-rail b{min-width:52px}.hs-room .hs-controls{max-width:calc(100vw - 20px)}}
 @media(max-height:480px){.hs-room .hs-rail{top:calc(var(--top) + 55px)}}
+
+/* The tutorial uses the score's space for the clock and timing meter. */
+.hs-room[data-training=yes] .hs-top :is(.hs-clock,.hs-rail){position:static}
+@media(max-width:760px){
+ .hs-room[data-training=yes] .hs-rail span{display:none}
+ .hs-room[data-training=yes] .hs-top :is(.hs-rail,.hs-clock){font-size:13px;gap:4px;padding:5px}
+}
+@media(max-width:580px){
+ .hs-room[data-training=yes][data-view=play] .hs-heading{display:none}
+ .hs-room[data-training=yes] .hs-top{gap:5px;justify-content:space-between}
+ .hs-room[data-training=yes] .hs-rail{flex:1;min-width:0;max-width:195px}
+ .hs-room[data-training=yes] .hs-rail>div{flex:1}
+ .hs-room[data-training=yes] .hs-rail b{min-width:49px}
+}
+/* Keep the tutorial shortcut with its pass target, above the strike area. */
+body dialog.hs-room .hs-playrow .hs-go:only-child{grid-column:1/-1}
+body dialog.hs-room .hs-controls .hs-pass-label{
+ position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+ display:grid;justify-items:center;align-items:center;gap:0;white-space:nowrap;
+ padding:0 12px 5px;line-height:1.1;background:#061533e6;border-radius:12px
+}
+body dialog.hs-room[data-training=yes] .hs-controls .hs-pass-label{padding-block:0 5px;bottom:calc(100% + 6px)}
+body dialog.hs-room[data-training=yes] :is(.hs-controls,.hs-card) button[data-act=ask-skip]{
+ justify-self:center;min-width:0;width:fit-content;min-height:26px;padding:3px 9px;
+ color:white;border:0;box-shadow:none;background:none;filter:none;line-height:1;
+ border-radius:5px;touch-action:manipulation
+}
+body dialog.hs-room[data-training=yes] button[data-act=ask-skip] .gd-text-art{font-size:clamp(11px,1vw,13px)}
+body dialog.hs-room[data-training=yes] button[data-act=ask-skip]:is(:focus-visible,:hover){background:#4783c580;outline-offset:1px}
+.hs-room .hs-brief-info>div{display:grid;justify-items:center}
+.hs-room [data-skip-status]:empty{display:none}
+@media(pointer:coarse) and (min-height:480px){
+ body dialog.hs-room[data-training=yes] .hs-controls button[data-act=ask-skip]{min-height:36px}
+}
+@media(max-height:480px) and (min-aspect-ratio:11/10){
+ body dialog.hs-room .hs-controls .hs-pass-label{position:static;transform:none;font-size:13px}
+}

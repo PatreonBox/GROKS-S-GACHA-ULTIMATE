@@ -75,7 +75,10 @@
 .arena-card-body{position:relative;display:grid;transform-style:preserve-3d;transform:var(--card-rest)}
 .arena-card-body[data-fallen]{transform:var(--card-fallen)}
 .arena-card-body[data-defeat="soaked"]{transform:var(--card-soaked)}
-.arena-card-body[data-defeat="burned"] .arena-card-back{filter:sepia(.85) brightness(.58) saturate(1.65)}
+.arena-card-body[data-defeat="burned"] .arena-card-back{filter:sepia(.95) brightness(.34) saturate(1.8)}
+.arena-card-body.is-charring{pointer-events:none}
+.arena-card-body.is-charring>:not(.full-card),.arena-card-body.is-charring::before,.arena-card-body.is-charring::after{visibility:hidden}
+.arena-card-body:has(.finishing)>.arena-debuffs{visibility:hidden}
 .arena-card-body[data-defeat="soaked"] .arena-card-back{filter:brightness(.78) saturate(.4)}
 .arena-card-body:is([data-defeat="burned"],[data-defeat="soaked"]) .arena-card-back::after{
  position:absolute;content:"";inset:auto 12% 4% auto;width:64%;aspect-ratio:1;pointer-events:none;

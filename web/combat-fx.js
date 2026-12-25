@@ -1,4 +1,6 @@
 import {routines} from './arena-defaults.js';
+import {ashEdge,burnStart,burnEnd} from './card-motion.js';
+import {lowDetail,ultraPerformance} from './render-quality.js';
 import {paintRoutine} from './arena-patterns.js';
 import {prepareChoreography,castPalette,paintChoreography} from './arena-choreography.js';
 import {arenaAtlas,arenaSprite,motifAtlas,motifSprite,spriteCell,signatureAtlas,signatureSprite,signatureCell,ultimateAtlas,ultimateSprite,propAtlas,propSprite,propCell} from './arena-sprites.js';
@@ -17,7 +19,6 @@ import {paintArenaImpactLines} from './arena-impact-lines.js';
 import {arenaParticleProfile,drawArenaParticle,loadArenaParticles,paintArenaBurst,paintArenaGather,paintArenaWake} from './arena-particles.js';
 
 export const combatTraceContact=.62;
-const turn=2*Math.PI;
 const progress=n=>Math.max(0,Math.min(1,n));
 const ease=n=>n*n*(3-2*n);
 const signatureSprites={
@@ -120,6 +121,52 @@ function paintImpact(ctx,stamp,particle,hit,q){
  paintArenaBurst(particle,{...hit,angle:phase,fragmentsOnly:kind!=='damage'||Boolean(hero)||hit.bloop||hit.ratchet},q);
 }
 
+// Seed flakes once at impact. Each flake lifts off its own point on the moving edge.
+function ashFlakes(event,full){
+ const count=(ultraPerformance()?14:lowDetail()?36:78)*(full?1:.5);
+ let seed=(event.index+1||1)*173;
+ const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ return Array.from({length:count},(_,i)=>{
+  const u=next(),start=full?burnStart+(.1+next()*.78)*(burnEnd-burnStart):.1+next()*.39;
+  return {u,start,v:full?ashEdge(u,start):.28+next()*.48,life:Math.min(.99-start,.22+next()*.26),
+   drift:(next()-.5)*.5,rise:.16+next()*.43,spin:(next()-.5)*12,width:.017+next()**2*.055,spark:i%6===0};
+ });
+}
+function paintAsh(ctx,hit,q){
+ const {x,y,w,h,flakes,mode}=hit;
+ ctx.save();
+ ctx.translate(x-w/2,y-h/2);
+ if(mode==='ashes'&&q>=burnStart&&q<=burnEnd){
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+  ctx.beginPath();
+  for(let i=0;i<=16;i++){
+   const u=i/16,v=h*ashEdge(u,q);
+   if(i)ctx.lineTo(u*w,v);else ctx.moveTo(0,v);
+  }
+  ctx.lineJoin='round';
+  for(const [color,line] of [['#ff430635',.1],['#ff5414bb',.039],['#ffda73',.013]]){
+   ctx.lineWidth=Math.max(1,w*line);ctx.strokeStyle=color;ctx.stroke();
+  }
+  ctx.restore();
+ }
+ for(const f of flakes){
+  const t=(q-f.start)/f.life;
+  if(t<0||t>=1)continue;
+  const size=Math.max(1.8,w*f.width)*(1-t*t);
+  ctx.save();
+  ctx.translate(w*(f.u+f.drift*t+.037*Math.sin(t*f.spin)),h*(f.v-f.rise*t+.09*t*t));
+  ctx.rotate(f.spin*(.2+t));
+  ctx.globalAlpha=progress((1-t)*3);
+  ctx.fillStyle=f.spark&&t<.6?'#ff943a':'#040305';
+  ctx.fillRect(-size*.5,-size*.5,size,size*.82);
+  if(!f.spark&&t<.48){
+   ctx.fillStyle='#d45827';ctx.fillRect(-size*.5,size*.3,size*.8,Math.max(.6,size*.13));
+  }
+  ctx.restore();
+ }
+ ctx.restore();
+}
 function paintDefeat(ctx,particle,hit,q){
  const {x,y,focus,size,mode}=hit;
  const fade=1-q,eased=ease(q);
@@ -129,11 +176,8 @@ function paintDefeat(ctx,particle,hit,q){
   return;
  }
  if(mode==='burned'||mode==='ashes'){
-  stamp(ctx,'ember'+(1+Math.min(2,Math.floor(q*3))),x,y-size*q*.42,size*1.15,fade);
-  for(let i=0;i<6;i++){
-   const angle=i*turn/6,distance=eased*size*(.23+i*.08);
-   stamp(ctx,'cinder',x+Math.cos(angle)*distance,y+Math.sin(angle)*distance-size*q*.37,size*.25,fade,angle+q);
-  }
+  if(q<.32)stamp(ctx,'ember'+(1+Math.floor(q*9)),x,y-size*q*.6,size*.72,1-q/.32);
+  paintAsh(ctx,hit,q);
   return;
  }
  if(mode==='void'){
@@ -311,6 +355,10 @@ export function combatEffects(field,{lane=false}={}){
   const phase=origin?Math.atan2(point.y-origin.y,point.x-origin.x):0;
   if(kind==='knockout'){
    const mode=event.defeat||'flip';
+   if(mode==='ashes'||mode==='burned'){
+    return enqueue(impacts,{...point,mode,size,heavy,ms:event.duration||740,
+     w:event.screenWidth||cardWidth,h:event.screenHeight||cardWidth*1.4,flakes:ashFlakes(event,mode==='ashes')});
+   }
    enqueue(impacts,{...point,size,mode,phase,heavy,art,profile:profile(event,art),
     focus:mode==='swallowed'?(origin??point):point,ms:mode==='flip'?355:660});
    return;

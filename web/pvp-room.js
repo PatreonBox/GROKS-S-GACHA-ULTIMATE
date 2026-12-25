@@ -59,12 +59,13 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    ${action('room-ready',gdText(me.ready?'Unready':'Ready'),!me.ready)}${action('room-leave',gdText('Leave room'))}</section>`;
  }
  function privateButtons(){
-  return `<details class="duel-room duel-options"><summary>${gdText('Play with friends')} <span>1v1 / 2v2</span></summary>
-    <p>Private rooms are unrated. In 2v2 each player brings their first two cards.</p>
-    ${action('duel',gdText('Host 1v1'))}${action('teams',gdText('Host 2v2'))}
-    <div class="room-join"><input aria-label="Room code" data-room-code maxlength="6" placeholder="CODE" spellcheck="false" autocapitalize="characters">
+  return `<details class="duel-options"><summary class="outline">${ico('roomSeats')}${gdText('Play with friends')}<b>1v1 / 2v2</b>${ico('down')}</summary>
+    <div class="duel-setup">
+    <p>Unrated. In 2v2, each player brings their first two cards.</p>
+    <div class="duel-host">${action('duel',gdText('Host 1v1'))}${action('teams',gdText('Host 2v2'))}</div>
+    <div class="room-join"><input aria-label="Room code" data-room-code maxlength="6" placeholder="Code" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go">
     <select data-room-side aria-label="Team"><option value="-1">Any team</option><option value="0">Cyan</option><option value="1">Gold</option></select>
-    ${action('room-enter',gdText('Join'),true)}</div></details>`;
+    ${action('room-enter',gdText('Join'),true)}</div><small role="status" class="duel-error"></small></div></details>`;
  }
  function lobby(){
   if(data.room)return roomPanel();
@@ -73,16 +74,15 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   const play=queued?action('leave',gdText('Cancel search')):action('join',pending==='join'?gdText('Joining search…'):ico('pvp')+gdText('Find a player'),true,incomplete);
   const edit='<button type="button" class="outline pvp-edit-action" data-pvp="edit" aria-haspopup="dialog" '+
    (queued?'disabled title="Cancel matchmaking to edit your squad"':pending?'disabled':'')+'>'+ico('players')+gdText('Edit squad')+'</button>';
-  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="pvp-emblem" aria-hidden="true">'+ico('pvp')+'</div><h1>'+gdText(features.pvp.name,'gold')+'</h1><p>'+
-   (placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</p>'+
-   '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div>'+
+  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="pvp-emblem" aria-hidden="true">'+ico('pvp')+'</div><h1>'+gdText(features.pvp.name,'gold')+'</h1>'+
+   '<div class="pvp-play"><div class="pvp-lobby-status"><strong>'+(placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</strong>'+
+   '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div></div>'+
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
-   '<div class="pvp-lobby-actions">'+play+edit+'</div>'+
-   (!queued?'<div class="pvp-practice-action">'+action('learn',gdText('Learn PvP'))+
-    (placing?action('practice',gdText(pending==='practice'?'Starting practice…' :'Practice placement'),false,incomplete):'')+'</div>':'')+
-   (!queued?privateButtons()+'<small class="pvp-placement-help">Clanmates play for 0 Elo.</small>':'')+
-   (!queued&&placing?'<small class="pvp-placement-help">Live and practice matches count toward your first three placements.</small>':'')+
-   '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(data.deck.length+' / 4 ready')+'</span></div>'+
+   '<div class="pvp-lobby-actions">'+play+edit+
+   (!queued?action('learn',ico('info')+gdText('Learn PvP'))+
+    (placing?action('practice',ico('battle')+gdText(pending==='practice'?'Starting…':'Practice'),false,incomplete):''):'')+'</div>'+
+   (!queued?privateButtons()+'<small class="pvp-placement-help">'+(placing?'Practice counts toward placements. ':'')+'Clanmates play for 0 Elo.</small>':'')+
+   '</div></div><aside>'+standing(s)+'</aside></div><section class="pvp-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(data.deck.length+' / 4 ready')+'</span></div>'+
    '<div class="pvp-grid">'+data.deck.map(card).join('')+
    '</div><p>'+(queued?'Cancel matchmaking to edit your squad.':incomplete?'Equip four different cards to play PvP.':data.deck.some(card=>card.loan)?'Starter loans are available until you save your own team.':'Cards take turns in this order.')+'</p></section>';
  }
@@ -108,10 +108,23 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    return;
   }
   matchView.close();
-  const focus=root.contains(document.activeElement)?document.activeElement.dataset:null;
+  const active=root.contains(document.activeElement)?document.activeElement:null;
+  const focus=active?.dataset;
+  const previous=root.querySelector('.duel-options');
   root.innerHTML=battleNavigation('pvp',getLevel())+(data?lobby():'<h1>'+gdText(features.pvp.name)+'</h1>')+
    '<p class="pvp-message" role="status"></p>';
-  root.querySelector('.pvp-message').textContent=message||(!data?'Connecting to the arena…':'');
+  const options=root.querySelector('.duel-options');
+  if(previous&&options){
+   options.open=previous.open;
+   for(const selector of ['[data-room-code]','[data-room-side]']){
+    const field=options.querySelector(selector),old=previous.querySelector(selector);
+    field.value=old.value;
+    if(old===active)field.focus({preventScroll:true});
+   }
+   if(active===previous.querySelector('summary'))options.querySelector('summary').focus({preventScroll:true});
+  }
+  const status=options?.open?options.querySelector('.duel-error'):root.querySelector('.pvp-message');
+  status.textContent=message||(!data?'Connecting to the arena…':'');
   if(focus?.pvp)root.querySelector('[data-pvp="'+CSS.escape(focus.pvp)+'"]')?.focus({preventScroll:true});
  }
  function schedule(delay){
@@ -207,6 +220,12 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   intro.showModal();
   pointer.update(intro.querySelector('[data-start-pvp-tutorial]'),intro);
  }
+ root.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.isComposing&&event.target.matches('[data-room-code]')){
+   event.preventDefault();
+   root.querySelector('[data-pvp="room-enter"]')?.click();
+  }
+ });
  root.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!open||pending||!button||button.disabled)return;

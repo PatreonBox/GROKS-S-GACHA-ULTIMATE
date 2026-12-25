@@ -21,7 +21,9 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  function loadTiming(){
   offset=clamp(+read(timingKey(),read('offset',0)),-160,160);
  }
+ const challenge=()=>mode==='fixed'||mode==='hell';
  function enterPlay(tutorial){
+  if(challenge())return play();
   if(course()&&!read(calibratedKey(),false))return calibrate(tutorial?'tutorial':'run');
   if(tutorial&&!course())return calibrate('tutorial');
   return play(false,tutorial);
@@ -59,7 +61,8 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   }))).then(images=>tutorialArt=images).catch(err=>{artPromise=null;throw err});
   return artPromise;
  }
- const required=()=>bonus[mode]?encore.missingLessons(mode,learnedParts).length>0:!read(learnKey(),false);
+ const skipped=new Set();
+ const required=()=>!challenge()&&!skipped.has(mode)&&(bonus[mode]?encore.missingLessons(mode,learnedParts).length>0:!read(learnKey(),false));
  const assetRoot='/owner/hammer/';
  // The Plaza server advertises the level pack after checking the player's access.
  async function loadBooklet(){
@@ -136,7 +139,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   const root=$('.hs-jukebox');
   picker=encore.openPicker({root,chosen,selected,choices:cube?[difficulty]:[lastGlamour,lastMain],bonus:tracks,badge,fmt,durationText,
    cube,waveArt,pointsButton:encore.pointsButton,
-   scenes,deck:lounge,gradeLogo:menu().gradeLogo,progress:()=>cube?!required():learnedParts,
+   scenes,deck:lounge,gradeLogo:menu().gradeLogo,skipped,progress:()=>cube?read(learnKey(),false):learnedParts,
    personal:k=>({...highs[k],accuracy:highs[k]?.accuracy??(cube?levelBests:personal)[k]}),
    choose:k=>{
     if(cube){difficulty=k;rememberPicks();status();return}
@@ -167,7 +170,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const timed=()=>!!levelRules[mode];
  const learnKey=()=>encore?'course-4-'+mode:boxing()?'learned4-punch':'learned3-hammer';
  const steps=()=>lessons.length;
- let difficulty='normal',boarded=false,tidalPaid=false,hellPaid=0,levelBests={},charging=null,skipAt=0;
+ let difficulty='normal',boarded=false,tidalPaid=false,hellPaid=0,levelBests={},charging=null;
  const durationText=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
  const tierValue=()=>mode==='hell'?hellPaid:paid;
  const cueName=()=>style==='lofi'?'whoosh':'whistle';
@@ -184,6 +187,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  const stock={"b0":[0,59011,"image/png"],"b1":[59011,131864,"image/png"],"b2":[131864,205875,"image/png"],"b3":[205875,280468,"image/png"],"b4":[280468,339209,"image/png"],"b5":[339209,401409,"image/png"],"b6":[401409,456669,"image/png"],"b7":[456669,522414,"image/png"],"b8":[522414,577762,"image/png"],"b9":[577762,634247,"image/png"],"b10":[634247,711621,"image/png"],"b11":[711621,783336,"image/png"],"b12":[783336,806608,"image/webp"],"b13":[806608,865544,"image/webp"],"blank":[865544,1261346,"image/webp"]},fx={"p4":[0,1314,"image/png"],"p19":[1314,2608,"image/png"],"p27":[2608,4741,"image/png"],"p43":[4741,10494,"image/png"],"p46":[10494,17684,"image/png"],"p51":[17684,21743,"image/png"],"p70":[21743,23785,"image/png"],"p87":[23785,24887,"image/png"],"p111":[24887,27724,"image/png"],"p122":[27724,29820,"image/png"],"p137":[29820,30893,"image/png"],"p159":[30893,40071,"image/png"],"p175":[40071,46227,"image/png"],"p177":[46227,65496,"image/png"],"p187":[65496,90331,"image/png"],"p188":[90331,107081,"image/png"],"boom1":[107081,125798,"image/png"],"boom2":[125798,150955,"image/png"],"boom3":[150955,183015,"image/png"],"boom4":[183015,224555,"image/png"],"boom5":[224555,270635,"image/png"],"boom6":[270635,317923,"image/png"],"boom7":[317923,359380,"image/png"],"boom8":[359380,391585,"image/png"],"boom9":[391585,416409,"image/png"],"ice":[416409,430183,"image/png"],"fire":[430183,442684,"image/png"],"prism":[442684,458349,"image/png"],"star":[458349,486165,"image/png"],"cloud":[486165,494918,"image/png"],"brick":[494918,495348,"image/png"],"stone":[495348,495730,"image/png"],"gearwheel":[495730,509576,"image/png"],"gem":[509576,514479,"image/png"],"pillar":[514479,517405,"image/png"],"chevron":[517405,519154,"image/png"],"electric":[519154,544555,"image/png"],"sun":[544555,568117,"image/png"],"saw":[568117,581142,"image/png"],"moon":[581142,604806,"image/png"],"link":[604806,610413,"image/png"],"spike":[610413,613142,"image/png"],"tooth":[613142,623893,"image/png"],"tile":[623893,624323,"image/png"],"hex":[624323,628804,"image/png"]};
  let records=[];
  function updateBalance(data){
+  for(const key of data.skippedTutorials||[])skipped.add(key);
   balance=data.balance;records=data.runs||[];
   highs={...data.personalRecords,...(data.hammerPreview?data.previewRecords:{})};
   if(previewPending&&!data.hammerPreview){previewPending=false;if(page==='lobby')lobby(false)}
@@ -328,7 +332,6 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(next!=='catalog')lounge?.cue(course()&&(['lobby','songs'].includes(next)||next==='settings'&&!pausedArt)?'lounge':'');
   if(!pausedArt)delete el.dataset.frozen;
   $('.hs-lesson')?.remove();
-  skipAt=0;
   if(course())overlay.scrollTop=0;
   page=next;el.dataset.view=page;el.dataset.game=mode;overlay.replaceChildren();
   const heading=next==='lobby'?'Rhythm games':practice&&(!course()||next!=='learned')?'Practice':titles[mode];
@@ -339,20 +342,28 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    rail.hidden=!meterOn;rail.dataset.grade='';delete rail.dataset.hold;
    signalText.textContent='Ready';needle.style.left='50%';
    if(focusLoop)topText.textContent='Practice · '+durationText(focusLoop.begin);
-   if(timed()&&!practice||practice&&course())el.insertAdjacentHTML('beforeend','<time class="hs-clock" aria-label="Song time remaining"></time>');
+   // Leave the area above the beat lane free for the instructions in a lesson.
+   if(practice)$('[data-act=pause]').before(rail);
+   else controls.before(rail);
+   if(timed()&&!practice||practice&&course()){
+    const timer='<time class="hs-clock" aria-label="Song time remaining"></time>';
+    if(practice)rail.insertAdjacentHTML('beforebegin',timer);
+    else el.insertAdjacentHTML('beforeend',timer);
+   }
    el.focus({preventScroll:true});
    controls.innerHTML='<div data-tip></div><button data-strike>'+gdText(boxing()?'Punch':'Strike')+' <kbd>Space</kbd></button>';
-   if(practice&&course()){
-    controls.insertAdjacentHTML('beforeend','<span class="hs-pass-label">'+gdText('65% to pass','gold')+'</span>');
-   }else if(practice){
-    controls.insertAdjacentHTML('beforeend','<button class="hs-skip" data-act="begin">'+gdText('Skip')+'</button>');
-    controls.insertAdjacentHTML('beforeend','<span class="hs-space-skip">Hold Space to skip</span>');
-    $('[data-tip]').textContent='Practice';
+   if(practice){
+    controls.insertAdjacentHTML('beforeend','<span class="hs-pass-label">'+skipHint()+
+     (course()?'<span>'+gdText('65% to pass','gold')+'</span>':'')+'</span>');
+    if(!course())$('[data-tip]').textContent='Practice';
    }
-   hudNodes={time:$('.hs-clock'),skip:$('.hs-space-skip'),strike:$('[data-strike]'),score:$('[data-score]'),tip:$('[data-tip]')};
+   hudNodes={time:$('.hs-clock'),strike:$('[data-strike]'),score:$('[data-score]'),tip:$('[data-tip]')};
   }else controls.replaceChildren();
  }
  function action(key,label,cls=''){return `<button class="${cls}" data-act="${key}">${gdText(label)}</button>`}
+ function skipHint(){
+  return '<button type="button" data-act="ask-skip" aria-keyshortcuts="T">'+gdText('Press T to skip')+'</button>';
+ }
  function status(){
   if(page!=='lobby'&&page!=='catalog')return;
   const b=$('[data-act=play]');if(!b)return;
@@ -406,7 +417,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    ${!timed()?'<div class="hs-costs"><img src="/card-art/heart.webp" alt="Heart loss"> 5 hearts · Early or late −0.1 <span>Miss or extra −0.5</span></div>':''}
    <div data-runs></div>
    <div class="hs-pocket" data-pocket></div>
-   <div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div><small data-msg role="status"></small></section>`;
+   <div class="hs-playrow">${challenge()?'':action('practice','Tutorial')}${action('play','Play','hs-go')}</div><small data-msg role="status"></small></section>`;
   overlay.scrollTop=0;
   if(encore)jackets().catch(()=>{});
   if(extra&&!hammerHome){prepareTrack(mode);scenes.prepare(extra.slot)}
@@ -498,7 +509,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    <div class="hs-grades"><span>${fmt(tally.score)} points</span><span>${tally.good} hits</span><span>${accuracyOf(tally)}%</span></div>
    ${action('resume','Resume','hs-go')}
    <div class="hs-levels">${action('restart','Restart')}${action('options','Settings')}</div>
-   ${action('lobby',hasPicker()?'Levels':'Main menu')}</section>`;
+   ${action('lobby',hasPicker()?'Levels':'Main menu')}${practice?skipHint():''}</section>`;
   $('[data-act=resume]').focus({preventScroll:true});
  }
  function requestExit(restart=false){
@@ -512,15 +523,55 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    </section>`;
   $('[data-act=stay]').focus({preventScroll:true});
  }
+ let skipFrom='',savingSkip=false;
+ function askSkip(){
+  if(!practice||!['play','briefing','pause'].includes(page))return;
+  skipFrom=page;
+  if(page==='play')freezePlay();
+  view('skip');
+  overlay.innerHTML=`<section class="hs-card hs-menu hs-skip-confirm" role="alertdialog" aria-labelledby="hs-skip-title" aria-describedby="hs-skip-prompt">
+   <h2 id="hs-skip-title">${title('Skip tutorial?')}</h2>
+   <p id="hs-skip-prompt">Are you sure you want to skip the tutorial?</p>
+   <div class="hs-levels">${action('keep-tutorial','Go back')}${action('skip-tutorial','Skip','hs-go')}</div>
+   <small role="status" data-skip-status></small></section>`;
+  $('[data-act=keep-tutorial]').focus({preventScroll:true});
+ }
+ function keepTutorial(){
+  if(page!=='skip'||savingSkip)return;
+  if(skipFrom==='briefing')return briefLesson();
+  if(skipFrom==='pause')return paused();
+  return play(true);
+ }
+ async function skipTutorial(){
+  if(page!=='skip'||savingSkip||!practice)return;
+  const id=runId,key=mode,btn=$('[data-act=skip-tutorial]'),stay=$('[data-act=keep-tutorial]');
+  savingSkip=true;btn.disabled=stay.disabled=true;
+  const status=$('[data-skip-status]');
+  status.textContent='Saving…';
+  try{
+   if(!skipped.has(key)){
+    const result=await studio({op:'skip-tutorial',mode:key},AbortSignal.any([signal,AbortSignal.timeout(9000)]));
+    if(!result.skippedTutorials?.includes(key))throw Error('Skip was not saved');
+    skipped.add(key);
+   }
+   if(!signal.aborted&&page==='skip'&&id===runId&&mode===key)void play();
+  }catch{
+   status.textContent='Could not save. Try again or go back.';
+   btn.disabled=stay.disabled=false;
+  }finally{savingSkip=false}
+ }
  function pause(){
   if(page!=='play')return;
+  freezePlay();paused();
+ }
+ function freezePlay(){
   resumeTime=Math.max(0,clock());
   if(charging){resumeTime=Math.max(0,charging.n.t-charging.n.hold-.48);charging=null}
   if(course()){
    pausedArt=bitmap(canvas.width,canvas.height,g=>g.drawImage(canvas,0,0));
    el.dataset.frozen='yes';
   }
-  held.clear();stopSong();paused();
+  held.clear();stopSong();
  }
  // Download after the stage starts. Decode only the earned result and
  // balance all six clips to approximately the same perceived loudness.
@@ -1202,7 +1253,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    <p>${tip}</p>
    <div class="hs-example" aria-label="${slots.length} targets per pattern">${row}</div>
    <div class="hs-lesson-keys">${step.charge?'Hold Space and release':box?'Punch':'Strike'} &nbsp; <kbd>Space</kbd> <kbd>F</kbd> <kbd>J</kbd></div>
-   <div class="hs-brief-info"><span>${Math.round(roundStart)} sec · ${excerpts[0].rounds} rounds</span><b>65% to pass</b></div>
+   <div class="hs-brief-info"><span>${Math.round(roundStart)} sec · ${excerpts[0].rounds} rounds</span><div>${skipHint()}<b>65% to pass</b></div></div>
    ${action('drill',lesson.retry?'Try again':'Ready','hs-go')}
   </section>`;
   $('[data-act=drill]').focus({preventScroll:true});
@@ -1568,7 +1619,6 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
  }
  function releaseKey(key,stamp,cancelled=false){
   held.delete(key);
-  if(key==='Space')skipAt=0;
   if(page!=='play'||!charging||charging.key!==key)return;
   const {n,error}=charging;charging=null;
   const now=clock(),t=now-offset*.001,dt=eventClock(now,stamp)-offset*.001-n.t;
@@ -1592,12 +1642,6 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
     miss(n,corrected);if(settled)return
    }
   }
-  if(practice&&!course()&&hudNodes.skip){
-   const u=skipAt?clamp((performance.now()-skipAt)/1550):0;
-   if(u>=1){save(learnKey(),true);play();return}
-   if(skipAt||hudNodes.skipping)hudNodes.skip.style.setProperty('--skip',Math.round(u*100)+'%');
-   hudNodes.skipping=!!skipAt;
-  }
   if(!practice&&timed()){
    if(focusLoop){
     post(hudNodes.time,durationText(Math.ceil(Math.max(0,focusLoop.end-t))));
@@ -1609,6 +1653,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   }
  }
  function back(){
+  if(page==='skip')return keepTutorial();
   if(page==='outro')return;
   if(dismissRanks)return dismissRanks();
   if(page==='briefing')return hasPicker()?returnToLevel():lobby();
@@ -1652,6 +1697,9 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(e.target.closest('[data-points-board]'))return pointsBoard();
   if(e.target.closest('[data-sound]'))return lounge?.toggle();
   const key=e.target.closest('[data-act]')?.dataset.act;if(!key)return;
+  if(key==='ask-skip')return askSkip();
+  if(key==='keep-tutorial')return keepTutorial();
+  if(key==='skip-tutorial')return skipTutorial();
   if(['back','done'].includes(key))return back();
   if(key==='focus-loop'&&page==='done'&&timed()){
    const range=practiceRange(notes,Number(e.target.closest('[data-index]').dataset.index),chartEnd);
@@ -1735,6 +1783,9 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   if(!el.open||page!=='play'&&!el.contains(e.target))return;
   if(e.ctrlKey||e.altKey||e.metaKey||!e.target?.closest)return;
   const k=e.code;
+  if(practice&&['play','briefing','pause','skip'].includes(page)&&(k==='KeyT'||e.key==='t'||e.key==='T')){
+   e.preventDefault();e.stopPropagation();if(!e.repeat)askSkip();return;
+  }
   if(k==='Escape'){
    e.preventDefault();e.stopPropagation();if(!e.repeat)back();return;
   }
@@ -1742,6 +1793,7 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
    if(e.target.closest('button:not([data-act=check-beat]),input')&&['Enter','Space'].includes(k))return;
    e.preventDefault();e.stopPropagation();if(!e.repeat)calibration.tap(e.timeStamp);return;
   }
+  if(e.target.closest('[data-act=ask-skip]')&&(k==='Space'||k==='Enter'))return;
   if(page==='briefing'&&(k==='Enter'||k==='Space')&&!e.target.closest('[data-act=back]')){
    e.preventDefault();e.stopPropagation();if(!e.repeat)$('[data-act=drill]')?.click();return;
   }
@@ -1754,7 +1806,6 @@ export function openStudio(booth,parent,cube=starterCube,previewPending=false){
   e.preventDefault();e.stopPropagation();
   if(!e.repeat){
    if(held.has(k))releaseKey(k,e.timeStamp,true);
-   if(practice&&!course()&&k==='Space')skipAt=performance.now();
    strike(k,e.timeStamp);
   }
  },true);

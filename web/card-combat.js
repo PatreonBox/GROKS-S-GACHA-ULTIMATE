@@ -51,6 +51,7 @@ function rollRage(){
 export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const pace=ms=>Math.round(ms*1.2);
+ const fallTime=mode=>pace(mode==='ashes'?815:615);
  sound.preloadCampaignAttacks();
  sound.preloadCombatSupport();
  const timers=[],animations=[],particles=[],arenaAudio=[];
@@ -73,7 +74,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const bounds=field.getBoundingClientRect();fieldWidth=bounds.width;
   for(const card of units.values()){
    const r=card.getBoundingClientRect();
-   boxes.set(card,{width:card.offsetWidth,height:card.offsetHeight,point:arenaPoint(card,world),
+   boxes.set(card,{width:card.offsetWidth,height:card.offsetHeight,screenWidth:r.width,screenHeight:r.height,point:arenaPoint(card,world),
     center:{x:r.left+r.width/2-bounds.left,y:r.top+r.height/2-bounds.top}});
   }
  }
@@ -289,17 +290,24 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(kind==='knockout'&&evt.amount>0)damageTag('payout',dest).innerHTML='+'+amount(evt.amount)+' <img class="bounty-coin" src="/assets/packs/coin.png" alt="coins">';
   if(kind==='knockout')onBounty?.(index,dest);
   if(announce)say(kind==='knockout'&&evt.sourceName?evt.sourceName+' knocked out '+unitName:unitName+(kind==='knockout'?' knocked out':' entered recovery'));
-  const {point,width}=boxes.get(dest);
+  const {point,width,screenWidth,screenHeight}=boxes.get(dest),duration=fallTime(mode);
   const impact=impacts.get(dest)||impactImpulse(null,point,width,side,1,true,false);
-  effects?.impact(center(dest),{...evt,art:impact.art,school:impact.school},width,center(focus));
+  effects?.impact(center(dest),{...evt,art:impact.art,school:impact.school,screenWidth,screenHeight,duration},width,center(focus));
   const settle=()=>{
+   body.classList.remove('is-charring');
    body.setAttribute('data-fallen','');body.dataset.defeat=mode;
    dest.classList.add('down');
   };
   if(reduce){settle();return}
   const spot=boxes.get(focus).point,anchor={x:spot.x-point.x,y:spot.y-point.y+(mode==='swallowed'?-width*.19:0)};
   const end=mode==='soaked'?'var(--card-soaked)':'var(--card-fallen)';
-  const animation=motion(dest,defeatFrames(impact,mode,rest,end,anchor),pace(615),'cubic-bezier(.37,.2,.45,1)','forwards');
+  if(mode==='ashes')body.classList.add('is-charring');
+  if(mode==='burned'){
+   // Darken only the front so the flip keeps its 3D back face.
+   animations.push(dest.animate([{filter:'none'},{offset:.24,filter:'sepia(1) brightness(1.4)'},
+    {offset:.72,filter:'sepia(1) brightness(.055)'},{filter:'brightness(.02)'}],{duration:duration*.54}));
+  }
+  const animation=motion(dest,defeatFrames(impact,mode,rest,end,anchor),duration,mode==='ashes'?'linear':'cubic-bezier(.37,.2,.45,1)','forwards');
   animation.onfinish=()=>{settle();animation.cancel()};
  }
  for(const evt of after.events){
@@ -344,7 +352,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    });offset+=pace(reduce?55:kind==='status'?72:115);continue;
   }
   if(fallingKinds.has(kind)){
-   later(offset,()=>fall(evt,dest));offset+=pace(reduce?120:630);continue;
+   later(offset,()=>fall(evt,dest));offset+=reduce?pace(120):fallTime(evt.defeat)+pace(15);continue;
   }
   const timing=kind==='guard'?{duration:reduce?120:415,at:.30}:attackTiming(evt,reduce);
   if(!reduce&&!evt.signature&&kind!=='guard')timing.duration=Math.max(590,timing.duration);
@@ -437,7 +445,10 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    }
    if(count>1)say(count+' cards knocked out by '+evt.name);
   });
-  if(!reduce)visualEnd=Math.max(visualEnd,offset+impact+pace(group?.fallen.length?630:evt.signature?540:400));
+  if(!reduce){
+   const tail=group?.fallen.length?Math.max(...group.fallen.map(e=>fallTime(e.defeat)))+pace(15):pace(evt.signature?540:400);
+   visualEnd=Math.max(visualEnd,offset+impact+tail);
+  }
   if(origin)later(offset+duration,()=>origin.classList.remove('casting'));
   offset+=duration+pace(15);
  }
@@ -445,7 +456,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(ended)return;ended=true;effects?.stop();timers.forEach(clearTimeout);animations.forEach(a=>a.cancel());particles.forEach(p=>p.remove());
   if(cancelAudio)arenaAudio.forEach(halt=>halt());
   boardSize.disconnect();field.classList.remove('camera-locked');
-  world.querySelectorAll('.is-reeling,.casting,.finishing').forEach(el=>el.classList.remove('is-reeling','casting','finishing'));
+  world.querySelectorAll('.is-reeling,.casting,.finishing,.is-charring').forEach(el=>el.classList.remove('is-reeling','casting','finishing','is-charring'));
  }
  function finishIfReady(){
   if(ended||!timelineDone)return;

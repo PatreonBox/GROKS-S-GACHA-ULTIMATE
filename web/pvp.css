@@ -21,22 +21,18 @@
 #pvpRoom .pvp-lobby h1{font-family:var(--game-font);letter-spacing:-.015em;font-size:clamp(2.4rem,5vw,4.45rem)}
 .pvp-lobby .battle-eyebrow{color:#a7deff;margin-bottom:.55rem}
 .pvp-lobby .battle-eyebrow svg,.pvp-rank-info svg{width:1.12rem;height:1.12rem}
-.pvp-queue-count{display:flex;align-items:center;gap:.45rem;width:fit-content;margin-bottom:.85rem;padding:.28rem .6rem;border:1px solid #42516a;border-radius:.9rem;color:#c5cede;background:#151d2e;font-size:.84rem;font-variant-numeric:tabular-nums}
-.pvp-queue-count::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:#8794aa}
-.pvp-queue-count[data-active]{border-color:#478279;color:#c7ffe4;background:#173633}
-.pvp-queue-count[data-active]::before{background:var(--arena-mint);box-shadow:0 0 .42rem #71edc866}
+.pvp-play{clear:both;container:arena-menu / inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:min(100%,480px);padding-top:14px;text-align:left}
+.pvp-lobby-status,.pvp-queue-count{display:flex;align-items:center;gap:7px}
+.pvp-lobby-status{flex-wrap:wrap;gap:4px 15px;font-size:1rem;color:#ffe37a}
+.pvp-queue-count{color:#dae5ff;font-size:.88rem;font-variant-numeric:tabular-nums}
+.pvp-queue-count::before{content:"";width:8px;height:8px;border-radius:50%;background:#aec0d9;box-shadow:inset 0 2px #fff7,0 0 0 1.5px #120d29}
+.pvp-queue-count[data-active]::before{background:#9af039}
 .pvp-lobby-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
 .pvp-lobby-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px}
 .pvp-lobby-actions svg{width:1.05rem;height:1.05rem;flex:none}
-.pvp-lobby-actions .pvp-edit-action{
- padding:.68rem 1.1rem;color:#bde5ff;border-color:#6592ac;background:#283c57;font-weight:750
-}
-.pvp-lobby-actions .pvp-edit-action:hover:not(:disabled){color:#eef8ff;border-color:#a8d7f4;background:#334f71}
-.pvp-practice-action{margin-top:.7rem}
-.pvp-practice-action .outline{min-height:40px;color:#bdc8dc;font-size:.86rem}
 .pvp-lobby [data-pvp]:focus-visible,.pvp-lobby-dialog button:focus-visible,
 .pvp-squad-search :is(input,select):focus-visible{outline:2px solid #a8edff;outline-offset:2px}
-.pvp-placement-help{display:block;margin-top:.62rem;color:#b0c5cd}
+.pvp-placement-help{font-size:.88rem;line-height:1.35;color:#dce8ff}
 .pvp-rank-info{display:flex;align-items:center;gap:.35rem;margin-left:auto;padding:.45rem .62rem}
 .pvp-lobby .pvp-standing{gap:.55rem}.pvp-lobby .pvp-standing>.pvp-trophy{margin-right:.25rem}
 .pvp-panel .bt-title h2{margin-bottom:0!important}
@@ -387,17 +383,64 @@
 }
 
 .duel-room{margin:12px auto;padding:clamp(10px,2vw,22px);background:linear-gradient(#174d85,#102959);border:2px solid #81eaff;border-radius:16px;box-shadow:0 3px 0 #030b26,inset 0 0 0 3px #071c41;color:white;text-align:center;width:min(96%,650px);box-sizing:border-box}
-.duel-options{padding:9px 12px;width:min(100%,480px)}
-.duel-options summary{cursor:pointer;min-height:42px;align-content:center}
-.duel-options summary span,.room-code{color:#ffe357;font-weight:900}
+.room-code{color:#ffe357;font-weight:900}
 .duel-room .room-code{display:block;font:900 clamp(26px,6vw,40px) monospace;letter-spacing:.18em;user-select:all}
-.duel-room button,.room-join :is(input,select){margin:5px;min-height:44px;touch-action:manipulation}
+.duel-room button{margin:5px;min-height:44px;touch-action:manipulation}
 .duel-room button{min-width:0;max-width:100%;padding-inline:12px}
-.room-join,.room-teams{display:grid;gap:6px;grid-template-columns:1fr 1fr;margin-top:12px}
-.room-join{grid-template-columns:1fr 1fr auto;align-items:center}
-.room-join :is(input,select){border:2px solid #9addff;background:#081834;color:white;font:700 16px system-ui;border-radius:9px;min-width:0;text-align:center;margin:0}
-.room-join input{text-transform:uppercase;letter-spacing:.09em}
+.room-teams{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
 .duel-team{background:#081633ab;padding:10px;border-radius:9px;min-width:0;overflow-wrap:anywhere}
 .duel-team b{color:#75eeff}.duel-team:last-child b{color:#ffdc58}
 .duel-team small{display:block;color:#a7ef8a}
-@media(max-width:520px){.room-join{grid-template-columns:1fr 1fr}.room-join button{grid-column:1/-1}.duel-room{padding-inline:8px}.duel-options summary span{display:block}}
+@media(max-width:520px){.duel-room{padding-inline:8px}}
+
+/* Keep all play options on one left-hand rail, including the private room drawer. */
+#pvpRoom .pvp-play :is(.pvp-lobby-actions,.duel-host,.room-join){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;align-items:stretch;
+}
+#pvpRoom .pvp-play :is(button,summary){
+ display:flex;justify-content:center;align-items:center;gap:7px;min-height:48px;min-width:0;margin:0;
+ padding:7px 9px;line-height:1.1;white-space:normal;font-size:clamp(13px,3.6cqi,16px);touch-action:manipulation;
+}
+#pvpRoom .pvp-play .gd-ui-icon{flex:none;width:1.3em;height:1.3em}
+.pvp-play [data-pvp="learn"]:last-child{grid-column:1/-1}
+.duel-options{min-width:0}
+#pvpRoom .duel-options summary{
+ --gd-plate:var(--gd-blue);list-style:none;cursor:pointer;justify-content:flex-start;
+ padding-inline:14px;text-align:left;
+}
+.duel-options summary::-webkit-details-marker{display:none}
+.duel-options summary:focus-visible{outline:3px solid #fff592;outline-offset:2px}
+.duel-options summary:hover{filter:brightness(1.09)}
+.duel-options summary:active{filter:brightness(.9)}
+.duel-options summary b{margin-left:auto;white-space:nowrap;color:#ffe15b;font-size:1.03em}
+#pvpRoom .duel-options summary .gd-arrow-down{width:1em;height:1em}
+.duel-options[open] .gd-arrow-down{rotate:90deg}
+.duel-setup{
+ display:grid;gap:11px;padding:13px 12px 14px;margin-top:8px;min-width:0;
+ border:2px solid #8db9ed;border-radius:8px;background:#17254d;color:#e1eaff;font-size:.9rem;
+}
+#pvpRoom .pvp-play .room-join{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(84px,.8fr)}
+.room-join :is(input,select){
+ box-sizing:border-box;width:100%;min-width:0;min-height:46px;border:2px solid #82b9e8;
+ background:#0b1633;color:white;font:16px var(--game-font);border-radius:8px;text-align:center;margin:0;padding:4px;
+}
+.room-join input{text-transform:uppercase;letter-spacing:.09em}
+.room-join input::placeholder{color:#b0c4e6}
+.duel-error{font-size:.94rem;color:#ffdb87}
+.duel-error:empty{display:none}
+@container arena-menu (max-width:390px){
+ #pvpRoom .pvp-play .room-join{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+ .room-join button{grid-column:1/-1}
+ #pvpRoom .pvp-play :is(button,summary){padding-inline:6px;gap:5px}
+}
+@container arena-menu (max-width:335px){
+ .pvp-play :is([data-pvp="join"],[data-pvp="leave"]){grid-column:1/-1}
+ .pvp-play .pvp-lobby-actions :is([data-pvp="edit"],[data-pvp="practice"]):last-child{grid-column:1/-1}
+ .pvp-play [data-pvp="learn"]:last-child{grid-column:auto}
+ .duel-options summary b{font-size:.97em}
+ .duel-setup{padding-inline:8px}
+}
+@container arena-menu (max-width:268px){
+ #pvpRoom .pvp-play :is(.pvp-lobby-actions,.duel-host,.room-join){grid-template-columns:minmax(0,1fr)}
+ .duel-options summary b{display:none}
+}

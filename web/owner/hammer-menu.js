@@ -121,7 +121,7 @@ export function createMenu({mode,bonus,boarded,personal,levelBests,highs,levelRu
     </div>
     <div class="hs-progress-box"><div class="hs-charts">${gdText('Points')}${pointsButton()}</div><div data-runs></div><div class="hs-pocket" data-pocket></div></div>
    </div>
-   <div class="hs-playrow">${action('practice','Tutorial')}${action('play','Play','hs-go')}</div>
+   <div class="hs-playrow">${action('play','Play','hs-go')}</div>
    <small data-msg role="status"></small>
   </section>`;
  }

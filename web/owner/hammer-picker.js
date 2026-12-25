@@ -19,7 +19,7 @@ const icon=k=>['note','timer','play','back','up','down','tick'].includes(k)?`<i 
 // The order of the setlist is independent of storage keys, artwork reels and scores.
 export const sets=[['stage3a','stage3'],['stage4','stage4x']];
 export const perfectLabel='<span class="hs-perfect" data-label="PERFECT">PERFECT</span>';
-export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,durationText,choose,personal,gradeLogo,progress,scenes,deck,cube,pointsButton,waveArt}){
+export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,durationText,choose,personal,gradeLogo,progress,skipped,scenes,deck,cube,pointsButton,waveArt}){
  const playlist=cube?['tidal']:['stage3','stage4'];
  const groups=cube?[['easy','normal','hard']]:sets;
  const unit=cube?'objects':'nails',target=clearAccuracy;
@@ -39,7 +39,8 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
   if(announced!==k&&perfect(k))void deck.tap('perfect');
   announced=k;
  }
- const miss=k=>cube?!progress():missingLessons(k,progress()).length;
+ const unlearned=k=>cube?!progress():missingLessons(k,progress()).length;
+ const miss=k=>!skipped?.has(cube?'tidal':k)&&unlearned(k);
  function strip(i){
   const s=part(i);
   return `<span class="hs-lp" data-img="${cover(i)}"><b>${num(i)}</b></span>
@@ -53,7 +54,7 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
   rail.dataset.gold=String(perfect(k));
   rail.setAttribute('aria-label',perfect(k)?'Preview · 100% perfect':'Preview');
   const hits=cube?s.count:s.phrases.reduce((n,p)=>n+p.beats.length,0);
-  const rows=groups[now].map(key=>`<button data-mix="${key}" aria-pressed="${key===k}">${badge(key)}${gd(bonus[key].mix)}${!miss(key)?icon('tick'):''}</button>`).join('');
+  const rows=groups[now].map(key=>`<button data-mix="${key}" aria-pressed="${key===k}">${badge(key)}${gd(bonus[key].mix)}${!unlearned(key)?icon('tick'):''}</button>`).join('');
   const names=cube?['Tap','Quick pairs','Hold and release'].map(t=>`<span style="--grain:#80faff">${t}</span>`).join(''):rhythmKinds(k,s).map(n=>`<span style="--grain:${materials[n].color}">${materials[n].beat}</span>`).join('');
   root.querySelector('.hs-artcopy').innerHTML=`<div class="hs-kicker">${gd('Level '+num(now),'gold')}<i></i>${cube?'Shiawase VIP · Vorlex Remix':now?'150 BPM':'NITRO Remix'}</div>
     <h1>${gd(s.title,'gold')}</h1>
@@ -71,7 +72,7 @@ export function openPicker({root,choices,chosen,selected,bonus,badge,fmt,duratio
     <div class="hs-legend"><b>Includes:</b>${names}</div>
     <div class="hs-start-row">${miss(k)?'':`<button data-act="practice">${gd('Tutorial')}</button>`}
     <button class="hs-start-chart" data-act="play">${icon('play')}<span data-play-text>${gd(miss(k)?'Start tutorial':'Play')}</span></button></div>
-    <small class="hs-threshold">${miss(k)?'Pass each section at 65% to unlock Play.':cube?'First clear earns 300 tokens across all difficulties.':'Tap the screen or use F, J or Space.'}</small><small data-msg role="status"></small>`;
+    <small class="hs-threshold">${miss(k)?'Pass each part at 65% or skip the tutorial.':cube?'First clear earns 300 tokens across all difficulties.':'Tap the screen or use F, J or Space.'}</small><small data-msg role="status"></small>`;
   }
   root.dataset.detail=String(open);
   if(open)choose(k);

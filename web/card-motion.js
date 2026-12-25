@@ -22,8 +22,33 @@ export function recoilFrames(impact,rest){
  return frames;
 }
 
+// The clipping edge and the embers share a clock and a notched silhouette.
+const ragged=[.02,-.03,.07,.025,.11,.08,-.02,.035,-.065,-.01,-.09,-.035,.04,-.03,.07,.01,-.04];
+export const burnStart=.29,burnEnd=.79;
+export function ashEdge(x,q){
+ const j=x*(ragged.length-1),i=Math.min(ragged.length-2,Math.floor(j));
+ return -.13+1.26*(q-burnStart)/(burnEnd-burnStart)+ragged[i]+(ragged[i+1]-ragged[i])*(j-i);
+}
+function ashClip(q){
+ const edge=ragged.map((_,i)=>{
+  const x=i/(ragged.length-1);
+  return x*100+'% '+(ashEdge(x,q)*100).toFixed(2)+'%';
+ });
+ return 'polygon('+edge.join(',')+',100% 100%,0 100%)';
+}
 export function defeatFrames(impact,mode,rest,end,anchor){
  const {x,y,twist,force}=impact;
+ if(mode==='ashes'){
+  const start=ashClip(burnStart),endClip=ashClip(burnEnd);
+  const char='sepia(1) brightness(.044)';
+  return [
+   {offset:0,transform:rest,filter:'sepia(0) brightness(1)',clipPath:start,opacity:1},
+   {offset:.10,transform:rest+' translate('+x*.24+'px,'+y*.24+'px) rotateZ('+twist*3+'deg)',filter:'sepia(.92) brightness(1.48)',clipPath:start},
+   {offset:burnStart,transform:rest,filter:char,clipPath:start,opacity:1},
+   {offset:burnEnd,transform:rest,filter:char,clipPath:endClip,opacity:1},
+   {offset:1,transform:rest,filter:char,clipPath:endClip,opacity:0}
+  ];
+ }
  if(mode==='swallowed'||mode==='void'){
   const {x:dx,y:dy}=anchor??{x:x*.7,y:y*.7};
   const pull=(part,angle,scale)=>'translate3d('+dx*part+'px,'+dy*part+'px,'+part*28+'px) '+rest+
@@ -32,16 +57,15 @@ export function defeatFrames(impact,mode,rest,end,anchor){
   return [{transform:rest,opacity:1},{offset:.34,transform:pull(.16,spin*.24,.87),opacity:1},
    {offset:.74,transform:pull(.81,spin*.7,.31),opacity:.74},{transform:pull(1,spin,.04),opacity:0}];
  }
- const soaks=mode==='soaked',ashes=mode==='ashes';
+ const soaks=mode==='soaked';
  const pose=(distance,lift,turn,scale)=>'translate3d('+distance*x+'px,'+distance*y+'px,'+lift+'px) '+rest+
   ' rotateY('+turn+'deg) scale('+scale+')';
  const frames=[
   {transform:pose(0,0,0,1)},
   {offset:.22,transform:pose(.42,18+12*force,38,1.04)},
-  {offset:.63,transform:pose(.51,14,146,ashes?.73:soaks?.88:.96)},
-  {transform:ashes?pose(0,4,180,.39):end}
+  {offset:.63,transform:pose(.51,14,146,soaks?.88:.96)},
+  {transform:end}
  ];
  // Opacity animation flattens the two faces into a single mirrored surface.
- if(ashes)frames.forEach((frame,i)=>{frame.opacity=[1,1,.65,0][i]});
  return frames;
 }

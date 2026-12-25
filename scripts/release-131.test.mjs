@@ -6,6 +6,10 @@ import {pvpArena} from '../server/pvp-arena.mjs';
 import {createCardPool,cardCategories} from '../web/pack-engine.js';
 import {arenaBuild,newDuel,applyMove,duelPreview,duelMoves,duelStatsVersion,legalMove} from '../web/pvp-rules.js';
 import {maxPracticeProgress} from '../web/pvp-practice.js';
+import {ashEdge,burnStart,burnEnd,defeatFrames} from '../web/card-motion.js';
+import {plazaRequest} from '../server/plaza.mjs';
+import {createMenu} from '../web/owner/hammer-menu.js';
+import {levelRules} from '../web/plaza/rhythm/levels.js';
 
 const pool=createCardPool(async path=>JSON.parse(readFileSync(new URL('../web'+path,import.meta.url))));
 const rows=(await Promise.all(cardCategories.map(pool))).flat(),byId=new Map(rows.map(row=>[row[0],row]));
@@ -325,6 +329,61 @@ test('the arena renderer uses one compact cast for all default paths on narrow a
    last(start+ms+100);
    assert.equal(frame,null,'no duplicate animation after '+key);
   }
+  const started=performance.now(),w=width/5;
+  fx.impact({x:width/2,y:height/2},{kind:'knockout',defeat:'ashes',screenWidth:w,screenHeight:w*1.4,duration:980,index:0},w);
+  frame(started+560);
+  const pixels=()=>ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  const ink=pixels();
+  assert.ok(ink.some((v,i)=>i%4===3&&v>180&&ink[i-3]<20&&ink[i-2]<20&&ink[i-1]<20),'dark ash');
+  assert.ok(ink.some((v,i)=>i%4===3&&v>120&&ink[i-3]>200&&ink[i-1]<120),'burn front');
+  const last=frame;
+  frame=null;
+  last(started+1100);
+  assert.equal(frame,null);
+  assert.ok(!pixels().some(v=>v),'no residue');
   fx.stop();
  }
+});
+
+test('card darkens before the burn travels through the whole face',()=>{
+ const frames=defeatFrames({x:2,y:3,twist:1,force:1},'ashes','none','none');
+ const black=frames.find(f=>f.offset===burnStart);
+ assert.equal(black.opacity,1);
+ assert.match(black.filter,/brightness\(\.044\)/);
+ for(let i=0;i<=16;i++){
+  assert.ok(ashEdge(i/16,burnStart)<0);
+  assert.ok(ashEdge(i/16,burnEnd)>1);
+ }
+ assert.equal(frames.at(-1).opacity,0);
+});
+
+test('both challenge screens offer Play directly and Endless keeps its tutorial',()=>{
+ const screen=mode=>createMenu({mode,levelRules,bonus:{},boarded:true,personal:{},levelBests:{},highs:{},
+  titles:{fixed:'Supermarket Boarding',hell:'Rhythm Hell'},badge:String,fmt:String,title:String,durationText:String,
+  action:(key,label)=>'<button data-act="'+key+'">'+label+'</button>'}).hammerLobby('Listen for the beat',false);
+ for(const mode of ['fixed','hell']){
+  const html=screen(mode);
+  assert.match(html,/data-act="play">Play/);
+  assert.doesNotMatch(html,/data-act="practice"|tutorial/i);
+ }
+ assert.match(screen('endless'),/data-act="practice">Tutorial/);
+});
+
+test('rhythm skips persist per player and track without granting a pass or challenge unlock',t=>{
+ const {sqlite}=fixture(t);
+ const ask=(op,mode,preview=true,player='a')=>plazaRequest(sqlite,'guest:'+player,{op,mode,chartRevision:2},Date.now(),'other',preview);
+ const before=ask('scores');
+ assert.throws(()=>ask('start','stage4'),/tutorial/);
+ assert.ok(ask('start','fixed').id);
+ for(const key of ['hell','fixed','unknown',null])assert.throws(()=>ask('skip-tutorial',key));
+ assert.throws(()=>ask('skip-tutorial','stage4',false));
+ for(let i=0;i<2;i++)assert.deepEqual(ask('skip-tutorial','stage4').skippedTutorials,['stage4']);
+ for(const key of ['tidal','endless','punch'])ask('skip-tutorial',key,false);
+ const after=ask('scores');
+ assert.deepEqual(after.skippedTutorials,['stage4','tidal','endless','punch']);
+ for(const k of ['hammerLearned','balance','earned','boarded','personalRecords','previewRecords','paid'])assert.deepEqual(after[k],before[k]);
+ assert.ok(ask('start','stage4').id);
+ assert.throws(()=>ask('start','stage4',true,'b'),/tutorial/);
+ assert.throws(()=>ask('start','stage4x'),/tutorial/);
+ assert.throws(()=>ask('start','hell'),/Boarding/);
 });
