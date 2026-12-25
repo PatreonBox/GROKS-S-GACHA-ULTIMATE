@@ -1,6 +1,6 @@
 import {trainingXP,trainingLevelCap} from './card-growth.js';
 import {tutorialRetreatMessage} from './tutorial-rules.js';
-import {arenaLoadout,fixedMoveVersion} from './arena-loadout.js';
+import {arenaLoadout,fixedMoveVersion,routineVersion} from './arena-loadout.js';
 import {wardShield} from './combat-shield.js';
 import {combatTarget,weakDamageBonus} from './combat-status.js';
 import {defeatFromHit} from './arena-defeat.js';
@@ -134,7 +134,7 @@ export function makeBattle(rows,enemies,tier,random=Math.random,training={},prin
   u.bounty=payout(tier,u,random);
  });
  return {id:crypto.randomUUID(),seq:0,tier,allies:rows.map(r=>({...fighter(r,false,training[r[0]],prints[r[0]]),...prints[r[0]]})),enemies:opponents,
-  economyVersion:3,movesVersion:fixedMoveVersion,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,damageDealt:0,damageTaken:0,status:'active',events:[],log:[]};
+  economyVersion:3,movesVersion:routineVersion,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,damageDealt:0,damageTaken:0,status:'active',events:[],log:[]};
 }
 export function battleDamageTotals(b){
  const lostHp=team=>team.reduce((sum,unit)=>sum+Math.max(0,unit.maxHp-unit.hp),0);
@@ -154,7 +154,7 @@ function strongestOther(units,exclude){
 export function enemyIntent(b){
  const index=active(b.enemies,b.enemyTurn);
  if(index<0||b.status!=='active')return null;
- const caster=b.enemies[index],kit=arenaSkillsFor(caster);
+ const caster=b.enemies[index],kit=arenaSkillsFor(caster,0,b.movesVersion>=routineVersion);
  const opensWithCast=b.seq===0&&stageForBattle(b)?.openCast;
  const charged=(opensWithCast||b.seq%3===1||b.seq%5===4)&&remainingCooldown(caster,b)===0;
  const focus=charged||(b.tier>=4&&(b.tier>=8||b.seq%2===0));
@@ -164,9 +164,9 @@ export function enemyIntent(b){
   name:staggered?'Staggered':charged?kit.signatureName:kit.basicName};
 }
 export function battleLoadout(b,unit){
- if(b.infiniteCharge&&b.allies.includes(unit))return arenaLoadout(unit,{includeUltimate:true}).map(move=>({...move,level:1}));
- if(b.movesVersion>=fixedMoveVersion)return arenaLoadout(unit);
- const kit=arenaSkillsFor(unit,b.techniques?.[unit.id]||0);
+ if(b.infiniteCharge&&b.allies.includes(unit))return arenaLoadout(unit,{includeUltimate:true,modern:b.movesVersion>=routineVersion}).map(move=>({...move,level:1}));
+ if(b.movesVersion>=fixedMoveVersion)return arenaLoadout(unit,{modern:b.movesVersion>=routineVersion});
+ const kit=arenaSkillsFor(unit,b.techniques?.[unit.id]||0,false);
  return [
   {id:'strike',key:1,label:'Attack',level:1,kit},
   {id:'pulse',key:2,label:'Signature',level:1,kit}
@@ -339,8 +339,8 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  }
  function cast(side,from,to,signature,scale){
   const allied=side==='allies',other=allied?'enemies':'allies';
-  const caster=b[side][from],victim=b[other][to],equipped=allied?kit:arenaSkillsFor(caster);
-  const borrowed=signature&&mirroredSkill(equipped,victim,arenaSkillsFor),ability=borrowed||equipped;
+  const caster=b[side][from],victim=b[other][to],equipped=allied?kit:arenaSkillsFor(caster,0,b.movesVersion>=routineVersion);
+  const borrowed=signature&&mirroredSkill(equipped,victim,u=>arenaSkillsFor(u,0,b.movesVersion>=routineVersion)),ability=borrowed||equipped;
   const native=signature?ability.native:null,rules=native&&!native.legacy?native:null;
   const school=signature?ability.signature:ability.basic,art=signature?ability.signatureArt:ability.basicArt;
   const strength=technique(ability,school).mult;
@@ -353,6 +353,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const pierce=rider==='green'?.65:rules?.pierce||0;
   const arenaScene=signature?equipped.signatureScene:arenaAttackScenes.has(equipped.card)?equipped.card:null;
   const fx={kind,from,school,art,name,signature,ultimate:allied&&move==='ultimate',cinematic,tier:caster.tier,style,seed:ability.seed,castKey,pierce,sourceCard:caster.id,
+   ...(ability.routine?{routine:ability.routine}:{}),
    ...(native?{pose:native.pose,visual:native.visual,signatureRank:native.rank,native:true}:{}),
    ...(arenaScene?{arenaScene,moveSlot:signature?equipped.arenaSlot:'strike'}:{}),
    ...(borrowed?{copiedFrom:victim.name}:{})};
@@ -471,7 +472,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
     delete caster.staggerUntil;
     emit('interrupt','enemies',intent.index,0,{name:'Staggered'});notes.push(caster.name+' staggered and missed its attack.');
    }else{
-    if(intent.charged)caster.readyAt=seq+arenaSkillsFor(caster).cooldown;
+    if(intent.charged)caster.readyAt=seq+arenaSkillsFor(caster,0,b.movesVersion>=routineVersion).cooldown;
     const pressure=b.campaignRewardVersion>=8?1:.72+.039*b.tier;
     let scale=pressure*(move==='guard'?.29:1);
     if(b.remix===86407629&&b.seq%3===0)scale*=.5;

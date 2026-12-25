@@ -1,6 +1,6 @@
 import {one,reject} from './game-http.mjs';
 import {unbannedSql} from './ban-status.mjs';
-import {newDuel,turnMs} from '../web/pvp-rules.js';
+import {duelStatsVersion,newDuel,turnMs} from '../web/pvp-rules.js';
 
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),byte=>alphabet[byte%alphabet.length]).join('');
@@ -63,7 +63,7 @@ export async function roomAction(db,record,row,body,services,policy){
     AND COALESCE(json_extract(p.wallet,'$.playerXp'),0)>=?) AS valid
     FROM game_pvp_rooms r JOIN game_pvp_players q ON q.player_id=r.player JOIN game_profiles p ON p.player_id=r.player
     WHERE r.code=? ORDER BY r.seat`).all(unlock,own.code);
-  for(const m of members)if(m.ready&&!m.valid){
+  for(const m of members)if(m.ready&&(!m.valid||JSON.parse(m.deck)?.[0]?.statsVersion!==duelStatsVersion)){
    m.ready=0;
    run('UPDATE game_pvp_rooms SET ready=0,deck=NULL WHERE player=?',m.player);
   }

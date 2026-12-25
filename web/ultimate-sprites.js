@@ -89,7 +89,7 @@ function eventHorizon(g){
  const {stamp,point,a,b,s,q,charge,fade,advance,fall,angle}=g;
  const gate=point(.54+advance*.45,0),size=s*(1.4+charge*.70+Math.max(0,fall)*1.05);
  halo(stamp,'spaceStreak',gate,size*1.72,charge*.72,q*-2.45);
- halo(stamp,'blackDisk',gate,size*.56,charge*.95);
+ halo(stamp,'magicSpiral',gate,size*.56,charge*.95);
  halo(stamp,'violetRing',gate,size,charge*.89,q*2.9);
  for(let i=0;i<10;i++){
   const phase=i*tau/10+q*3.92,range=s*(1.7+.26*Math.sin(i*32)-advance*.83);

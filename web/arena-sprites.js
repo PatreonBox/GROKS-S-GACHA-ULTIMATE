@@ -27,7 +27,7 @@ const signatureNames=[
 const signatureTiles=new Map(signatureNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
 const ultimateNames=[
  'gearFrame cross redRing monoGate crimsonGlow whiteCrack fog mirrorShine',
- 'tower elevator arch arrowPink blackDisk violetRing haloStar spaceStreak',
+ 'tower elevator arch arrowPink - violetRing haloStar spaceStreak',
  'geode gemShard crystalBloom volcano ember1 ember2 ember3 cinder',
  'waveCrest splash1 splash2 splash3 splash4 splash5 splash6 waterRibbon',
  'reticle greenGate limeRail greenChip orbRing planetoid starlight bluePhase',
@@ -42,12 +42,15 @@ const motifTiles=new Map(motifNames.flatMap((row,y)=>row.split(' ').map((name,x)
 // Props isolate game objects from the Tidal Wave clip, ILL showcase art, and the GD sheets.
 const propNames=[
  'tdDart tdSaw tdGate tdBoost tdFoam1 tdFoam2 tdFoam3 tdFoam4',
- 'windowGhost cortexGate crushCrystal ironJaw schafEye darkSpire oxygenWall carmineGate',
+ 'windowGhost cortexGate crushCrystal ironJaw schafEye - oxygenWall carmineGate',
  'birthdayCake taxSpike ghostShip plungeCurrent solarDisk flowerOrb jetNozzle nodeChip',
  'lightShip rainbowShard',
  'key-blue key-violet key-lime key-pink key-amber key-red key-teal key-gold'
 ];
 const propTiles=new Map(propNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
+
+// Two scenery cells are unused. Keep their offsets reserved in the packed sheets.
+propTiles.delete('-');ultimateTiles.delete('-');
 
 export function arenaSprite(name){return tiles.get(name)||tiles.get('prism')}
 export function signatureSprite(name){return signatureTiles.get(name)}

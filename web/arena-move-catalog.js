@@ -58,7 +58,7 @@ function addSpecial([id,basic,art,school,color,quip,attack,signature,ultimate],r
 
 // Each motif pairs the level's projectile with its own trail and contact sprite.
 const rankedMotifs={
- abyss:   ['vortex', '#ac93df','darkSpire','fog','well','blackDisk','spiral'],
+ abyss:   ['vortex', '#ac93df','violetArrow','fog','well','magicSpiral','spiral'],
  bullet:  ['lance',  '#c6edff','redDart','whiteBeam','pierce','spikeRail','stream'],
  comet:   ['surge',  '#ffbd75','emberComet','spaceStreak','pierce','starlight','stream'],
  crystal: ['shatter','#aaddff','iceShard','frostDust','shatter','crystalBloom','slam'],
@@ -66,7 +66,7 @@ const rankedMotifs={
  eye:     ['rupture','#ff8f9c','schafEye','redRing','trap','teeth','orbit'],
  gear:    ['shatter','#c8d7dc','gear','gearFrame','box','jawBlock','slam'],
  halo:    ['ward',   '#ffe39b','haloStar','starlight','bless','whiteOrb','orbit'],
- lunar:   ['siphon', '#c3aeff','planetoid','bluePhase','fold','monoGate','orbit'],
+ lunar:   ['siphon', '#c3aeff','pinkComet','bluePhase','fold','monoGate','orbit'],
  magma:   ['rupture','#ff8955','emberComet','cinder','walls','volcano','fan'],
  meteor:  ['shatter','#ffb15b','meteor','emberDust','shatter','ember3','slam'],
  orb:     ['chain',  '#a7ffc8','greenOrb','orbRing','rings','flowerOrb','pulse'],

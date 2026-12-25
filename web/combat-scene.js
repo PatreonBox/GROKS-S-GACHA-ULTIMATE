@@ -1,3 +1,4 @@
+import {routines} from './arena-defaults.js';
 import {moveArts,schoolArt,orbSprites} from './combat-arts.js';
 import {rgba} from './scene-gl.js';
 import {drillSprites} from './drill-sprites.js';
@@ -57,6 +58,11 @@ const accents={
 
 export function attackTiming(event,reduced){
  if(reduced)return {duration:170,at:.43};
+ const routine=routines.get(event.routine);
+ if(routine&&event.signature){
+  const fast=['rail','rush','zap','snap'].includes(routine.path);
+  return {duration:event.ultimate?1520:fast?980:1220,at:fast?.58:.64};
+ }
  const ultimate=arenaUltimateFor(event);
  if(ultimate)return {duration:ultimate.duration,at:ultimate.at,ultimate};
  if(event.signature&&event.arenaScene===bloopId)return {...bloopTiming};

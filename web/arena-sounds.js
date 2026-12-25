@@ -1,3 +1,4 @@
+import {routines} from './arena-defaults.js';
 import {arenaAttackScene} from './arena-move-catalog.js';
 import {arenaUltimateFor} from './arena-ultimates.js';
 import {bloopId} from './bloop-breach.js';
@@ -75,7 +76,7 @@ const launchMotif={
  scythe:'heavySwing',rail:'beamCut',portal:'warmCharge',miniGate:'gateSlide',redGate:'coldMetal',
  block:'mechanism',swing:'cutAir',switchOff:'switchDry',prism:'glassShear',saw:'saw',chain:'chain',
  comet:'railPass',fire:'emberRush',meteor:'fireRush',ufo:'jetThrust',zap:'electric',warmStreak:'warmZap',
- planet:'warmCharge',lunar:'softRelay',abyss:'undertow',gear:'mechanism',retry:'rewind',blackDisk:'subDrop',
+ planet:'warmCharge',lunar:'softRelay',abyss:'undertow',gear:'mechanism',retry:'rewind',magicSpiral:'subDrop',
  elevator:'gateSlide',geode:'mineral',foamArrow:'cutAir',frostArrow:'iceCast',limeArrow:'beamCut',
  redDart:'railPass',violetArrow:'beamCut',pinkComet:'cutAir',emberComet:'fireRush',note:'softRelay',door:'gateSlide',
  ghostShip:'undertow',plungeCurrent:'shoreRoll',solarDisk:'emberRush',flowerOrb:'softRelay',
@@ -106,8 +107,22 @@ const arts={
  blood:['cutAir','coldMetal'],chalk:['switchDry','hardStop'],scythe:['heavySwing','steelSnap'],disrupt:['switchDry','lock']
 };
 
+const contactSounds={
+ speed:'electric',cut:'coldMetal',pixels:'phaseGlitch',quake:'hardStop',engine:'emberRush',beam:'warmZap',
+ flip:'switchDry',twins:'resonantHit',stitch:'chain',shutters:'gateSlide',key:'lock',circles:'resonantHit',
+ scope:'steelSnap',grind:'saw',build:'debris',teeth:'steelSnap',fork:'electric',frost:'iceBreak',
+ spray:'waterSlap',gust:'cutAir',bloom:'glassShear',rays:'crystal',clock:'switchDry',notes:'resonantHit'
+};
+
 export function arenaSoundFor(event){
  const {arenaScene:id,signature,kind,moveSlot}=event;
+ const routine=routines.get(event.routine);
+ if(routine){
+  const motif=event.ultimate?routine.finish:signature?routine.skill:routine.head;
+  const [start,end]=arts[routine.art];
+  const hit=hitMotif[motif]||contactSounds[routine.contact]||end;
+  return {charge:signature?(launchMotif[routine.head]||start):null,release:launchMotif[motif]||start,hit};
+ }
  const scene=arenaAttackScene(id,moveSlot),ultimate=arenaUltimateFor(event);
  if(isRatchetBreach(event))return {charge:'mechanism',build:'switchDry',release:'heavySwing',hit:'steelSnap',accent:'coldMetal'};
  if(id===bloopId||event.sourceCard===bloopId){

@@ -1,3 +1,4 @@
+import {routines} from './arena-defaults.js';
 import {technique} from './card-skills.js';
 import {pvpLesson} from './pvp-tutorial.js';
 import {debuffBadges,shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
@@ -47,7 +48,7 @@ function unitTile(unit,index,side,{selected,active,upcoming,enabled,enc,coverSou
 }
 
 function moveButton({id,label,title,art,artwork,impact,note,detail,key,charge,disabled,enc}){
- const color=moveArts[art]?.color||'#8ce6f2';
+ const color=routines.get(artwork?.routine)?.ink||moveArts[art]?.color||'#8ce6f2';
  return '<button type="button" class="console-move" data-pvp="'+id+'" data-charge="'+charge+'"'+(label==='Ultimate'?' data-ultimate':'')+' style="--move:'+color+'" '+
   (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note+(detail?' · '+detail:''))+'">'+
   arenaMoveContents({label,name:title,art:id==='guard'?'guard':art,artwork,impact,note,key},enc)+'</button>';
@@ -184,7 +185,7 @@ function combatReplay(before,after,move){
  const sceneId=move.arenaScene??((before.statsVersion??0)<fixedDuelMovesVersion&&!move.guard?actor.id:null);
  const scene=arenaAttackScene(sceneId,move.moveSlot);
  const attack={native:before.statsVersion>=5,copied:move.copied,kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,sourceCard:move.copiedId??move.sourceCard??actor.id,
-  side:team(defender),index:move.to,from:move.guard?undefined:move.from,amount:move.amount,signature:move.signature,ultimate:move.ultimate,visual:move.visual,
+  side:team(defender),index:move.to,from:move.guard?undefined:move.from,amount:move.amount,signature:move.signature,ultimate:move.ultimate,visual:move.visual,routine:move.routine,
   absorbed:move.absorbed,rawDamage:move.rawDamage,shield:after.sides[defender].cards[move.to].shield,castKey:move.turn,
   ...(scene?{arenaScene:sceneId,moveSlot:move.moveSlot,signatureRank:scene.rank}:{})};
  const events=[attack],knockouts=[];

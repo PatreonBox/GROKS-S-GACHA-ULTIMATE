@@ -15,7 +15,7 @@ import {armyFrame,armyStats,armyTacticsVersion,makeArmyBattle,stepArmy} from '..
 import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,configureTrilogy,replayArmy,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
 import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
-import {applyMove,arenaCard,duelStatsVersion,legalMove,newDuel,placementMove,previewDuelGuard,previewDuelStrike,squadStrength} from '../web/pvp-rules.js';
+import {applyMove,arenaBuild,arenaCard,duelStatsVersion,legalMove,newDuel,placementMove,previewDuelGuard,previewDuelStrike,squadStrength} from '../web/pvp-rules.js';
 import {discoveryDifficulties} from '../dist/discovery-index.mjs';
 import {collectibleTotal} from '../web/data/discovery-index.js';
 import {updateAchievements as awardStages} from '../web/progression-rules.js';
@@ -3650,11 +3650,15 @@ test('lethal attacks use their element and fire changes to ash only at high over
  Object.assign(battle.enemies[0],{hp:100,maxHp:100});
  playTurn({battle,coins:0},battle.id,0,'strike',0,0,()=>.5);
  assert.equal(battle.enemies[0].defeat,'burned');
- for(const [shield,defeat] of [[0,'ashes'],[1,'burned']]){
-  const caster={...arenaCard(flamewall),attack:145},target={...arenaCard(easy),hp:100,maxHp:100,shield};
+ // Infernal Arena is a fire tracker. Flamewall is a shield breaker and
+ // must apply its bonus before the burn/ash check on shielded targets.
+ const tracker=(await pool('Normal')).find(row=>row[0]===18533341);
+ for(const [row,shield,absorbed,defeat] of [[tracker,0,0,'ashes'],[tracker,1,1,'burned'],[flamewall,1,0,'ashes']]){
+  const caster={...arenaCard(row),attack:145},target={...arenaCard(easy),hp:100,maxHp:100,shield};
   const duel=newDuel([{cards:[caster]},{cards:[target]}],0);
   applyMove(duel,{kind:'strike',target:0});
-  assert.equal(target.defeat,defeat,'the shield absorbs damage before the ash threshold');
+  assert.equal(duel.lastAction.absorbed,absorbed,row[1]);
+  assert.equal(target.defeat,defeat,row[1]);
  }
 });
 
@@ -3677,9 +3681,10 @@ test('admin PvP practice offers the draw pools in every finish and runs a local 
  const [bloop]=catalogue.filter(c=>c.id===135661111);
  await lab.perform({action:'squad',side:'rival',ids:[bloop.id]});
  const {match,deck}=await lab.perform({action:'practice'});
- const stats=statsFor(unusual.row,maxPracticeProgress(unusual.row),undefined,'antimatter');
+ const stats=arenaBuild(unusual.row,maxPracticeProgress(unusual.row),false,'antimatter');
  assert.equal(deck[0].level,cardLevelCap(unusual.row[6]));
- assert.deepEqual([deck[0].maxHp,deck[0].attack],[stats.maxHp,stats.attack]);
+ assert.deepEqual([deck[0].maxHp,deck[0].attack,deck[0].role],[stats.maxHp,stats.attack,stats.role]);
+ assert.deepEqual([match.sides[0].cards[0].maxHp,match.sides[0].cards[0].attack],[stats.maxHp,stats.attack]);
  assert.deepEqual(match.sides.map(side=>side.energy),[4,4]);
  assert.ok(match.friendly);
  const turn={action:'move',match:match.id,revision:match.revision,move:{kind:'signature',target:0}};

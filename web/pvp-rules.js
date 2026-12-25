@@ -16,7 +16,8 @@ const pvpSignatureSplash=new Map([[bloopId,.24],[86407629,.28]]);
 const duelEffects=new Set(['hit','mark','weak','strip','heal','mend','drain','shield','steal','purge','fury','charge']);
 const sweepTargets=new Set(['allOthers','allEnemies','neighbors','markedOthers','shieldedOthers','weakOthers']);
 export const fixedDuelMovesVersion=3;
-export const duelStatsVersion=5;
+export const duelStatsVersion=6;
+const routineVersion=6;
 export function arenaCard(row,training,loan=false,finish,condition){
  const stats=statsFor(row,training,undefined,finish,condition),kit=arenaSkillsFor(row);
  const {maxHp,attack,level,stage}=stats;
@@ -75,7 +76,7 @@ export function duelMoves(actor,version){
   {id:'strike',key:1,label:'Attack',name:actor.basic,art:actor.basicArt,school:actor.basicSchool,level:1,cost:0,power:1},
   {id:'signature',key:2,label:'Signature',name:actor.special,art:actor.signatureArt,school:actor.school,level:1,cost:2,power:1.78}
  ];
- return arenaLoadout(actor).map(({id,key,label,level,kit})=>{
+ return arenaLoadout(actor,{modern:version>=routineVersion}).map(({id,key,label,level,kit})=>{
   const basic=id==='strike',kind=basic?'basic':'signature';
   const profile=kit.native;
   const native=!basic&&(version>=5||authoredArenaSignatures.has(kit.card)||profile?.levelTechnique)&&profile&&!profile.legacy?profile:null;
@@ -254,7 +255,7 @@ export function applyMove(state,move,record=true){
   if(skill.modern&&skill.rule?.copy){
    // Copy the base skill exactly as campaign does. An Arena signature may
    // be a separate move even when the default skill appears on the ultimate.
-   const copied=mirroredSkill(skill.kit,target,arenaSkillsFor);
+   const copied=mirroredSkill(skill.kit,target,u=>arenaSkillsFor(u,0,state.statsVersion>=routineVersion));
    if(copied){
     Object.assign(skill,{kit:copied,power:copied.power,school:copied.signature,
      rule:copied.native&&!copied.native.legacy?copied.native:null});
@@ -262,6 +263,7 @@ export function applyMove(state,move,record=true){
     event.copiedId=target.id;event.visual=copied.native?.visual;
    }
   }
+  if(skill.kit?.routine)event.routine=skill.kit.routine;
   const power=strikePower(actor,target,skill);
   const context=skill.modern&&castConditions(actor,target,move.target===foe.cursor&&foe.energy>=2);
   if(skill.modern){delete target.evade;if(!special)delete actor.stagger}

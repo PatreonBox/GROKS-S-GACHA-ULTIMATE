@@ -9,6 +9,7 @@ const spin=new Set(['saw','blood','scythe','gear','keys','honey']);
 const dark=new Set(['abyss','grief','lunar','eye']);
 const stampKey=(t,frames)=>frames[Math.floor(t*frames.length*2)%frames.length];
 let atlas;
+export const choreographySheet=()=>atlas?.naturalWidth?atlas:null;
 export function prepareChoreography(){
  if(atlas||ultraPerformance())return;
  const image=new Image();
@@ -145,9 +146,13 @@ export function paintChoreography(ctx,stamp,item,u){
   }
  }
  if(dark.has(k)){
-  ctx.fillStyle='#160d24';ctx.beginPath();ctx.arc(b.x,b.y,s*(.10+.22*t)*(1-q),0,tau);ctx.fill();
-  fx(tiles[0],b.x,b.y,s*(1.05-.61*t),s*(1.05-.61*t),.71,u*tau);
-  if(k==='eye'||k==='lunar')fx(tiles[1],b.x+s*(t-.5)*.6,b.y,s*.23,s*.4);
+  ctx.save();ctx.lineWidth=Math.max(1.25,s*.022);ctx.globalAlpha*=fade*.82;
+  for(let h=0;h<2;h++){
+   ctx.strokeStyle=h?bright:color;
+   const start=u*tau*dir+h*pi;
+   ctx.beginPath();ctx.arc(b.x,b.y,s*(.19+.13*t)*(1-q),start,start+pi*.67);ctx.stroke();
+  }
+  ctx.restore();
  }
  if(k==='crystal'||k==='ice'||k==='prism'||k==='thorns'){
   for(let i=-2;i<=2;i++){

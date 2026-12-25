@@ -7,7 +7,7 @@ export const palette={
  grief:{"color":"#ff465f","icon":"redDart","tiles":[28,29,15,30],"dust":[31,32,14,33]},
  jaw:{"color":"#ffb782","icon":"ship","tiles":[15,34,35,36],"dust":[18,37,13,7]},
  gear:{"color":"#a3d9ff","icon":"gear","tiles":[35,38,39,40],"dust":[41,18,13,42]},
- abyss:{"color":"#b496ff","icon":"blackDisk","tiles":[30,17,16],"dust":[43,19,44,45]},
+ abyss:{"color":"#b496ff","icon":"magicSpiral","tiles":[30,17,16],"dust":[43,19,44,45]},
  crystal:{"color":"#d69dff","icon":"purpleShard","tiles":[46,47,48],"dust":[49,32,20,50]},
  orb:{"color":"#ffe66c","icon":"yellowOrb","tiles":[51,52,53,54],"dust":[55,56,57,58]},
  ice:{"color":"#7fe5ff","icon":"iceShard","tiles":[46,47,59],"dust":[60,32,61,33]},

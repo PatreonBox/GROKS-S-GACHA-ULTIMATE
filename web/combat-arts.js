@@ -1,3 +1,4 @@
+import {routines} from './arena-defaults.js';
 import {combatSpriteStyle,moveSpriteStyle} from './arena-sprites.js';
 import {arenaUltimates} from './arena-ultimates.js';
 import {bloopId,bloopEmblem} from './bloop-breach.js';
@@ -60,11 +61,11 @@ const themedGlyphs={
  portal:['miniGate','arch','monoGate'],
  storm:['frostArrow','zap','whiteBeam'],
  magma:['emberComet','cinder','volcano'],
- lunar:['greyOrb','planetoid','haloStar'],
+ lunar:['lunar','pinkComet','haloStar'],
  thorns:['spike','teeth','ironJaw'],
  gear:['gear','gearFrame','elevator'],
  comet:['pinkComet','starlight','spaceStreak'],
- abyss:['darkSpire','magicSpiral','blackDisk'],
+ abyss:['violetArrow','magicSpiral','violetRing'],
  echo:['note','shimmer','pinkSpiral'],
  halo:['haloStar','whiteOrb','auroraBand'],
  prism:['purpleShard','rainbowShard','mirrorShine'],
@@ -76,7 +77,7 @@ const themedGlyphs={
 
 export function skillArtwork(kit,kind){
  const effect=kind==='signature'?kit.native?.effects?.find(([type])=>type!=='hit')?.[0]:undefined;
- return {level:kit.card,kind,ranked:kind==='basic'||Boolean(kit.signatureScene),slot:kit.arenaSlot,detail:kit.rider,effect};
+ return {level:kit.card,kind,routine:kit.routine,ranked:kind==='basic'||Boolean(kit.signatureScene),slot:kit.arenaSlot,detail:kit.rider,effect};
 }
 
 export function moveArt(id,illustration){
@@ -84,13 +85,14 @@ export function moveArt(id,illustration){
   const {level,kind,ranked,slot,detail,effect}=illustration;
   const scene=ranked?arenaAttackScene(level,slot):undefined;
   const basic=rankedBasicArt.get(level),theme=themedGlyphs[id];
+  const routine=routines.get(illustration.routine);
   const strike=kind==='basic';
   const hero=kind==='signature'&&slot!=='pulse'&&scene&&arenaUltimates.get(level);
   const opposing=basic?.projectile||theme?.[0];
-  const emblem=strike?basic?.projectile||theme?.[0]||id:
+  const emblem=routine?(strike?routine.head:slot==='ultimate'?routine.finish:routine.skill):strike?basic?.projectile||theme?.[0]||id:
    [hero?.glyph,scene?.flight[1],scene?.impact[1],theme?.[slot==='ultimate'?2:1],detailArt[detail],id].find(tile=>tile&&tile!==opposing)||id;
-  const wake=strike?basic?.trail||scene?.windup[1]:hero?.impact||scene?.windup[1]||effectArt[effect]||detailArt[detail];
-  const color=scene?.color||moveArts[id]?.color||'#9cb7cd';
+  const wake=routine?(strike?null:routine.head):strike?basic?.trail||scene?.windup[1]:hero?.impact||scene?.windup[1]||effectArt[effect]||detailArt[detail];
+  const color=routine?.ink||scene?.color||moveArts[id]?.color||'#9cb7cd';
   const beast=kind==='signature'&&ranked&&slot!=='pulse'&&level===bloopId;
   return '<span class="move-art has-motif-art'+(kind==='signature'?' is-skill-signature':'')+'" aria-hidden="true" style="--skill-ink:'+color+'">'+
    (wake?'<i class="skill-wake" style="'+combatSpriteStyle(wake)+'"></i>':'')+

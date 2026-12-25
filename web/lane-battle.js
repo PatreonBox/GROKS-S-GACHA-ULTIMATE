@@ -90,7 +90,7 @@ function eliteBoost(row){
 }
 export function laneCard(card,version=laneVersion,player=true){
  const {row,training,finish,condition}=card;
- const kit=version>=5&&(row[6]==='Extreme Demon'||row[6]===impossibleCategory)?arenaSkillsFor(row):skillsFor(row);
+ const kit=version>=5&&(row[6]==='Extreme Demon'||row[6]===impossibleCategory)?arenaSkillsFor(row,0,false):skillsFor(row);
  const stats=armyStats(row,training,kit,undefined,finish,condition);
  if(version!==1&&card.statReference){
   const reference=armyStats(card.statReference,training);

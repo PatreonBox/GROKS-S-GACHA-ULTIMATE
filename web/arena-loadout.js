@@ -4,10 +4,10 @@ import {impossibleCategory} from './impossible-cards.js';
 import {authoredArenaSignatures} from './arena-move-catalog.js';
 import {skillArtwork} from './combat-arts.js';
 
-export const fixedMoveVersion=1;
+export const fixedMoveVersion=1,routineVersion=2;
 
-export function arenaLoadout(card,{includeUltimate=false}={}){
- const basic=arenaSkillsFor(card),difficulty=card.difficulty??card[6];
+export function arenaLoadout(card,{includeUltimate=false,modern=true}={}){
+ const basic=arenaSkillsFor(card,0,modern),difficulty=card.difficulty??card[6];
  const extreme=difficulty==='Extreme Demon'||difficulty===impossibleCategory;
  const insane=difficulty==='Insane Demon';
  const cap=cardLevelCap(difficulty);

@@ -199,3 +199,132 @@ test('GRIEF mirrors the target default skill and never copies another mirror',()
  assert.equal(mirror.lastAction.copiedId,undefined);
  assert.equal(mirror.sides[1].cards.filter(c=>c.marked).length,3);
 });
+
+import {arenaLoadout} from '../web/arena-loadout.js';
+import {routines} from '../web/arena-defaults.js';
+import {arenaSoundFor} from '../web/arena-sounds.js';
+import * as clips from '../web/gd-arena-clips.js';
+import {propSprite,ultimateSprite,arenaSprite,signatureSprite,motifSprite} from '../web/arena-sprites.js';
+import {makeBattle,battleLoadout} from '../web/battle-engine.js';
+import {combatEffects} from '../web/combat-fx.js';
+
+test('default moves have distinct tactics and consistent catalog, campaign, duel and replay keys',()=>{
+ const used=new Set(),tactics=new Set(),paths=new Set(),contacts=new Set();
+ const valid=tile=>tile==='prism'||propSprite(tile)||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism');
+ const cues=Object.assign({},...Object.values(clips));
+ for(const row of rows){
+  const loadout=arenaLoadout(row);
+  const routine=loadout[0].kit.routine;
+  if(!routine)continue;
+  const card=arenaBuild(row,maxPracticeProgress(row));
+  const deck=duelMoves(card,duelStatsVersion);
+  assert.equal(deck.length,loadout.length);
+  for(const [i,move] of deck.entries()){
+   assert.equal(move.kit.routine,routine,row[1]);
+   assert.equal(move.name,loadout[i].kit[i?'signatureName':'basicName']);
+   assert.doesNotMatch(move.rule?.detail||'',/undefined|NaN/);
+  }
+  if(used.has(routine))continue;
+  used.add(routine);
+  const r=routines.get(routine);
+  paths.add(r.path);contacts.add(r.contact);
+  tactics.add(JSON.stringify([r.school,...r.sig.map(([k,a,,c])=>[k,a,c])]));
+  assert.equal(new Set([r.head,r.skill,r.finish]).size,3,routine);
+  for(const sprite of [r.head,r.skill,r.finish])assert.ok(valid(sprite),sprite);
+  for(const i of [0,1,2]){
+   const sound=arenaSoundFor({routine,signature:i>0,ultimate:i===2});
+   for(const cue of Object.values(sound))if(cue)assert.ok(cues[cue],routine+' '+cue);
+  }
+  const before=makeBattle([row],rows.slice(0,4),10,()=>.5);
+  assert.equal(battleLoadout(before,before.allies[0])[0].kit.routine,routine);
+  before.movesVersion=1;
+  assert.equal(battleLoadout(before,before.allies[0])[0].kit.routine,undefined);
+  assert.equal(duelMoves(card,5)[0].kit.routine,undefined);
+  for(const {id:kind} of deck){
+   const match=newDuel([team(),team()],0);
+   match.sides[0].cards[0]={...card};match.sides[0].energy=4;
+   applyMove(match,{kind,target:1});
+   assert.equal(JSON.parse(JSON.stringify(match.actions[0])).routine,routine);
+  }
+ }
+ assert.equal(routines.size,64);
+ assert.equal(used.size,routines.size);
+ assert.equal(tactics.size,used.size);
+ assert.ok(paths.size>=25&&contacts.size>=22);
+ for(const [id,key] of [[28255647,'gate'],[31280642,'pad'],[30468868,'dash'],[30229126,'cube'],[126242564,undefined]]){
+  assert.equal(arenaLoadout(byId.get(id))[0].kit.routine,key);
+ }
+ assert.equal(propSprite('darkSpire'),undefined);
+ assert.equal(ultimateSprite('blackDisk'),undefined);
+});
+
+test('the arena renderer uses one compact cast for all default paths on narrow and wide boards',async t=>{
+ const {loadImage,createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
+ const images={};
+ for(const key of ['arena-v131','gd-combat','gd-move-motifs','gd-ultimates','gd-arena-props','gd-signatures']){
+  const src='/interface-art/arena/'+key+'.webp';
+  const img=await loadImage(readFileSync(new URL('../web'+src,import.meta.url)));
+  images[src]=img;
+ }
+ let frame,canvas;
+ const mock={
+  // Resolve the same sprite URLs used in the browser, with real canvas images.
+  Image:class {
+   set src(url){this.url=url;if(images[url])this.onload?.()}
+   get naturalWidth(){return images[this.url]?.width||0}
+  },
+  document:{createElement(){const c=createCanvas(68,68);c.setAttribute=c.remove=()=>{};return c}},
+  ResizeObserver:class {observe(){} disconnect(){}},devicePixelRatio:1,
+  requestAnimationFrame(fn){frame=fn;return 1},cancelAnimationFrame(){frame=null}
+ };
+ for(const [key,val] of Object.entries(mock)){
+  const old=globalThis[key];
+  t.after(()=>{if(old===undefined)delete globalThis[key];else globalThis[key]=old});
+  globalThis[key]=val;
+ }
+ // Keep the particle sheet a native image even when running this test alone.
+ const {choreographySheet}=await import('../web/arena-choreography.js');
+ if(!choreographySheet()){
+  const Loader=globalThis.Image,atlas=images['/interface-art/arena/arena-v131.webp'];
+  Object.defineProperty(atlas,'src',{set(){}});
+  globalThis.Image=class {constructor(){return atlas}};
+  prepareChoreography();
+  globalThis.Image=Loader;
+ }
+ for(const width of [360,1050]){
+  const height=500;
+  const field={clientWidth:width,getBoundingClientRect:()=>({width,height}),append(el){canvas=el}};
+  const fx=combatEffects(field),ctx=canvas.getContext('2d');
+  const original=ctx.drawImage.bind(ctx);
+  let count=0,largest=0;
+  ctx.drawImage=(img,...args)=>{
+   const source=img.url;
+   if(source){
+    if(source.endsWith('gd-arena-props.webp'))assert.ok(args[0]!==800||args[1]!==160);
+    if(source.endsWith('gd-ultimates.webp'))assert.ok(args[0]!==512||args[1]!==128);
+    largest=Math.max(largest,args.at(-2));count++;
+   }
+   original(images[source]||img,...args);
+  };
+  const a={x:width*.27,y:382},b={x:width*.57,y:88},targets=[{x:width*.83,y:85}];
+  for(const [key,r] of routines)for(const slot of ['strike','signature','ultimate']){
+   const event={routine:key,signature:slot!=='strike',ultimate:slot==='ultimate',art:r.art,amount:1};
+   const start=performance.now(),ms=1000;
+   count=0;largest=0;
+   fx.charge(a,event,width/5,100);
+   if(event.signature)fx.cast(a,b,event,{duration:ms,at:.62},width/5,targets);
+   else fx.launch(a,b,event,ms);
+   for(const phase of [.08,.29,.51,.65,.75,.92]){
+    frame(start+ms*phase);
+    assert.equal(ctx.globalAlpha,1);
+    if(phase===.65)fx.impact(b,event,width/5,a,6000);
+   }
+   assert.ok(count>0&&largest<=54,key+' '+slot+' '+largest);
+   const last=frame;
+   frame=null;
+   last(start+ms+100);
+   assert.equal(frame,null,'no duplicate animation after '+key);
+  }
+  fx.stop();
+ }
+});

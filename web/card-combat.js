@@ -1,3 +1,4 @@
+import {routines} from './arena-defaults.js';
 import {updateShield} from './arena-vitals.js';
 import {defeatMode} from './arena-defeat.js';
 import {campaignImpactCue} from './campaign-attack-sound.js';
@@ -101,11 +102,11 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const {ultimate,duration}=timing;
   const scene=arenaAttackScene(evt.arenaScene,evt.moveSlot),art=ultimate&&evt.copiedFrom?'abyss':evt.art||schoolArt[evt.school]||'prism';
   const finisher=ultimate||evt.ultimate;
-  const color=scene?.color||moveArts[art]?.color||moveArts.prism.color;
+  const color=routines.get(evt.routine)?.ink||scene?.color||moveArts[art]?.color||moveArts.prism.color;
   const card=particle('cast-title'+(scene||evt.cinematic||evt.visual||evt.copiedFrom?' is-major':'')+
    (scene?' is-ranked':'')+(finisher?' is-ultimate':''),field);
   card.style.setProperty('--cast-color',color);
-  card.innerHTML=moveArt(art,{level,kind:'signature',slot:evt.moveSlot,ranked:scene&&evt.kind!=='execute'})+'<span><small></small><strong></strong>'+(scene?'<em></em>':'')+'</span>';
+  card.innerHTML=moveArt(art,{level,kind:'signature',routine:evt.routine,slot:evt.ultimate?'ultimate':evt.moveSlot,ranked:scene&&evt.kind!=='execute'})+'<span><small></small><strong></strong>'+(scene?'<em></em>':'')+'</span>';
   const rank=scene?.rank||evt.signatureRank;
   card.querySelector('small').textContent=(finisher?'Ultimate · ':'')+caster+(evt.copiedFrom?' · Copying '+evt.copiedFrom:
    rank?' · '+(scene?.list||'Main List')+' #'+stat(rank):'');
@@ -166,7 +167,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    return;
   }
   if(score.charge)gdSound(score.charge,origin,ultimate?.52:.36);
-  const launch=reduce?.30:ultimate?.launch??.55;
+  const launch=reduce?.30:evt.routine?.35:ultimate?.launch??.55;
   later(Math.round(impact*launch),()=>gdSound(score.release,origin,ultimate?.65:.49,1,fallback));
   if(reduce)return;
   if(score.build)later(Math.round(impact*.29),()=>gdSound(score.build,origin,.34,.96));
@@ -369,7 +370,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     if(!reduce){
      const start=boxes.get(origin).point,end=boxes.get(dest).point;
      const arrivals=evt.signature&&(evt.native||evt.arenaScene)?[...new Set(after.events
-      .filter(e=>e.kind==='follow'&&e.side===side&&e.index!==index&&e.castKey===evt.castKey)
+      .filter(e=>e.kind==='follow'&&e.area&&e.side===side&&e.index!==index&&e.castKey===evt.castKey)
       .flatMap(e=>{const target=boxes.get(unit(e.side,e.index));return target?[target.center]:[]}))].slice(0,3):[];
      if(evt.signature)effects?.cast(center(origin),center(dest),evt,timing,boxes.get(origin).width,arrivals);
      title(evt,caster,timing,before[team][from].id);
@@ -402,6 +403,18 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
       orbit:[[-.04,12,-12,1.05,47],[.25,-15,17,1.17,98],[.12,9,-12,1.04,53]]
      }[evt.pose];
      if(personal&&!evt.cinematic)poses.splice(0,3,...personal);
+     // Keep the caster behind its projectile instead of leaning over the target.
+     const routine=routines.get(evt.routine);
+     if(routine){
+      const jump=['pads','leap','hops','skip'].includes(routine.path);
+      const slide=['zig','swirl','swing','cross','braid'].includes(routine.path);
+      const dart=['rush','rail','zap','hitch'].includes(routine.path);
+      const scale=Math.min(1,boxes.get(origin).width/148);
+      const curve=slide?16:jump?9:dart?2:6;
+      const travel=jump?.24:dart?.18:.11;
+      poses.splice(0,3,[-.05,curve*scale,-curve*.71,jump?.94:1.03,18],
+       [travel,-curve*scale,curve,1.055,jump?68:34],[travel*.56,curve*.48*scale,-curve*.55,1.02,24]);
+     }
      if(evt.cinematic==='execute')poses.splice(0,3,[-.06,-13,-23,1.05,42],[.77,17,27,1.12,104],[.53,-11,-16,1.02,38]);
      const frames=[{transform:rest},...poses.map(([p,n,a,s,lift],i)=>({
       offset:[.24,timing.at-.045,Math.min(.88,timing.at+.13)][i],transform:step(p,n*big,a*big,1+(s-1)*big,lift*big)

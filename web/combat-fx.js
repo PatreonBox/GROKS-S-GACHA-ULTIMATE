@@ -1,3 +1,5 @@
+import {routines} from './arena-defaults.js';
+import {paintRoutine} from './arena-patterns.js';
 import {prepareChoreography,castPalette,paintChoreography} from './arena-choreography.js';
 import {arenaAtlas,arenaSprite,motifAtlas,motifSprite,spriteCell,signatureAtlas,signatureSprite,signatureCell,ultimateAtlas,ultimateSprite,propAtlas,propSprite,propCell} from './arena-sprites.js';
 import {attackFinish,paintAttackFinish,prepareAttackParticles} from './attack-particles.js';
@@ -31,7 +33,7 @@ const spinning=new Set(['saw','gear','magma','scythe','blood','lunar','pixel']);
 const bolts=new Set(['storm','zap','warmStreak']);
 const support=new Set(['shield','violetWard','halo','redOrb']);
 const directed=new Set(['wave','tide','bullet','comet','meteor','shimmer']);
-const flightSprites={wave:'shoreCrest',abyss:'darkSpire',pulse:'switchOn',orb:'greenGate',eye:'schafEye',
+const flightSprites={wave:'shoreCrest',abyss:'violetArrow',pulse:'switchOn',orb:'greenGate',eye:'schafEye',
  portal:'arch',echo:'note',gear:'gearFrame',magma:'emberComet',crystal:'iceShard',thorns:'spike',halo:'haloStar'};
 let atlas,rankedAtlas,heroAtlas,motifs,jaws,props;
 
@@ -136,7 +138,7 @@ function paintDefeat(ctx,particle,hit,q){
  }
  if(mode==='void'){
   const shrink=1-eased*.83;
-  stamp(ctx,'blackDisk',focus.x,focus.y,size*1.2*shrink,Math.sin(Math.PI*q),q*5);
+  stamp(ctx,'magicSpiral',focus.x,focus.y,size*1.2*shrink,Math.sin(Math.PI*q),q*5);
   stamp(ctx,'violetRing',focus.x,focus.y,size*1.7*shrink,fade,q*4);
   return;
  }
@@ -194,6 +196,10 @@ export function combatEffects(field,{lane=false}={}){
   for(const item of charges)paintCharge(ctx,particle,item,progress((now-item.start)/item.ms));
   for(const item of traces){
    const phase=progress((now-item.start)/item.ms);
+   if(item.routine){
+    paintRoutine(ctx,paintSprite,item,phase);
+    continue;
+   }
    ctx.save();ctx.globalAlpha=progress((1-phase)*6);
    if(!motion?.matches)paintChoreography(ctx,paintSprite,item,phase);
    if(item.ratchet)paintRatchetBreach(ctx,item,phase);
@@ -239,7 +245,7 @@ export function combatEffects(field,{lane=false}={}){
   if(queue.length>=(item.large||item.heavy?16:12))return;
   const start=performance.now();
   queue.push({...item,start});
-  if(queue===traces&&!motion?.matches&&finishes.length<20){
+  if(queue===traces&&!item.routine&&!motion?.matches&&finishes.length<20){
    const {scene,level,art,angle,profile,large:heavy}=item;
    const point=scene?.impact?.[0]==='bless'?item.a:item.b;
    finishes.push({...point,angle,heavy,size:Math.min(lane?80:110,item.size),
@@ -264,13 +270,15 @@ export function combatEffects(field,{lane=false}={}){
  const profile=(event,art,pattern,kind)=>arenaParticleProfile(art,pattern,
   (event.seed||0)^Math.imul(event.arenaScene||0,0x85ebca6b)^Math.imul(++castCount,0x9e3779b9),kind);
  function charge(point,event,cardWidth,ms){
-  if(ms<=0||isRatchetBreach(event)||isBloop(event))return;
+  if(ms<=0||routines.has(event.routine)||isRatchetBreach(event)||isBloop(event))return;
   const art=artFor(event),basic=basicFor(event,art);
   enqueue(charges,{...point,art,ms,size:Math.max(32,Math.min(62,cardWidth*.53)),heavy:event.signature,basic,
    profile:profile(event,art,basic?.pattern)});
  }
  function launch(a,b,event,ms){
   const size=Math.max(24,Math.min(51,(field.clientWidth||480)*.067));
+  const routine=routines.get(event.routine);
+  if(routine)return enqueue(traces,{a,b,routine,ms,at:combatTraceContact,size,follow:event.kind==='follow'});
   const scene=arenaAttackScene(event.arenaScene,event.moveSlot),angle=Math.atan2(b.y-a.y,b.x-a.x);
   const art=artFor(event);
   const basic=basicFor(event,art);
@@ -278,6 +286,9 @@ export function combatEffects(field,{lane=false}={}){
    level:event.arenaScene??event.sourceCard,bloop:isBloop(event),ratchet:isRatchetBreach(event),profile:profile(event,art,basic?.pattern??scene?.impact[0])});
  }
  function cast(a,b,event,{duration,at},cardWidth,targets=[]){
+  const routine=routines.get(event.routine);
+  if(routine)return enqueue(traces,{a,b,routine,ms:duration,at,targets,large:true,finish:!!event.ultimate,
+   size:Math.max(39,Math.min(104,cardWidth*(event.ultimate?.89:.72)))});
   const art=signatureSprites[event.visual]||signatureSprites[event.cinematic]||artFor(event);
   const scene=signatureScene(event,art),angle=Math.atan2(b.y-a.y,b.x-a.x);
   const ultimate=arenaUltimateFor(event);
@@ -291,6 +302,7 @@ export function combatEffects(field,{lane=false}={}){
  function impact(point,event,cardWidth,origin,maxHp){
   const kind=event.kind==='knockout'||event.kind==='injury'?'knockout':event.kind==='heal'?'heal':
    event.kind==='shield'||event.kind==='guard'||(!event.amount&&event.absorbed)?'ward':'damage';
+  if(kind==='damage'&&routines.has(event.routine))return;
   const art=artFor(event),scene=event.signature?signatureScene(event,art):null;
   if(scene&&event.kind!=='follow'&&kind==='damage'&&scene.impact[0]!=='bless')return;
   const heavy=Boolean(event.signature||event.crit||event.riposte||event.kind==='execute'||kind==='knockout'||

@@ -158,12 +158,12 @@ export function skillsFor(u,choice=0,signatures=levelSignatures){
   group:form,style:styleIndex,detail:[formDetail,riders[extra],style.rule].filter(Boolean).join(' ')};
 }
 
-export function arenaSkillsFor(u,choice=0){
+export function arenaSkillsFor(u,choice=0,modern=true){
  const kit=skillsFor(u,choice),scene=arenaAttackScenes.get(kit.card);
  const difficulty=u.difficulty??u[6];
  if(!scene){
   if(choice||kit.native||editions.has(kit.card)||levelMoves.has(kit.card)||!difficulty)return kit;
-  const {native,...strike}=demonTechnique(kit,u.name??u[1]);
+  const {native,...strike}=demonTechnique(kit,u.name??u[1],false,modern?u:null);
   return withLevelSignature({...kit,...strike},native);
  }
  const basic={...kit,basicName:scene.basic,basicArt:scene.art,basic:authoredBasicSchools.get(kit.card)??kit.basic};

@@ -1,3 +1,4 @@
+import {pickRoutine,routines} from './arena-defaults.js';
 import {taggedElement} from './arena-elements.js';
 import {signatureProfile} from './signature-rules.js';
 
@@ -46,11 +47,27 @@ function familyFor(id,level,seed){
 }
 const elements={wave:'Water',magma:'Fire',lunar:'Moon',crystal:'Crystal',gear:'Metal',echo:'Sound',abyss:'Shadow',storm:'Lightning',thorns:'Nature',halo:'Light',comet:'Cosmic',portal:'Space',scythe:'Blood'};
 export function levelElement(kit,level){
+ if(kit.routine)return routines.get(kit.routine).element;
  return elements[familyFor(kit.card,level,kit.seed)[1]];
 }
 
-export function demonTechnique(kit,level,ultimate=false){
+export function demonTechnique(kit,level,ultimate=false,unit=null){
  const {card:id,seed}=kit;
+ // Preserve the bespoke CraZy encounters and Niwa's hand-built sequences.
+ if(!ultimate&&unit&&id===87425029){
+  // Niwa's first dart stays on the selected card. The second and third
+  // sequences keep their existing rules and the three authored flow trails.
+  const kit1=demonTechnique(kit,level);
+  return {...kit1,basic:'ward',basicName:level+' · Garden Step',basicArt:'thorns'};
+ }
+ const set=ultimate?routines.get(kit.routine):unit&&!custom.has(id)&&pickRoutine(kit,level,unit);
+ if(set){
+  const prefix=level+' · ',name=prefix+(ultimate?set.final:set.name);
+  const effects=ultimate?set.ult:set.sig;
+  const native=signatureProfile([null,id,name,set.art,set.path,ultimate?1.58:set.power,effects,
+   {school:set.school,cost:ultimate?3:2,cooldown:ultimate?5:4,levelTechnique:true}]);
+  return {native,routine:set.key,basicName:prefix+set.basic,basicArt:set.art,basic:set.school};
+ }
  const family=familyFor(id,level,seed);
  const [,art,school,pose,opening,ending,offers,finishers]=family;
  const [part,extra]=accents[(seed>>>(ultimate?21:13))%accents.length];

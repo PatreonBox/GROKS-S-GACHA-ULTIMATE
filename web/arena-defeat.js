@@ -9,7 +9,7 @@ const waterVisuals=new Set(['tidal','waterfall','leviathan']);
 export function defeatFromHit(hit,overkill,maxHp){
  const scene=hit.arenaScene;
  if(hit.signature&&scene===bloopId)return 'swallowed';
- if(gravityLevels.has(scene)&&(hit.signature||rankedBasicArt.get(scene)?.projectile==='blackDisk'))return 'void';
+ if(gravityLevels.has(scene)&&(hit.signature||scene===119544028))return 'void';
  if(waterLevels.has(scene)||waterVisuals.has(hit.visual)||hit.cinematic==='tidal')return 'soaked';
  if(hit.art==='magma'||fireVisuals.has(hit.visual)||rankedBasicArt.get(scene)?.projectile==='emberComet'){
   return overkill>=maxHp*.45?'ashes':'burned';

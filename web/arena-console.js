@@ -1,3 +1,5 @@
+import {routines} from './arena-defaults.js';
+import {routineVersion} from './arena-loadout.js';
 import {arenaCharge,arenaMoveContents,arenaOrb} from './arena-stage.js';
 import {gdText} from './gd-text.js';
 import {combatLogText} from './display-numbers.js';
@@ -19,7 +21,7 @@ function commands(b,actor,target){
   if(id==='strike')return {id,key,charge:0,label,name:title(kit.basicName),art:kit.basicArt,
    artwork:skillArtwork(kit,'basic'),reason:'',bonus:!!riposte,note:riposte?'+'+ripostePct+'% riposte · +1 charge':'+1 charge',
    detail:technique(kit,kit.basic).text+' If the enemy survives, primes the '+linkOrbs[a.role].name+' for two turns.'};
-  const borrowed=mirroredSkill(kit,victim,arenaSkillsFor),boost=hasOpening(kit.trigger,a,victim,b.enemies);
+  const borrowed=mirroredSkill(kit,victim,u=>arenaSkillsFor(u,0,b.movesVersion>=routineVersion)),boost=hasOpening(kit.trigger,a,victim,b.enemies);
   return {id,key,charge:cost,cooldown:wait,ultimate:id==='ultimate',label,name:title(kit.signatureName),art:kit.signatureArt,
    artwork:skillArtwork(kit,'signature'),
    reason:wait?'Cooldown: '+wait+(wait===1?' Turn':' Turns'):b.charge<cost?'Needs '+cost+' charge':'',
@@ -34,7 +36,7 @@ function commands(b,actor,target){
    detail:'Heal '+b.allies[intent.aim].name+' for '+(b.remix===10565740?'22':'12')+'% of max HP and cut incoming damage by 71%. Gain 1 charge. If the ally survives, your next attack on the caster gains '+coverPct+'% damage.'}
  );
  for(const m of moves){
-  m.color=moveArts[m.art].color;
+  m.color=routines.get(m.artwork?.routine)?.ink||moveArts[m.art].color;
   if(!m.reason)m.preview=forecastMove(b,m.id,m.id==='break'?intent.index:target);
  }
  return moves;
@@ -70,7 +72,7 @@ export function intentView(b,actor,target,enc){
  const reply=intent.staggered?'Misses this attack':f.stopsCast?'Attack stops this cast':f.injuries?'Ally at risk on attack':'After attack ~'+stat(f.incoming)+' squad damage';
  const brief=intent.staggered?'Misses attack':f.stopsCast?'Attack stops cast':f.injuries?'Ally at risk':'Reply ~'+stat(f.incoming);
  const name=intent.name.startsWith(from.name+' · ')?intent.name.slice(from.name.length+3):intent.name;
- const artwork=intent.staggered?null:skillArtwork(arenaSkillsFor(from),intent.charged?'signature':'basic');
+ const artwork=intent.staggered?null:skillArtwork(arenaSkillsFor(from,0,b.movesVersion>=routineVersion),intent.charged?'signature':'basic');
  return '<div class="live-intent '+(intent.charged?'is-charged':'')+'"><div class="intent-glyph">'+moveArt(intent.staggered?'disrupt':intent.art,artwork)+'</div><div class="intent-copy"><small>'+(intent.charged?'Charged enemy cast':'Enemy intent')+'</small><strong>'+enc(name)+'</strong><span>'+enc(from.name)+(intent.staggered?' is recovering':' targets <b>'+enc(to.name)+'</b>')+'</span></div><div class="intent-answer"><span data-brief="'+enc(brief)+'">'+enc(reply)+'</span></div></div>';
 }
 
