@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {openGameDatabase} from '../server/sqlite.mjs';
 import {pvpArena} from '../server/pvp-arena.mjs';
 import {createCardPool,cardCategories} from '../web/pack-engine.js';
+import {statsFor} from '../web/battle-engine.js';
 import {arenaBuild,newDuel,applyMove,duelPreview,duelMoves,duelStatsVersion,legalMove} from '../web/pvp-rules.js';
 import {maxPracticeProgress} from '../web/pvp-practice.js';
 import {ashEdge,burnStart,burnEnd,defeatFrames} from '../web/card-motion.js';
@@ -74,12 +75,14 @@ test('Flamewall, Green Bullet, Nullscapes, previews and legacy isolation',()=>{
  assert.equal(preview.count,4);
  applyMove(m,{kind:'ultimate',target:2});
  assert.equal(m.lastAction.amount,preview.damage);
- assert.ok(m.sides[1].cards.every(c=>c.weakened&&c.hp<c.maxHp));
+ assert.ok(m.sides[1].cards.every(c=>c.hp===0||c.weakened&&c.hp<c.maxHp));
  const d=newDuel([team(),team()],0);
  d.sides[0].cursor=1;
+ const strike=duelPreview(d,0,'strike',2);
  applyMove(d,{kind:'strike',target:2});
  const n=d.sides[1].cards[2];
- assert.ok(n.hp/n.maxHp>.55);
+ assert.ok(strike.damage>0);
+ assert.equal(n.maxHp-n.hp,strike.damage);
  const z=newDuel([team(),team()],0);
  z.sides[1].cards.forEach(c=>c.shield=2000);
  z.sides[0].cursor=2;z.sides[0].energy=4;
@@ -91,7 +94,8 @@ test('Flamewall, Green Bullet, Nullscapes, previews and legacy isolation',()=>{
 test('all catalogue moves resolve on standing squads',()=>{
  const base=team();
  for(const row of rows){
-  const card=arenaBuild(row,maxPracticeProgress(row));
+  const training=maxPracticeProgress(row),card=arenaBuild(row,training),stats=statsFor(row,training);
+  assert.deepEqual([card.maxHp,card.hp,card.attack],[stats.maxHp,stats.maxHp,stats.attack],card.name);
   for(const skill of duelMoves(card,duelStatsVersion)){
    const d=newDuel(structuredClone([base,teamTemplate]),0);
    d.sides[0].cards[0]={...card};d.sides[0].energy=4;
@@ -220,7 +224,8 @@ test('default moves have distinct tactics and consistent catalog, campaign, duel
   const loadout=arenaLoadout(row);
   const routine=loadout[0].kit.routine;
   if(!routine)continue;
-  const card=arenaBuild(row,maxPracticeProgress(row));
+  const training=maxPracticeProgress(row),card=arenaBuild(row,training),stats=statsFor(row,training);
+  assert.deepEqual([card.maxHp,card.hp,card.attack],[stats.maxHp,stats.maxHp,stats.attack],card.name);
   const deck=duelMoves(card,duelStatsVersion);
   assert.equal(deck.length,loadout.length);
   for(const [i,move] of deck.entries()){

@@ -61,6 +61,20 @@ export function friendCard(p,level,challenge,mine,clan){
    button('army','Army PvP · Coming soon','lock','disabled')+
    iconButton('remove','Remove '+p.name+' from friends','remove',p.id):p.relation==='incoming'?button('accept','Accept request','requests',id)+button('decline','Decline','',id):p.relation==='outgoing'?button('cancel','Cancel request','remove',id):button('request',p.requests===false?'Requests closed':'Add friend','requests',id+(p.requests===false?' disabled title="Not accepting friend requests"':'')))+'</div>';
 }
+export function duelList(friends,level,duels){
+ const heading='<h3>'+art('arena')+gdText('1v1 with friends','gold')+'</h3>';
+ if(duels.matchId)return heading+button('arena','Join card battle','arena');
+ if(!friends.length)return heading+note('Add a friend to start a duel!')+button('add','Find a friend','requests');
+ return heading+note('Tap a friend to send a challenge. No Elo on the line!')+
+  '<ul class="social-people duel-friends">'+friends.map(p=>{
+   const incoming=duels.incoming.find(x=>x.player===p.id),sent=duels.outgoing.some(x=>x.player===p.id);
+   const locked=Math.min(level,p.level)<features.pvp.level;
+   const label=locked?'Lv '+features.pvp.level:sent?'Sent':incoming?'Accept':'1v1';
+   const action=incoming?'data-social-action="duel-accept" data-invite="'+escape(incoming.id)+'"':'data-social-action="invite"';
+   return '<li><button type="button" class="social-person" '+action+' '+socialId(p)+(sent||locked?' disabled':'')+'>'+
+    avatar(p)+identity(p)+'<b>'+gdText(label,'gold')+'</b></button></li>';
+  }).join('')+'</ul>';
+}
 export function requestsView(overview,challenge){
  const section=(name,html)=>'<section class="social-section"><h3>'+gdText(name)+'</h3>'+html+'</section>';
  const invitations=(arr,incoming)=>arr.map(x=>'<li><span class="social-identity"><strong>'+escape(x.name)+'</strong><small>'+(incoming?'Invited you to a friendly card battle':'Card battle invitation sent')+'</small></span><span class="social-row-actions">'+

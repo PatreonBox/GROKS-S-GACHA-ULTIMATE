@@ -69,6 +69,7 @@ function stageProgress(item,stage,count,earned){
  const value=isEarned(stage,earned)?stage.goal:Math.min(stage.goal,count);
  const hours=ms=>Math.floor(ms/3_600_000)+'h',minutes=Math.floor(value/60_000)%60;
  const progress=item.id===noLiferAchievement?hours(value)+(minutes?' '+minutes+'m':'')+' / '+hours(stage.goal):
+  item.discoveryDifficulty?value.toLocaleString('en-US')+' / '+stage.goal.toLocaleString('en-US'):
   compactStat(value)+' / '+compactStat(stage.goal);
  return '<div class="achievement-track">'+achievementMeter(stage.goal,value,item.name+' stage '+stage.stage+' progress')+
   '<span>'+progress+'</span></div>';

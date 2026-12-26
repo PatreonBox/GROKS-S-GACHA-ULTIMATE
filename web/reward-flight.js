@@ -237,7 +237,7 @@ export function createRewardFlight(format=headerAmount){
     ctx.globalAlpha=(.5+.5*Math.sin(14*t+p.phase))*.95;
     ctx.drawImage(glint,px+size*.02,py-size*.5,size*.44,size*.44);ctx.globalAlpha=1;
    }
-   if(!b.small&&!b.streamed&&age<780){
+   if(!b.small&&!b.streamed&&!b.popup&&age<780){
     const f=clamp(age/780,0,1);ctx.save();ctx.font='800 '+Math.round(23+4*Math.sin(f*Math.PI))+'px "GD Main", "Helvetica Neue", Arial, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#1c1832';ctx.fillStyle=tint;ctx.globalAlpha=Math.min(1,(1-f)*4,f*15);const text=b.label,labelY=clamp(sy-27-25*f,24,h-12);ctx.strokeText(text,sx,labelY);ctx.fillText(text,sx,labelY);ctx.restore();
    }
    const landed=Math.floor(b.ticket.units*(b.streamed?lifted:last/b.sprites.length));
@@ -249,7 +249,7 @@ export function createRewardFlight(format=headerAmount){
   else {
    raf=0;
    const hold=layer.classList.contains('arcade-pickup')?1800:[...meters.values()].some(m=>!m.badge.hidden)?650:80;
-   removeTimer=setTimeout(cleanup,hold);
+   removeTimer=setTimeout(cleanup,layer.querySelector('.claim-popup')?Math.max(hold,1500):hold);
   }
  }
  function cleanup(){
@@ -272,9 +272,26 @@ export function createRewardFlight(format=headerAmount){
   setup();
   if(!raf)raf=requestAnimationFrame(frame);
  }
- function launch(ticket,origin,{small=false,front=false,streamed=false,arcade=false,onLand}={}){
+ function showPickup(kind,amount,from){
+  const currency=currencies[kind],popup=document.createElement('div');
+  const nearby=[...layer.querySelectorAll('.claim-popup')].filter(p=>
+   Math.abs(+p.dataset.x-from.x)<130&&Math.abs(+p.dataset.y-from.y)<60).length;
+  popup.className='claim-popup';
+  popup.dataset.x=from.x;popup.dataset.y=from.y;
+  popup.style.setProperty('--tint',currency.tint);
+  popup.innerHTML='<img src="'+artwork[kind].source+'" alt="">'+gdText('+'+exactAmount(amount),kind==='stars'?'gold':'white');
+  layer.append(popup);
+  const edge=popup.offsetWidth/2+6,offset=nearby%3*48;
+  popup.style.left=clamp(from.x,edge,innerWidth-edge)+'px';
+  popup.style.top=clamp(from.y>150?from.y-44-offset:from.y+38+offset,48,innerHeight-28)+'px';
+  setTimeout(()=>popup.remove(),1450);
+ }
+ function launch(ticket,origin,{small=false,front=false,streamed=false,arcade=false,onLand,popup=false}={}){
   if(!tickets.has(ticket))return;
-  const amount=ticket.units/10,count=streamed?1:rewardSpriteCount(ticket.kind,amount);
+  const amount=ticket.units/10;
+  // Let every pickup land. Budget particles on the new flight, never erase an older receipt.
+  const used=streamed?0:bursts.reduce((n,b)=>n+(b.kind===ticket.kind&&!b.streamed?b.sprites.length:0),0);
+  const count=streamed?1:Math.min(rewardSpriteCount(ticket.kind,amount),Math.max(1,spriteLimit-used));
   if(!count||document.hidden||!origin){settle(ticket);return}
   setup();
   artwork[ticket.kind]??=rewardArt(ticket.kind);
@@ -288,17 +305,9 @@ export function createRewardFlight(format=headerAmount){
    drop:12+Math.random()*26,kick:24+Math.random()*44,lift:24+Math.random()*88,
    size:size*(.89+.22*Math.random()),twist:(Math.random()-.5)*1.6,phase:Math.random()*6,delay:i*(arcade?95:15)+Math.random()*22
   }));
-  // Settle the oldest flights when overlapping claims fill the screen.
-  if(!streamed){
-   let occupied=bursts.reduce((n,b)=>n+(b.kind===ticket.kind&&!b.streamed?b.sprites.length:0),0);
-   for(let i=0;i<bursts.length&&occupied+count>spriteLimit;){
-    const old=bursts[i];
-    if(old.kind!==ticket.kind||old.streamed){i++;continue}
-    occupied-=old.sprites.length;settle(old.ticket);bursts.splice(i,1);
-   }
-  }
+  if(popup)showPickup(ticket.kind,amount,from);
   if(arcade)meters.get(ticket.kind)?.badge.classList.remove('key-landed');
-  bursts.push({ticket,kind:ticket.kind,small,streamed,arcade,force:front,from,sprites,reduce,onLand,label:streamed?'':'+'+format(amount),at:performance.now()});
+  bursts.push({ticket,kind:ticket.kind,popup,small,streamed,arcade,force:front,from,sprites,reduce,onLand,label:streamed?'':'+'+format(amount),at:performance.now()});
   if(!raf)raf=requestAnimationFrame(frame);
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});

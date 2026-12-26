@@ -2,7 +2,7 @@ import {emojiInput} from './emojis.js';
 import {playerProgress} from './player-progression.js';
 import {features} from './level-access.js';
 import {gdText} from './gd-text.js';
-import {art,button,chatStatus,chatView,discordResults,escape,findView,friendCard,inventoryView,note,playerList,requestsView,settingsView,tabBar} from './friends-views.js';
+import {art,button,chatStatus,chatView,discordResults,duelList,escape,findView,friendCard,inventoryView,note,playerList,requestsView,settingsView,tabBar} from './friends-views.js';
 
 const fresh=()=>({friends:[],chats:[],incoming:[],outgoing:[],unread:0,settings:null});
 const emptyChallenges=()=>({incoming:[],outgoing:[],matchId:null});
@@ -44,7 +44,8 @@ export function setupFriends({read,write,challenge,inviteClan}){
   if(!dialog.open)return;
   paintCounts();
   if(!known){display(content,note('Loading friends…')+button('retry','Refresh','retry'));return;}
-  if(view==='friends'){
+  if(view==='duel')display(content,duelList(overview.friends,level,duels));
+  else if(view==='friends'){
    const invites=duels.matchId?button('arena','Join card battle','arena'):duels.incoming.length?button('requests','Card battle invites','arena'):'';
    const inbox=overview.chats.length?'<section class="social-section"><h3>'+gdText('Messages')+'</h3>'+
     playerList(overview.chats.map(p=>({...p,conversation:true})),overview.settings.messages)+'</section><h3>'+gdText('Friends')+'</h3>':'';
@@ -67,6 +68,7 @@ export function setupFriends({read,write,challenge,inviteClan}){
   const from=view;
   if(removePrompt?.open)removePrompt.close('cancel');
   epoch++;queryVersion++;loadingMail=false;
+  if(next==='duel')tab='friends';
   view=next;person=p;content.replaceChildren();delete content._socialHtml;content.scrollTop=0;say();
   if(['friends','settings','requests','add'].includes(view))tab=view;
   if(!['player','chat','inventory'].includes(from)&&['player','chat','inventory'].includes(view))roomFrom=tab;
@@ -125,9 +127,9 @@ export function setupFriends({read,write,challenge,inviteClan}){
   timer=setTimeout(async()=>{await refresh();schedule();},duels.outgoing.length?3000:dialog.open?(view==='chat'?3500:9000):35000);
  }
  function open(target='friends'){
-  if(!signed)return;
+  if(!signed)return false;
   if(!dialog.open)dialog.showModal();
-  navigate(target);refresh();schedule();
+  navigate(target);refresh();schedule();return true;
  }
  function paintMessages(keep=true){
   const log=content.querySelector('.social-thread'),list=log?.querySelector('ol');

@@ -27,3 +27,13 @@
 }
 .reward-layer.arcade-pickup .reward-meter[data-kind=demonKeys] img{width:48px;height:34px}
 .reward-layer.arcade-pickup .reward-meter[data-kind=demonKeys].key-landed{color:#ffea78;border-color:#fff08a;box-shadow:0 0 0 2px #291310,0 5px #020818,0 0 23px #ffcf4eab}
+
+.reward-layer .claim-popup{
+ position:absolute;display:flex;align-items:center;justify-content:center;gap:7px;max-width:94vw;
+ padding:6px 12px;background:linear-gradient(#392416f7 50%,#28190ff7 50%);border:2px solid var(--tint);
+ box-shadow:0 2px #130b0c,inset 0 0 0 2px #170e08;border-radius:8px;color:var(--tint);white-space:nowrap;
+ font:clamp(17px,4.4vw,24px)/1.15 var(--game-font);translate:-50% -50%;animation:claim-rise 1.4s ease-out both
+}
+.reward-layer .claim-popup img{width:1.3em;height:1.3em;object-fit:contain}
+@keyframes claim-rise{0%{opacity:0;transform:scale(.75)}12%{opacity:1;transform:scale(1.08)}25%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+@media(prefers-reduced-motion:reduce){.reward-layer .claim-popup{animation:none}}

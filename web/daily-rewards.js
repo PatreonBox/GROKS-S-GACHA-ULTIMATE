@@ -1,3 +1,4 @@
+import {bannerChestAsset} from './chest-motion.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {formatCoins} from './coin-economy.js';
 import {gameCommand,gameRead,onOtherTab} from './game-client.js';
@@ -11,7 +12,7 @@ const art={
  gems:'/assets/packs/gem.png',
  coins:'/assets/packs/coin.png',
  draws:'/assets/models/pro-chest-closed.webp',
- standard:'/assets/packs/banner-standard-chest.webp',
+ standard:bannerChestAsset('standard','closed'),
  specialKeys:'/plaza/gold-key.webp',
  luck:'/reward-media/gacha-luck.webp'
 };

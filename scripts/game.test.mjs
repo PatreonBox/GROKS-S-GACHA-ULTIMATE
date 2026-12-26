@@ -934,7 +934,7 @@ test('mine purchases keep machine and skill costs unchanged at the lower income 
  assert.equal(skill.wallet.coins,14.7);
  assert.deepEqual(quoteMachine({coins:350},'cursor',10),{count:10,cost:340,affordable:true});
  assert.deepEqual(quoteMachine({coins:350,mine:machine.wallet.mine},'cursor','max'),{count:9,cost:320,affordable:true});
- assert.deepEqual(mineMachines.map(({rate})=>rate),[.2,2.4,8.8,26,110,580,30000,220000].map(rate=>rate*(10/11)));
+ assert.deepEqual(mineMachines.map(({rate})=>rate),[.2,2.4,8.8,26,110,580,30000,220000,2100000].map(rate=>rate*(10/11)));
 });
 
 test('Mana Orb cubes require Level 8 and charge once across concurrent equips',async()=>{
@@ -1306,7 +1306,7 @@ test('mine milestones double at 20 and the extra branches have prerequisites',()
  assert.equal(mineMachineRate(mine,'mint'),19*26*(10/11));
  mine.machines.mint=20;
  assert.equal(mineMachineRate(mine,'mint'),20*26*2*(10/11));
- assert.equal(mineSkills.length,52);
+ assert.equal(mineSkills.length,58);
  assert.equal(mineSkills.filter(skill=>skill.gemCost>0).length,8);
  assert.equal(achievementById('mine-skills:5').goal,33);
  assert.equal(achievements.find(item=>item.id==='mine-skills').stages.at(-1).goal,mineSkills.length);
@@ -3915,15 +3915,36 @@ test('the starter tutorial grants one ten-pull gift and requires an actual Campa
  assert.equal(wallet.tutorial.phase,'tour');
  assert.equal(wallet.tutorial.step,0);
  const pendingXp=wallet.tutorial.pendingXp;
- for(let step=0;step<8;step++)wallet=(await command('tutorial.next',{step})).wallet;
+ for(let step=0;step<3;step++)wallet=(await command('tutorial.next',{step})).wallet;
+ assert.equal(wallet.playerXp,playerXpAt(3));
+ assert.equal(wallet.tutorial.pendingXp,Math.max(0,pendingXp+playerXpAt(1)-playerXpAt(3)));
+ assert.equal((await f.command(player,'tutorial.next',{step:3})).status,400);
+ await command('mine.tap',{count:3});
+ await command('tutorial.next',{step:3});
+ await command('tutorial.next',{step:4});
+ assert.equal((await f.command(player,'tutorial.next',{step:5})).status,400);
+ const pack=await command('pack.buy',{packId:'common',quantity:1});
+ assert.equal(pack.opening.coinCost,75);
+ assert.ok(pack.wallet.tutorial.packed);
+ const last=(await command('tutorial.next',{step:5})).wallet;
+ wallet=(await command('tutorial.next',{step:6})).wallet;
  assert.equal(wallet.tutorial.phase,'done');
- assert.equal(wallet.playerXp,playerXpAt(1)+pendingXp);
+ assert.equal(wallet.playerXp,last.playerXp+last.tutorial.pendingXp);
  assert.equal((await f.command(player,'tutorial.start',{})).status,400);
  const skip=await f.open('skip-tutorial-player');
  assert.equal((await f.command(skip,'tutorial.skip',{})).status,409);
  assert.equal((await f.command(skip,'disclaimer.confirm',{version:disclaimerVersion})).status,200);
  assert.equal((await f.command(skip,'tutorial.skip',{})).status,200);
- assert.equal((await f.wallet(skip)).tutorial.phase,'skipped');
+ const skipped=await f.wallet(skip);
+ assert.equal(skipped.tutorial.phase,'skipped');
+ assert.equal(skipped.demonKeys,initial.demonKeys+10);
+ await f.command(skip,'tutorial.skip');
+ assert.equal((await f.wallet(skip)).demonKeys,skipped.demonKeys);
+ const mid=await f.open('skip-during-tour');
+ f.store(mid.id,w=>{w.disclaimerVersion=disclaimerVersion;w.playerXp=playerXpAt(3);w.tutorial={phase:'tour',version:2,step:4,pendingXp:18}});
+ const before=await f.wallet(mid);
+ assert.equal((await f.command(mid,'tutorial.skip')).status,200);
+ assert.equal((await f.wallet(mid)).playerXp,before.playerXp+18);
 });
 
 test('campaign first clears and replays award different bounties once',async()=>{
@@ -5043,7 +5064,7 @@ test('Owner unlock commands apply only to the owner and do not duplicate achieve
  const {wallet:{trainingShop}}=await (await f.command(owner,'admin.training.unlock')).json();
  assert.deepEqual([trainingShop.hammer,trainingShop.undo,trainingShop.bigger,trainingShop.enabled,trainingShop.shieldOn],[2,2,1,true,true]);
  const unlock=await (await f.command(owner,'admin.mine.unlock')).json();
- assert.equal(unlock.result.total,52);
+ assert.equal(unlock.result.total,mineSkills.length);
  assert.ok(mineSkills.every(s=>unlock.wallet.mine.skills[s.id]));
  assert.equal((await (await f.command(owner,'admin.mine.unlock')).json()).result.unlocked,0);
  const beforeArmy=await f.wallet(owner);
@@ -5208,6 +5229,42 @@ test('Difficulty badges use seven goals and only unique cards from their own Car
  const completed=await f.wallet(player);
  assert.ok(completed.achievements[sixth.id]&&completed.achievements[seventh.id]);
  assert.equal(completed.achievementProgress.byDifficulty[difficulties.indexOf('Hard')],hard.length);
+});
+
+test('Full Insane Demon collections include the shared level after a save refresh and only pay once',async()=>{
+ const f=fixture(),player=await f.open(),rows=await pool('Insane Demon');
+ const badge=achievements.find(item=>item.discoveryDifficulty==='Insane Demon').stages.at(-1);
+ const index=difficulties.indexOf('Insane Demon');
+ const shared=rows.find(row=>Number(row[0])===78873287);
+ assert.ok(shared);
+ f.addCards(player.id,rows.filter(row=>row!==shared));
+ f.store(player.id,w=>{w.achievementProgress={version:12}});
+ const partial=await f.wallet(player);
+ assert.equal(partial.achievementProgress.byDifficulty[index],badge.goal-1);
+ assert.equal(partial.achievements[badge.id],undefined);
+ f.addCards(player.id,[shared]);
+ f.store(player.id,w=>{w.achievementProgress.version=12});
+ const complete=await f.wallet(player);
+ assert.equal(complete.achievementProgress.byDifficulty[index],badge.goal);
+ assert.equal(complete.achievementProgress.byDifficulty[index+1],1);
+ assert.ok(complete.achievements[badge.id]);
+ f.store(player.id,w=>{w.achievementProgress.version=12});
+ const again=await f.wallet(player);
+ assert.equal(again.demonKeys,complete.demonKeys);
+ assert.equal(again.playerXp,complete.playerXp);
+});
+
+test("Zoink's Furry unlocks at exactly 40 streams for saved mines",async()=>{
+ const f=fixture(),player=await f.open();
+ f.store(player.id,w=>{w.playerXp=playerXpAt(20);w.mine={machines:{stream:39},skills:{}};w.coins=1e14});
+ const buy=()=>f.command(player,'mine.machine',{id:'furry',mode:1});
+ assert.equal((await buy()).status,400);
+ f.store(player.id,w=>{w.mine.machines.stream=40});
+ assert.equal((await buy()).status,200);
+ const wallet=await f.wallet(player);
+ assert.equal(wallet.mine.machines.furry,1);
+ assert.equal(wallet.mine.machines.stream,40);
+ assert.ok(wallet.coins<1e14);
 });
 
 test('Small Mana achievement boosts carry across collections',()=>{
@@ -7725,8 +7782,8 @@ test('Level Difficulty resumes a v6 save with its queued drops, active boost, us
 
 test('Star Upgrades charge the same tenths singly or in bulk and preserve lifetime Stars',async()=>{
  const f=fixture(),player=await f.open();
- f.store(player.id,w=>{w.playerXp=playerXpAt(30);w.kingdom={stars:7500.1,earnedStars:7600}});
- for(const [key,cap,total] of [['starAttack',300,4000],['starHealth',400,3500]]){
+ f.store(player.id,w=>{w.playerXp=playerXpAt(30);w.kingdom={stars:30000.1,earnedStars:30100}});
+ for(const [key,cap,total] of [['starAttack',300,15000],['starHealth',400,15000]]){
   let prior=0,sum=0;
   for(let i=0;i<cap;i++){
    const cost=quoteUpgrade(key,i,total,1).cost;
@@ -7743,7 +7800,7 @@ test('Star Upgrades charge the same tenths singly or in bulk and preserve lifeti
  }
  const w=await f.wallet(player);
  assert.equal(w.kingdom.stars,.1);
- assert.equal(w.kingdom.earnedStars,7600);
+ assert.equal(w.kingdom.earnedStars,30100);
 });
 
 test('Pro draws cap at 200, charge 1000 keys once and support an affordable repeat',async()=>{

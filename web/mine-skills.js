@@ -119,6 +119,22 @@ const layers=[
    {gemCost:400,doubles:['stream']},'2× output from every Doggie’s Stream'),
   hit('crown','ovation','Standing Ovation',['dieset','simulcast'],24_000_000_000_000,['stream',120],
    {gemCost:600,tapRateBp:150,rate:420},'+1.5% of base machine output per tap and +420% machine income')
+ ],
+ [
+  hit('hand','pawclick','Paw Clicks','coldstart',9_000_000_000_000,['furry',1],
+   {tapRateBp:35},'Who needs a Sayo? +0.35% of base output per tap'),
+  make('ice','floof','Extra Floof',['simulcast','pawclick'],17_000_000_000_000,['furry',20],
+   {doubles:['furry']},'It’s a buff, I swear. 2× Zoink’s Furry output'),
+  run('orbs','chatspam','Chat Spam','ovation',28_000_000_000_000,['furry',40],
+   {doubles:['stream']},'Chat said fluke. 2× Doggie’s Stream output')
+ ],
+ [
+  hit('rocket','lastclick','Last Click','pawclick',39_000_000_000_000,['furry',60],
+   {tapRateBp:65},'Don’t die at 98. +0.65% of base output per tap'),
+  make('fire','noclip','No Pawclip',['floof','chatspam'],58_000_000_000_000,['furry',80],
+   {doubles:['furry']},'Handcam check passed. 2× Zoink’s Furry output'),
+  run('crown','heliopolis','Heliopolis',['lastclick','noclip'],90_000_000_000_000,['furry',120],
+   {rate:325,tapRateBp:75},'GG FIRST VICTOR! +325% machine income and +0.75% of base output per tap')
  ]
 ];
 
@@ -139,6 +155,8 @@ const positions={
  mintengine:[20,21.08,39,12.65], grandforge:[79,21.11,77,12.28],
  flywheel:[50,22.04,58,13.05], coldstart:[17,22.64,20,13.54], dieset:[82,22.65,87,13.73],
  simulcast:[30,23.98,39,14.48], ovation:[70,24.38,67,14.68],
+ pawclick:[16,25.47,18,15.66], floof:[48,26.06,44,16.15], chatspam:[83,25.95,83,16.02],
+ lastclick:[17,27.08,27,17.28], noclip:[69,27.56,66,17.51], heliopolis:[43,28.94,48,18.97],
 };
 export const mineSkills=layers.flat().map(skill=>{
  const [x,baseRow,wideX,wideRow]=positions[skill.id];

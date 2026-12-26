@@ -21,6 +21,7 @@ export const isGameOwner=()=>canAdmin;
 let banState=null;
 let notifications;
 let friends;
+export const openDuelFriends=()=>friends?.open('duel');
 let sandbox;
 let checkGameAccess;
 let enablePlaytime;

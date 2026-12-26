@@ -83,10 +83,8 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
     wallet=result.wallet;
     if(stamp===visit&&result.count)ticket=rewards.reserve('gems',result.gems);
     applyWallet(wallet);
-    if(ticket)rewards.launch(ticket,origin);
-    if(stamp===visit)announce(result.count
-     ?'Claimed '+gems(result.gems*10)+' '+(result.gems===1?'gem':'gems')+' from '+compactStat(result.count)+' '+(result.count===1?'level':'levels')
-     :'No gem rewards left to claim.');
+    if(ticket)rewards.launch(ticket,origin,{popup:true});
+    else if(stamp===visit&&!result.count)announce('All caught up!');
    }catch(e){if(ticket)rewards.settle(ticket);announce(e.message)}
    finally{busy=false;if(current===mode)await show(mode,wallet)}
   };
@@ -132,7 +130,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'" aria-label="'+label+'">'+faceIcon(diff)+
     '<span class="index-category-copy"><span>'+gdText(diff)+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
     '</span></span>'+(claimable?indexClaimBadge(claimable):'')+'</button>';
-  }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+gdText(d)+'</h3><p>'+compactStat(progress[t].discovered)+' / '+compactStat(pools[t].length)+' discovered</p><progress aria-label="'+d+' discoveries" value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+
+  }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+gdText(d)+'</h3><p>'+progress[t].discovered.toLocaleString('en-US')+' / '+pools[t].length.toLocaleString('en-US')+' discovered</p><progress aria-label="'+d+' discoveries" value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+
    (t?categoryPayout(t,progress[t].claimable):'')+'</div><div class="collection-tools"><input type="search" id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div></section>';
  }
  function vaultEntry(claimable){

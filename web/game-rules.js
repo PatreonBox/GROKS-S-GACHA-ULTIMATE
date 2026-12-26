@@ -4,7 +4,7 @@ import {earnGems} from './card-economy.js';
 import {orderLook} from './profile-cosmetics.js';
 import {beginPuzzle,finishPuzzle} from './puzzle-rules.js';
 import {creditArcadeKeys} from './arcade-keys.js';
-import {tutorialDraws,startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
+import {tutorialDraws,tutorialTaps,startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
 import {handleOwnedCopy} from './card-handling.js';
 import {anchorCopy,combatProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
 import {armyPrint,armyPrintIndex,squadFinishes,squadPrint} from './squad-print.js';
@@ -112,6 +112,8 @@ function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,pre
  const pull=rollPacks(pack,quantity,wallet,pools);
  changeCoins(wallet,-price);
  saveOpening(wallet,records,changes,{...pull,coinCost:price},now,mintSerial);
+ const lesson=wallet.tutorial;
+ if(lesson?.phase==='tour'&&lesson.version===2&&lesson.step===5)lesson.packed=true;
 }
 
 function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mintSerial){
@@ -263,6 +265,9 @@ const rules={
   }
   const gain=creditMineTaps(w,accepted);
   minePlayerXp(w,accepted,now);
+  const lesson=w.tutorial;
+  if(lesson?.phase==='tour'&&lesson.version===2&&lesson.step===3)
+   lesson.taps=Math.min(tutorialTaps,(lesson.taps||0)+accepted);
   return {gain,accepted,retryAfter};
  }},
  'mine.machine':{run:({w,args,now})=>{

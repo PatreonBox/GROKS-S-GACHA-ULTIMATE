@@ -103,8 +103,8 @@ export const upgradeVersion=1;
 export const upgrades={
  luck:{name:'Gacha Luck',max:luckCap/luckStep,price:10,total:15000},
  bonus:{name:'Extra Gacha Card',max:320,price:20,total:10000},
- starHealth:{name:'Card Health',max:400,price:1,total:3500,stars:true},
- starAttack:{name:'Card Attack',max:300,price:1,total:4000,stars:true},
+ starHealth:{name:'Card Health',max:400,price:1,total:15000,stars:true},
+ starAttack:{name:'Card Attack',max:300,price:1,total:15000,stars:true},
 };
 // Keep a running total in tenths so buying in batches never changes the price.
 const upgradeCosts=Object.fromEntries(Object.entries(upgrades).map(([key,{price,total,max}])=>{

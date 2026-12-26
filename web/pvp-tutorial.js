@@ -8,20 +8,22 @@ export const pvpTutorialGuide='pvp-first-battle';
 const lessons=[
  ['Target a rival and attack','Tap any rival card. The highlighted ally takes the turn and Attack adds 1 charge.'],
  ['Guard and charge','Guard shields the acting ally for 12% of its max HP and gives your team 2 charge. Watch the blue shield bar.'],
- ['Spend charge on a Signature','Choose a rival and use Signature. This move costs 2 charge. Extreme Demons earn Signature and Ultimate as their card level rises.'],
- ['Use the log and finish','Open Battle Log to review each move. Defeat the whole squad. Real matches give each player three minutes to make a move.']
+ ['Spend charge on a Signature','Choose a rival and use Signature. This move costs 2 charge. Extreme Demons earn Signature and Ultimate as their card level rises.']
 ];
 export function pvpLesson(match){
  if(match.winner!==null)return '';
- const step=Math.min(lessons.length-1,Math.floor(match.turns/2)),[title,text]=lessons[step];
- return '<aside class="pvp-tutorial-lesson"><div><small>'+gdText('Step '+(step+2)+' / 5')+'</small><strong>'+gdText(title)+'</strong><p>'+text+'</p></div>'+
+ const step=Math.floor(match.turns/2);
+ if(step>=lessons.length)return '<aside class="pvp-tutorial-lesson"><strong>'+gdText('Finish off the rivals!')+'</strong>'+
+  '<button type="button" class="outline" data-pvp="skip-tutorial">'+gdText('Skip tutorial')+'</button></aside>';
+ const [title,text]=lessons[step];
+ return '<aside class="pvp-tutorial-lesson"><div><small>'+gdText('Step '+(step+2)+' / 4')+'</small><strong>'+gdText(title)+'</strong><p>'+text+'</p></div>'+
   '<button type="button" class="outline" data-pvp="skip-tutorial">'+gdText('Skip tutorial')+'</button></aside>';
 }
 export function pvpTutorialIntro(){
  const dialog=document.createElement('dialog');
  dialog.className='battle-retreat tutorial-confirm pvp-tutorial-intro';
  dialog.setAttribute('aria-labelledby','pvp-tutorial-title');
- dialog.innerHTML='<p>'+ico('pvp')+' '+gdText('Step 1 / 5')+'</p><h2 id="pvp-tutorial-title">'+gdText('Learn PvP Arena')+'</h2>'+
+ dialog.innerHTML='<p>'+ico('pvp')+' '+gdText('Step 1 / 4')+'</p><h2 id="pvp-tutorial-title">'+gdText('Learn PvP Arena')+'</h2>'+
   '<p>Take turns against a training rival to learn targeting, charge, Guard, and Signature. This lesson is unranked. Real matches award Elo and placement progress.</p>'+
   '<div><button type="button" class="primary" data-start-pvp-tutorial autofocus>'+gdText('Start lesson')+'</button>'+
   '<button type="button" class="outline" data-skip-pvp-tutorial>'+gdText('Skip')+'</button></div>';

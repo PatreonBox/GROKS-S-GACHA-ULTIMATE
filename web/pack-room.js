@@ -420,6 +420,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(view==='shop'){
    sound.preparePackTear();
    if(options.pack)selected=packs.find(item=>item.id===options.pack)||selected;
+   if(wallet?.tutorial?.phase==='tour'&&wallet.tutorial.step===5){selected=packs[0];quantity=1}
    shop();
   }
   if(view==='mine'){coinMine.show(byId('arcBody'),wallet);if(wallet)coinMine.setCoins(displayedCoins,0,mineInitialized)}
@@ -542,7 +543,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    const next=maxed?'Max level':effectLabel(level+1);
    return '<article class="upgrade-card upgrade-'+key+' gd-reward-box" aria-labelledby="upgrade-'+key+'-title"><div class="upgrade-title">'+
     '<img src="'+icon+'" alt=""><div><h3 id="upgrade-'+key+'-title" tabindex="-1">'+gdText(item.name)+'</h3><small>'+
-    gdText('Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+gdText((stars?'+0.1%':'+0.25%')+' per level · '+exactAmount(item.total)+' '+currency+' total')+'</p>'+
+    gdText('Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+gdText(stars?'+0.1% per level':'+0.25% per level · '+exactAmount(item.total)+' '+currency+' total')+'</p>'+
     '<div class="up-effect"><div><small>'+gdText(stars?(key==='starHealth'?'Health bonus':'Attack bonus'):key==='luck'?'Luck bonus':'Extra card odds')+'</small><strong>'+gdText(effectLabel(level),'gold')+'</strong></div>'+
     '<div><small>'+gdText(maxed?'Status':'Next level')+'</small><strong>'+gdText(next)+'</strong></div></div>'+
     '<div class="xp-track upgrade-meter" role="progressbar" aria-label="'+item.name+' level" aria-valuenow="'+level+'" aria-valuemin="0" aria-valuemax="'+item.max+
@@ -642,6 +643,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   code.innerHTML='<form id="codeForm"><div class="code-head"><h2 id="codeTitle">'+gdText('Enter code')+'</h2>'+
    '<button class="iconbtn sheet-control" type="button" data-cancel aria-label="Close">'+ico('x')+'</button></div>'+
    '<label for="codeValue">'+gdText('Code')+'</label><input id="codeValue" required type="text" autocomplete="off" autocapitalize="off" maxlength="32">'+
+   (wallet?.tutorial?.phase==='tour'?'<p>Got a Discord code? Pop it in here! No code yet? Tap the X.</p>':'')+
    '<p id="codeFeedback" role="status"></p><button class="primary" type="submit">'+gdText('Redeem')+'</button></form>';
   if(!code.open)code.showModal();
   byId('codeValue').focus();

@@ -2,9 +2,17 @@
 export function movableTabs(nav,read,write,announce){
  const key='gdlb.main-tab-order',tabs=()=>Array.from(nav.querySelectorAll('button.tab'));
  const original=tabs(),saved=read(key,[]);
- if(Array.isArray(saved)){
+ // Reset the old phone layout once. Leave deliberate reorders intact.
+ const legacy='leaderboard,economy,battle,arcade,kingdom,gacha,trading,progression';
+ if(Array.isArray(saved)&&saved.join(',')===legacy&&!read(key+'.phone-v2',false)){
+  write(key,original.map(item=>item.dataset.tab));
+  write(key+'.phone-v2',true);
+ }else if(Array.isArray(saved)){
   const byId=new Map(original.map(el=>[el.dataset.tab,el]));
-  for(const id of new Set(saved)){const el=byId.get(id);if(el)nav.append(el)}
+  const order=[...new Set(saved)].filter(id=>byId.has(id));
+  // New tabs keep their natural slots even when an older order was saved.
+  let slot=0;
+  for(const item of original)nav.append(order.includes(item.dataset.tab)?byId.get(order[slot++]):item);
  }
  const hint='Hold and drag to reorder, or press Alt + an arrow key.';
  for(const item of original)item.setAttribute('aria-description',hint);
@@ -40,7 +48,7 @@ export function movableTabs(nav,read,write,announce){
    drag.active=true;
    nav.classList.add('sorting-tabs');item.classList.add('moving-tab');
    if(nav.isConnected&&e.pointerId>=0)try{nav.setPointerCapture(e.pointerId)}catch{}
-  },340);
+  },e.pointerType==='touch'?550:340);
  });
  window.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;

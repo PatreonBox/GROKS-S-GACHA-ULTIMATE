@@ -16,7 +16,7 @@ const pvpSignatureSplash=new Map([[bloopId,.24],[86407629,.28]]);
 const duelEffects=new Set(['hit','mark','weak','strip','heal','mend','drain','shield','steal','purge','fury','charge']);
 const sweepTargets=new Set(['allOthers','allEnemies','neighbors','markedOthers','shieldedOthers','weakOthers']);
 export const fixedDuelMovesVersion=3;
-export const duelStatsVersion=6;
+export const duelStatsVersion=7;
 const routineVersion=6;
 export function arenaCard(row,training,loan=false,finish,condition){
  const stats=statsFor(row,training,undefined,finish,condition),kit=arenaSkillsFor(row);
@@ -26,8 +26,7 @@ export function arenaCard(row,training,loan=false,finish,condition){
   basic:kit.basicName,special:kit.signatureName,school:kit.signature,
   basicSchool:kit.basic,basicArt:kit.basicArt,signatureArt:kit.signatureArt};
 }
-// Arena uses its own scale. Preserve training and finish growth without importing
-// the campaign's multi-order-of-magnitude gap into a four-seat duel.
+// Roles describe a moveset. All modes use the same trained card stats.
 export function arenaRole(row){
  const id=row[0]??row.id;
  if(id===142896409)return 'Burst';
@@ -40,13 +39,8 @@ export function arenaRole(row){
  if(['shatter','vortex'].includes(kit.basic)||fx.some(([t])=>t==='lock'||t==='strip'))return 'Breaker';
  return 'Burst';
 }
-const profiles={Tank:[1.19,.84],Area:[1,.94],Support:[1.06,.91],Breaker:[1.04,.98],Burst:[.91,1.12]};
 export function arenaStats(row,stats){
- const role=arenaRole(row),[health,offense]=profiles[role];
- const scale=n=>1+.018*clamp(Math.log2(Math.max(1,n)),0,25);
- const maxHp=Math.round(9500*scale(stats.maxHp/300)*health);
- const attack=Math.round(2620*scale(stats.attack/100)*offense);
- return {...stats,role,maxHp,hp:maxHp,attack};
+ return {...stats,hp:stats.maxHp,role:arenaRole(row)};
 }
 export function arenaBuild(row,...args){return arenaStats(row,arenaCard(row,...args))}
 export const arenaPower=card=>card.maxHp+3*card.attack;

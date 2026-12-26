@@ -382,10 +382,13 @@
  .pvp-rank-table td:nth-child(2),.pvp-rank-table tbody th{white-space:normal}
 }
 
-.duel-room{margin:12px auto;padding:clamp(10px,2vw,22px);background:linear-gradient(#174d85,#102959);border:2px solid #81eaff;border-radius:16px;box-shadow:0 3px 0 #030b26,inset 0 0 0 3px #071c41;color:white;text-align:center;width:min(96%,650px);box-sizing:border-box}
+.duel-room{margin:12px auto;padding:clamp(10px,2vw,22px);background:linear-gradient(#174d85,#102959);border:2px solid #81eaff;border-radius:16px;box-shadow:0 3px 0 #030b26,inset 0 0 0 3px #071c41;color:white;text-align:center;width:100%;box-sizing:border-box}
 .room-code{color:#ffe357;font-weight:900}
 .duel-room .room-code{display:block;font:900 clamp(26px,6vw,40px) monospace;letter-spacing:.18em;user-select:all}
-.duel-room button{margin:5px;min-height:44px;touch-action:manipulation}
+.duel-ready{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 4px 4px}
+.duel-room .room-teams{gap:clamp(6px,2vw,22px);font-size:clamp(16px,1.6vw,22px)}
+.duel-team p{display:grid;align-content:center;min-height:4em;margin:8px 0 0;background:#06143477;border:1px solid #729ccd80;border-radius:6px;padding:6px}
+.duel-room button{margin:0;min-height:54px;touch-action:manipulation}
 .duel-room button{min-width:0;max-width:100%;padding-inline:12px}
 .room-teams{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
 .duel-team{background:#081633ab;padding:10px;border-radius:9px;min-width:0;overflow-wrap:anywhere}

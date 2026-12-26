@@ -13,11 +13,11 @@ import {remixes} from './remixes.js';
 import {tidalVideoId} from './tidal-video-rules.js';
 import {difficulties} from './drop-access.js';
 import {seriesData} from './army-series-data.js';
-import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
+import {discoveryTotals,collectibleTotal,discoveryExtras} from './data/discovery-index.js';
 import {noLiferAchievement,playtimeGoalMs} from './playtime-rules.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
-export const achievementVersion=12;
+export const achievementVersion=13;
 const medalMaterials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
 export const achievementMaterial=(stage,total)=>medalMaterials[Math.max(0,5-total)+stage-1];
 export const achievementChallenge=stage=>stage.challenge??stage.difficulty;
@@ -72,7 +72,7 @@ const achievementsForCards=firstCards.map(([face,difficulty,name,color,first,sec
  const ranks=[first,second,third,'Insane','Demon','Demon','Demon'];
  const badge=achievement({id,group:'Cards',name,color,stat:'card'+i,icon:'/assets/faces/'+face+'.webp',href:'#gacha/index'},
   i<6?'mine':'battle',goals.map((goal,index)=>[goal,ranks[index]]),(goal,index)=>
-   'Discover '+n(goal)+' different '+difficulty+' cards'+
+   'Discover '+goal.toLocaleString('en-US')+' different '+difficulty+' cards'+
    (index===5?' (80% of this difficulty’s Card Index).':index===6?' (100% of this difficulty’s Card Index).':'.'));
  badge.stages=badge.stages.map((stage,index)=>({...stage,id:id+':discovery:'+(index+1),challenge:discoveryChallenges[difficulty][index],
   ...(index<3?{previousReward:index===0?id:id+':'+(index+1)}:{})}));
@@ -175,7 +175,7 @@ export const achievements=[
   ['orb','Last Light',80,'Win','Orb Roulette matches','/arcade-art/custom/gravJumpRing_01.png'],
   ['guess','Master Sleuth',75,'Solve','secret levels in Harder or Easier','/arcade-art/custom/GJ_sMagicIcon.png'],
   ['krillion','Sky High',100,'Win','GDKrillion matches with a positive score','/arcade-art/collectibles/GJ_starsIcon_001.png'],
-  ['words','Photo Finish',60,'Win','Word Races with at least one solve','/arcade-art/room/GJ_timeIcon.png'],
+  ['words','Photo Finish',60,'Win','multiplayer Word Races outright. Solve at least one word in each win','/arcade-art/room/GJ_timeIcon.png'],
   ['wordle','Letter Perfect',180,'Solve','Geometry Wordle puzzles','/arcade-art/custom/secretCoin_01.png'],
   ['minesweeper','Safe Passage',200,'Clear','Minesweeper boards','/arcade-art/custom/lavaShardSmall.png'],
   ['nonogram','Pixel Architect',150,'Solve','Nonogram boards','/arcade-art/custom/shard0201ShardSmall.png']
@@ -326,7 +326,11 @@ function updateCollection(state,records,discoveryDifficulties){
   if(!Array.isArray(card?.row))continue;
   const tier=discoveryDifficulties.get(card.id);
   unique++;
-  if(tier!==undefined){indexed++;if(tier<byDifficulty.length)byDifficulty[tier]++;}
+  if(tier!==undefined){
+   indexed++;
+   if(tier<byDifficulty.length)byDifficulty[tier]++;
+   for(const other of discoveryExtras[card.id]||[])if(other!==tier&&other<byDifficulty.length)byDifficulty[other]++;
+  }
   const rank=card.row[10];
   if(tier===extremeTier&&Number.isSafeInteger(rank)&&rank>0){
    if(rank<=100)extremeTop100++;

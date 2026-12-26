@@ -30,8 +30,9 @@ const reducedMotion=()=>(lowDetail()||matchMedia('(prefers-reduced-motion: reduc
 
 function machineCard(machine){
  return '<article class="mine-machine" hidden data-machine="'+machine.id+'" style="--machine:'+machine.color+'">'+
-  '<div class="mine-machine-head"><i><img src="'+machine.art+'" alt=""></i><b data-owned>0</b></div>'+
-  '<div class="mine-secret"><strong>'+gdText('???')+'</strong><small></small></div><h3>'+gdText(machine.name)+'</h3><p>'+machine.action+'</p><strong data-output></strong>'+
+  '<div class="mine-machine-head"><i><img src="'+machine.art+'" alt=""></i><b data-owned>0</b>'+
+  '<button type="button" class="machine-info" data-machine-info="'+machine.id+'" aria-label="About '+machine.name+'" aria-haspopup="dialog">'+ico('info')+'</button></div>'+
+  '<div class="mine-secret"><strong>'+gdText('???')+'</strong><small></small></div><h3>'+gdText(machine.name)+'</h3><strong data-output></strong>'+
   '<div class="mine-machine-milestone"><small data-milestone></small><progress max="1" value="0" aria-label="'+machine.name+' output milestone"></progress></div>'+
   '<button type="button" class="primary sheet-control gd-sprite-button" data-buy-machine="'+machine.id+'" disabled></button></article>';
 }
@@ -109,7 +110,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  const active=()=>root?.isConnected;
  function paintUnlock(){
   const unlock=mineUnlockProgress(wallet.mine);
-  const unknown=unlock&&(!unlock.ready||coins<unlock.cost);
+  const unknown=unlock&&(!unlock.ready||unlock.machine.id!=='furry'&&coins<unlock.cost);
   view.nextArt.classList.toggle('mine-silhouette',!!unknown);
   if(view.nextArt.dataset.machine!==(unlock?.machine.id||'')){
    view.nextArt.dataset.machine=unlock?.machine.id||'';
@@ -429,6 +430,24 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   }catch(error){announce(error.message)}
   finally{purchased=false;buying=false;paintPurchases()}
  }
+ function showMachine(machine){
+  if(!machine||!wallet||view.stats?.open)return;
+  const {mine}=wallet,count=machineOwned(mine,machine.id);
+  const next=mineMilestoneProgress(count),rate=contribution(mine,machine.id,mineWalletRate(wallet));
+  const panel=view.stats=document.createElement('dialog');
+  panel.className='training-store mine-stats machine-sheet';
+  panel.setAttribute('aria-label',machine.name);
+  panel.innerHTML='<section class="gd-list-board"><header><h2>'+gdText(machine.name,'gold')+'</h2>'+
+   '<button type="button" class="outline" aria-label="Close">'+ico('exit')+'</button></header>'+
+   '<div class="machine-summary"><img src="'+machine.art+'" alt=""><p>'+machine.action+'</p></div>'+
+   '<dl><div><dt>Base per machine</dt><dd>'+rateLabel(machine.rate)+' coins/s</dd></div>'+
+   '<div><dt>'+count+' owned</dt><dd>'+rateLabel(rate)+' coins/s</dd></div>'+
+   (next?'<div><dt>At '+next.target+' owned</dt><dd>+'+ratePrecision.format((next.bonus-1)*100)+'% base output</dd></div>':'')+
+   '</dl></section>';
+  document.body.append(panel);
+  panel.querySelector('button').onclick=()=>panel.close();
+  panel.onclose=()=>panel.remove();panel.showModal();
+ }
  function showStats(){
   if(!wallet||view.stats?.open)return;
   const panel=view.stats=document.createElement('dialog');
@@ -496,7 +515,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    nextArt:by('[data-mine-next-art]'),nextName:by('[data-mine-next-name]'),nextDetail:by('[data-mine-next-detail]'),nextProgress:by('.mine-unlock progress'),
    machines:mineMachines.map(machine=>{
     const element=by('[data-machine="'+machine.id+'"]'),item=selector=>element.querySelector(selector);
-    return {machine,element,button:item('button'),owned:item('[data-owned]'),output:item('[data-output]'),milestone:item('[data-milestone]'),progress:item('progress')};
+    return {machine,element,button:item('[data-buy-machine]'),owned:item('[data-owned]'),output:item('[data-output]'),milestone:item('[data-milestone]'),progress:item('progress')};
    }),
    map:by('.mine-map'),nodeLayer:by('.mine-nodes'),branches:by('.mine-map canvas'),
    inspector:by('.mine-inspector'),skillArt:by('.mine-inspector .mine-inspector-art'),skillName:by('.mine-inspector h3'),
@@ -527,6 +546,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    if(button.id==='mineHit'){tapCoin(event,button);return}
    if(button.id==='codeEntry'){onCode();return}
    const data=button.dataset;
+   if(data.machineInfo){showMachine(mineMachines.find(m=>m.id===data.machineInfo));return}
    if('mineStats'in data){showStats();return}
    if('invest'in data){view.market=openInvest(applyWallet,sound);return}
    if('investSkill'in data){

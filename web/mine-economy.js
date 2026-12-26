@@ -31,14 +31,15 @@ export const mineVersion=mine=>mine?.productionVersion||1;
 const minePrice=base=>Math.ceil(coinPrice(base)*13/10);
 
 export const mineMachines=[
- {id:'cursor',name:'Auto Cursor',price:1.5,rate:.05,xp:2,color:'#8deef1',art:mineIcon('hand'),action:'Adds about 0.09 coins per tap for every 4 owned, up to 80.'},
- {id:'press',name:'Saw Press',plural:'Saw Presses',price:14,rate:.6,xp:4,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'Cuts and stamps fresh coins.',after:12},
- {id:'spider',name:'Spider Grab',price:72,rate:2.2,xp:6,color:'#d5aaff',art:'/card-art/backs/spider.webp',action:'Moves coins from the press into your tray.',after:10},
- {id:'mint',name:'Shopkeeper',price:280,rate:6.5,xp:8,color:'#ff9faf',art:mineIcon('shopkeeper'),action:'Sells coins and unlocks mint upgrades.',after:10},
- {id:'scratch',name:'Scratch',plural:'Scratch units',price:1650,rate:27.5,xp:10,color:'#7fe3dd',art:scratchArt,action:'Polishes loose metal into coins for the shop.',after:12},
- {id:'reactor',name:'Crystal Reactor',price:10500,rate:145,xp:14,color:'#7cf5c3',art:mineIcon('crystal'),action:'Powers advanced tapping and automation.',after:12},
- {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:7500,xp:20,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints large batches and opens the late skill rows.',after:14},
- {id:'stream',name:"Doggie's Stream",plural:"Doggie's Streams",price:8_800_000,rate:55_000,xp:26,color:'#ffaa77',art:'/assets/mine/doggie.webp',action:'Broadcasts demon clears into coins. Every 20 streams boosts production.',after:55}
+ {id:'cursor',name:'Auto Cursor',price:1.5,rate:.05,xp:2,color:'#8deef1',art:mineIcon('hand'),action:'The only auto clicker allowed here. Every 4 add about 0.09 coins per tap, up to 80.'},
+ {id:'press',name:'Saw Press',plural:'Saw Presses',price:14,rate:.6,xp:4,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'That saw hitbox finally did something useful. Stamps coins nonstop.',after:12},
+ {id:'spider',name:'Spider Grab',price:72,rate:2.2,xp:6,color:'#d5aaff',art:'/card-art/backs/spider.webp',action:'One click, straight to the ceiling. Grabs coins on both sides.',after:10},
+ {id:'mint',name:'Shopkeeper',price:280,rate:6.5,xp:8,color:'#ff9faf',art:mineIcon('shopkeeper'),action:'He still wants 500 diamonds. At least he pays you coins now.',after:10},
+ {id:'scratch',name:'Scratch',plural:'Scratch units',price:1650,rate:27.5,xp:10,color:'#7fe3dd',art:scratchArt,action:'You found the secret shop! Scratch makes coins while you’re out.',after:12},
+ {id:'reactor',name:'Crystal Reactor',price:10500,rate:145,xp:14,color:'#7cf5c3',art:mineIcon('crystal'),action:'All those blue orbs and you still missed the timing. Powers your tap upgrades.',after:12},
+ {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:7500,xp:20,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Melts your 99% fails into coins. Unlocks late mine skills.',after:14},
+ {id:'stream',name:"Doggie's Stream",plural:"Doggie's Streams",price:8_800_000,rate:55_000,xp:26,color:'#ffaa77',art:'/assets/mine/doggie.webp',action:'One more attempt, chat. Earns coins live and unlocks Zoink’s Furry at 40.',after:55},
+ {id:'furry',name:"Zoink's Furry",plural:"Zoink's Furries",price:1_600_000_000,rate:525_000,xp:32,color:'#92ccff',art:'/assets/mine/zoinks-furry.webp',action:'Heliopolis in paws? Chat is losing it. Earns coins every second, even AFK.',after:40}
 ].map(machine=>({...machine,legacyRate:machine.rate,rate:machine.rate*machineOutputMultiplier*mineIncomeRatio}));
 
 // Finish an interval that began on the previous balance at its original rates.
@@ -189,6 +190,13 @@ export function mineState(wallet,now){
 }
 
 function machinePriceAt(machine,owned){
+ // Start close to the price of stream #41. Taper at milestones to keep
+ // the last 200 purchases within reach of a capped mine.
+ if(machine.id==='furry'){
+  const first=Math.min(40,owned),middle=Math.min(80,owned-first);
+  const growth=1.085**first*1.029**middle*1.006**(owned-first-middle);
+  return machinePriceMultiplier*minePrice(Math.ceil(machine.price*growth));
+ }
  const early=Math.min(owned,latePriceStarts),late=Math.max(0,owned-latePriceStarts);
  const transition=Math.min(late,latePriceTransition);
  // Keep the first 200 legacy prices untouched, easing into 0.6% growth for the long final stretch.
@@ -249,7 +257,7 @@ export function mineDiscovery(wallet){
   const {id}=machine,owned=machineOwned(mine,id),cost=machinePriceAt(machine,0);
   const parent=byId.get(id).parent;
   const progress=parent?machineOwned(mine,parent.id)/machine.after:1;
-  const known=!!owned||progress>=1&&coins>=cost;
+  const known=!!owned||progress>=1&&(machine.id==='furry'||coins>=cost);
   if(known)last=i;
   return {known,cost,near:!known&&progress>=.8&&coins>=cost*.8};
  });

@@ -235,12 +235,12 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
  const camera={flat:true};
  let displayed,latest,settings,stopPlayback,outcomeSounded,rankUpDialog,lastRankUpMatch=rankUpSeen();
  const pointer=createTutorialPointer();
- let tutorialTargeted=false,tutorialLogSeen=false,pointerFrame=0;
+ let tutorialTargeted=false,pointerFrame=0;
  function paintPointer(scroll=false){
   if(!dialog.open||!displayed?.tutorial||displayed.winner!==null||stopPlayback||settings.pending){pointer.hide();return}
   const step=Math.floor(displayed.turns/2),host=log.open?log:dialog;
   const selector=log.open?'button[type=submit]':step===0&&!tutorialTargeted?'[data-target]:enabled':
-   step===1?'[data-pvp=guard]':step===2?'[data-pvp=signature]':step>=3&&!tutorialLogSeen?'[data-pvp-log]':'[data-pvp=strike]';
+   step===1?'[data-pvp=guard]':step===2?'[data-pvp=signature]':'[data-pvp=strike]';
   pointer.update(host.querySelector(selector),host,{scroll});
  }
  function queuePointer(){
@@ -323,7 +323,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   if(event.target.closest('[data-pvp-audio]')){sound.toggle?.();paintAudio();}
   if(event.target.closest('[data-target]:enabled'))tutorialTargeted=true;
   if(event.target.closest('[data-pvp-log]')&&!log.open){
-   log.showModal();tutorialLogSeen=true;paintPointer();
+   log.showModal();paintPointer();
   }
  });
  log.addEventListener('close',()=>paintPointer(true));
@@ -345,7 +345,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    latest=match;settings=options;
    if(displayed?.id!==match.id){
     stopPlayback?.();stopPlayback=null;
-    tutorialTargeted=false;tutorialLogSeen=false;
+    tutorialTargeted=false;
     displayed=match;outcomeSounded=match.winner!==null;paint(displayed,null,true);
    }else if(!stopPlayback)advance();
   },

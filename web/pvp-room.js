@@ -4,7 +4,7 @@ import {tutorialRetreatMessage} from './tutorial-rules.js';
 import {newPvpTutorial,pvpTutorialGuide,pvpTutorialIntro,pvpTutorialMove} from './pvp-tutorial.js';
 import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
-import {arenaRequest,onOtherTab,broadcastArenaState} from './game-client.js';
+import {openDuelFriends,arenaRequest,onOtherTab,broadcastArenaState} from './game-client.js';
 import {seasonStatus} from './arena-season.js';
 import {arenaRank,arenaRanks,eloCap,placementCount,trophyIcon} from './pvp-ranks.js';
 import {battleNavigation} from './battle-navigation.js';
@@ -52,18 +52,18 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    const member=members.find(m=>m.seat===i+j*2);
    return member?`<p>${enc(member.alias)}${member===me?' (you)':''}<small>${member.ready?'Ready':'Waiting'}</small></p>`:'<p>Open seat</p>';
   }).join('')}</div>`).join('');
-  return `<section class="duel-room"><h2>${gdText(rematch?'Rematch':size===4?'Team battle':'Private duel','gold')}</h2>
-   ${rematch?'<p>Waiting for the same players</p>':'<p>Share your room code</p><strong class="room-code">'+enc(code)+'</strong>'}
+  return `<section class="duel-room"><h2>${gdText(rematch?'Rematch':size===4?'2v2 Team battle':'Private duel','gold')}</h2>
+   ${rematch?'<p>Waiting for the same players</p>':'<p>Share this code with your friends</p><strong class="room-code">'+enc(code)+'</strong>'}
    <div class="room-teams" aria-live="polite">${teams}</div>
    <p>${size===4?'Play your first two cards. Teammates alternate as their cards act and share charge.':'Bring your four equipped cards.'} Everyone must be ready. No Elo changes.</p>
-   ${action('room-ready',gdText(me.ready?'Unready':'Ready'),!me.ready)}${action('room-leave',gdText('Leave room'))}</section>`;
+   <div class="duel-ready">${action('room-ready',gdText(me.ready?'Unready':'Ready'),!me.ready)}${action('room-leave',gdText('Leave room'))}</div></section>`;
  }
  function privateButtons(){
   return `<details class="duel-options"><summary class="outline">${ico('roomSeats')}${gdText('Play with friends')}<b>1v1 / 2v2</b>${ico('down')}</summary>
     <div class="duel-setup">
-    <p>Unrated. In 2v2, each player brings their first two cards.</p>
-    <div class="duel-host">${action('duel',gdText('Host 1v1'))}${action('teams',gdText('Host 2v2'))}</div>
-    <div class="room-join"><input aria-label="Room code" data-room-code maxlength="6" placeholder="Code" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go">
+    <p>1v1 a friend or create a 2v2 room. Both are unranked.</p>
+    <div class="duel-host">${action('duel',ico('players')+gdText('1v1 Friends'))}${action('teams',ico('roomSeats')+gdText('Create 2v2'))}</div>
+    <div class="room-join"><input aria-label="Room code" data-room-code maxlength="6" placeholder="Room code" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go">
     <select data-room-side aria-label="Team"><option value="-1">Any team</option><option value="0">Cyan</option><option value="1">Gold</option></select>
     ${action('room-enter',gdText('Join'),true)}</div><small role="status" class="duel-error"></small></div></details>`;
  }
@@ -232,7 +232,11 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   if(button.hasAttribute('data-target')){target=Number(button.dataset.target);draw();return;}
   const cmd=button.dataset.pvp,m=data?.match;
   if(!cmd)return;
-  if(cmd==='duel'||cmd==='teams')return refresh({action:'room-create',size:cmd==='teams'?4:2});
+  if(cmd==='duel'){
+   if(!openDuelFriends()){message='Sign in to challenge a friend.';draw()}
+   return;
+  }
+  if(cmd==='teams')return refresh({action:'room-create',size:4});
   if(cmd==='room-enter')return refresh({action:cmd,code:root.querySelector('[data-room-code]').value,team:Number(root.querySelector('[data-room-side]').value)});
   if(cmd==='room-ready'||cmd==='room-leave'){
    const r=data.room;return refresh({action:cmd,code:r.code,ready:!r.members.find(m=>m.seat===r.seat).ready});

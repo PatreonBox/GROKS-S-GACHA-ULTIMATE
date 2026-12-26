@@ -111,3 +111,8 @@ body dialog .emoji-grid button{display:flex;align-items:center;justify-content:c
 body dialog .emoji-panel[data-compact=true] .emoji-grid button{justify-content:flex-start;gap:9px}
 .emoji-grid span{font:600 15px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body dialog .emoji-grid button:is([aria-selected=true],:hover,:focus-visible){background:#225387}
+
+.duel-friends .social-person{min-height:52px;padding:5px 9px;gap:10px;border-radius:5px}
+.duel-friends .social-person:not(:disabled):is(:hover,:focus-visible){background:#ffda621c}
+.duel-friends .social-person:disabled{opacity:.68;cursor:default}
+.duel-friends .social-person>b{margin-left:auto;flex:none}

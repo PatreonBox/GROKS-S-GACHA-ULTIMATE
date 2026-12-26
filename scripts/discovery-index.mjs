@@ -17,9 +17,14 @@ export async function prepareDiscoveryIndex(root){
  const ids=lists.map(rows=>new Set(rows.map(([id])=>id)));
  const totals=Object.fromEntries(difficulties.map((difficulty,tier)=>[difficulty,ids[tier].size]));
  const entries=ids.flatMap((levels,tier)=>Array.from(levels,id=>[id,tier])).sort(([a],[b])=>a-b);
+ // A rerated level can still appear in several live index tabs. Keep the
+ // primary tier for rank checks and track the other tabs for badge credit.
+ const primary=new Map(entries),extras={};
+ for(const [id,tier] of entries)if(tier!==primary.get(id))(extras[id]??=[]).push(tier);
  const index=JSON.stringify(entries);
  const fingerprint=createHash('sha256').update(index).digest('hex').slice(0,16);
- writeFileSync(new URL('web/data/discovery-index.js',root),'export const discoveryTotals='+JSON.stringify(totals)+';\nexport const collectibleTotal='+new Map(entries).size+
+ writeFileSync(new URL('web/data/discovery-index.js',root),'export const discoveryTotals='+JSON.stringify(totals)+';\nexport const collectibleTotal='+primary.size+
+  ';\nexport const discoveryExtras='+JSON.stringify(extras)+
   ';\n');
  mkdirSync(new URL('dist/',root),{recursive:true});
  writeFileSync(new URL('dist/discovery-index.mjs',root),

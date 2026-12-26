@@ -1,4 +1,5 @@
 import {studio} from './plaza-store.js';
+import {ico} from '../icons.js';
 import {gdText} from '../gd-text.js';
 import {byId,catalog,grades,prices,stock,weights,duration} from './catalog.js';
 import {art} from './icons.js';
@@ -28,13 +29,13 @@ function tick(){
  const key=list.map(b=>b.id+b.until).join(',');
  if(key!==previous){
   previous=key;
-  tray.innerHTML=list.map(b=>{
+  tray.querySelector('.boost-list').innerHTML=list.map(b=>{
    const t=byId[b.id];return `<span title="${t.name} · ${t.label}">${badge(t)}<span>${t.label}<time data-until="${b.until}"></time></span></span>`;
   }).join('');
   tray.hidden=!list.length;
   window.dispatchEvent(new CustomEvent('v13:buffs',{detail:snapshot}));
  }
- for(const el of document.querySelectorAll('[data-until]')){
+ for(const el of document.querySelectorAll('.v13-timers [data-until],.v13-line [data-until]')){
   const v=ticking(+el.dataset.until);if(el.textContent!==v)el.textContent=v;
  }
 }
@@ -172,7 +173,29 @@ export function installPortal(){
  }
  {
   tray=document.createElement('aside');tray.className='v13-timers';tray.hidden=true;tray.setAttribute('aria-label','Active boosts');
-  document.body.append(tray);
+  tray.innerHTML='<button type="button" aria-controls="activeBoosts">'+ico('right')+'</button><div class="boost-list" id="activeBoosts"></div>';
+  const toggle=tray.querySelector('button'),list=tray.querySelector('.boost-list');
+  let collapsed=false,kingdom=false,shownInKingdom=false;
+  try{collapsed=localStorage.getItem('gdk.hide-boosts')==='1'}catch{}
+  function syncTray(){
+   const next=location.hash.split('/')[0]==='#kingdom';
+   if(kingdom!==next){kingdom=next;shownInKingdom=false}
+   list.hidden=kingdom?!shownInKingdom:collapsed;
+   toggle.setAttribute('aria-expanded',String(!list.hidden));
+   toggle.setAttribute('aria-label',list.hidden?'Show power-ups':'Hide power-ups');
+   toggle.title=toggle.getAttribute('aria-label');
+  }
+  toggle.onclick=()=>{
+   if(kingdom)shownInKingdom=!shownInKingdom;
+   else{
+    collapsed=!collapsed;
+    try{localStorage.setItem('gdk.hide-boosts',collapsed?'1':'0')}catch{}
+   }
+   syncTray();
+  };
+  window.addEventListener('hashchange',syncTray);
+  document.addEventListener('gdk-section',syncTray);
+  syncTray();document.body.append(tray);
  }
  document.addEventListener('close',e=>{if(e.target.matches?.('.pz-screen,#gameCommunity'))void refresh()},true);
  window.addEventListener('storage',e=>{if(e.key==='gdk-v13-epoch')void refresh()});

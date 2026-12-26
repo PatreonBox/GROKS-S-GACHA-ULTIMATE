@@ -69,6 +69,7 @@ export function arcadeFeatured(game,difficulty,wallet){
   <button class="outline" data-krillion="host" data-fun-kind="words">${ico('hostRoom')}${gdText('Host race')}</button>
   <button class="outline" data-krillion="join" data-fun-kind="words">${ico('slidePause')}${gdText('Join or matchmaking')}</button>
   <button class="outline" data-krillion="watch" data-fun-kind="words">${ico('search')}${gdText('Spectate')}</button></div>
+  <p class="mini-reward-window">Photo Finish · Win 3 multiplayer races outright. Solve a word in each win.</p>
   <p class="mini-reward-window">${ico('demonKey')}${arcadeKeysLeft(wallet,'wordle')} / 10 Demon Keys left today · ${keyTimer()}</p></div>`;
  return '<div class="arcade-featured" data-feature="'+game.id+'"><div class="remix-preview arcade-featured-art">'+gameArt(game)+
   '<div class="remix-poster-copy"><small>'+game.mode+'</small><h2>'+gdText(title,'gold')+'</h2><p>'+description+'</p></div></div>'+

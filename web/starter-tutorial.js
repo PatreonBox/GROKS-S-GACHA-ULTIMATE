@@ -1,22 +1,15 @@
+import {packs} from './pack-engine.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
-import {tutorialEligible} from './tutorial-rules.js';
+import {tutorialEligible,tutorialTaps,tutorialTourLength,tourStep} from './tutorial-rules.js';
 import {createTutorialPointer} from './tutorial-pointer.js';
 
 const shown=(selector,within=document)=>selector&&[...within.querySelectorAll(selector)].find(element=>element.getClientRects().length>0);
 const gacha='.tab[data-tab="gacha"]',battleTab='.tab[data-tab="battle"]';
 const enemy='#battleRoom [data-team="enemies"] button[data-unit]:enabled';
 const claimAll='button[data-claim="all"]:enabled';
-const tour=[
- ['Level 1','Battles and chests earn XP.'],
- ['My Cards','Tap a card to see its moves.','[data-gacha-tab="collection"]','gacha/collection'],
- ['History','Revisit your past draws here.','[data-gacha-tab="history"]','gacha/history'],
- ['Card Index','Discover new cards to earn gems.','[data-gacha-tab="index"]','gacha/index'],
- ['Progression','Reach Level 8 to unlock the Arena.','#progressionTab','progression'],
- ['Menu','Find level lists and rankings here.','#mainMenuTab','menu'],
- ['Your profile','Show off your rank, badges and cards.','#openPlayerProfile','playerProfile'],
- ['Settings','Change your music and privacy here.','#openPlayerSettings','playerSettings']
-];
+const economy='.tab[data-tab="economy"]';
+const common=packs.find(pack=>pack.id==='common');
 
 export function confirmTutorialSkip(){
  return new Promise(resolve=>{
@@ -42,7 +35,7 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
  document.body.append(shade,panel);
  let wallet=initial,enabled=false,frame=0,seenBattle,focusTarget,pending=false,lastKey='',currentStep;
  let lastWarning=-Infinity;
- let minimized=false,targetPicked=false,logOpened=false,seekTarget=false,reward=false;
+ let minimized=false,targetPicked=false,sawCodes=false,seekTarget=false,reward=false;
  const fresh=tutorialEligible(initial);
  let route=fresh?'menu':location.hash.slice(1);
  function active(){
@@ -58,7 +51,7 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
   const now=performance.now();
   if(now-lastWarning<550)return;
   lastWarning=now;
-  announce('Finish the tutorial first!');
+  announce('Follow the arrow or tap Skip to play on your own.');
   sound.playGameReady('buildError',{level:.65,recordedOnly:true});
  }
  function acceptRoute(next){
@@ -71,8 +64,13 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
   }
   if(['squad','battle'].includes(phase)){allowed.add('battle');allowed.add('battle/campaign')}
   if(phase==='tour'){
-   if(state.step>=1&&state.step<=3)allowed.add('gacha');
-   if(state.step>=1&&state.step<=5)allowed.add(tour[state.step][3]);
+   const step=tourStep(state);
+   if([1,2,5].includes(step))allowed.add('gacha');
+   if(step===1)allowed.add('gacha/collection');
+   if(step===2)allowed.add('gacha/index');
+   if(step===3||step===4||step===5){allowed.add('economy');allowed.add('economy/mine')}
+   if(step===5){allowed.add('gacha/packs');allowed.add('gacha/common');if(state.packed)allowed.add('gacha/results')}
+   if(step===6)allowed.add('gacha/results');
   }
   if(enabled&&active()&&!allowed.has(next)){
    history.replaceState(history.state,'','#'+route);
@@ -82,21 +80,21 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
  }
  function specification(open){
   const state=wallet.tutorial,battle=wallet.battle,phase=state?.phase;
-  if(!phase)return {part:'Your first quest',title:'Welcome to GDKingdom',hero:true,
-   text:'Open chests. Build a squad. Win your first battle!',
+  if(!phase)return {part:'First run',title:'Yo, welcome to GDK!',hero:true,
+   text:'10 keys, 10 chests, 50 cards! Let’s clear Stage 1. Skip if you know the drill. You keep the keys!',
    action:'Start tutorial',run:async()=>{
     sound.prepareGame('keys');
     await send('tutorial.start');
     reward=true;sound.keyReward();
    }};
   if(reward)return {part:'Starter reward',title:'+10 Demon Keys',hero:true,gift:true,
-   text:'1 key opens 1 Standard chest.',
+   text:'Each key opens a Standard chest. Good luck on the pulls!',
    action:'Got it',run:()=>{reward=false}};
   // The real chest controls handle manual opening, Open all and Flip all.
   if(open?.matches('#packReveal,.chest-reveal'))return null;
   if((phase==='pull'||phase==='squad')&&location.hash==='#gacha/results'){
    return {part:'Starter draws  '+state.draws+' / 10',title:'Your new cards',
-    text:phase==='pull'?'Keep opening chests.':'Time to build your squad!',
+    text:phase==='pull'?'Nice! Let’s open the rest.':'GG! Let’s put those cards to work.',
     focus:'#arcBody a.primary[href="#gacha"]',task:'Tap Continue',allow:'[data-result-next],[data-result-prev],.result-card-grid'};
   }
   if(phase==='pull'){
@@ -104,20 +102,20 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
    const step={part:'Starter draws  '+state.draws+' / 10',title:'Demon Banners'};
    if(!shown('.demon-gacha')){
     const sub=shown('[data-gacha-tab="banners"]');
-    return {...step,focus:sub?'[data-gacha-tab="banners"]':gacha,task:sub?'Choose Demon Banners':'Tap Gacha',action:'Do it for me',
-     text:'Use your keys to collect cards.'};
+    return {...step,focus:sub?'[data-gacha-tab="banners"]':gacha,task:sub?'Choose Demon Banners':'Tap Packs or Gacha',action:'Do it for me',
+     text:'That key icon takes you to your chests.'};
    }
    if(!shown('.demon-gacha[data-demon-banner="standard"]'))return {...step,focus:'[data-select-banner="standard"]',task:'Choose Standard',action:'Do it for me',text:'This banner costs one key per chest.'};
    return {...step,title:'Open your chests',focus:'[data-banner-quantity="'+remaining+'"]:enabled',allow:'[data-banner-quantity]:enabled',
-    task:remaining===1?'Open your last starter chest':'Open 1 or open '+remaining,
+    task:remaining===1?'Open your last starter chest':'Tap Open '+remaining+' or open one',
     text:'Flip one card at a time or use Flip All.'};
   }
   if((phase==='battle'||phase==='squad')&&open?.classList.contains('squad-editor')){
    const picked=open.querySelectorAll('[data-remove]').length;
    return {part:'Squad  '+picked+' / 4',title:picked?'Set the order':'Pick your fighters',dialog:open,
-    focus:picked?'[data-squad-save]:enabled':'[data-pvp-pick]:enabled',
-    task:picked?'Add more or save your squad':'Choose a card',
-    text:picked?'Pick up to 4. They act left to right.':'Check HP and ATK before choosing.'};
+    focus:picked?'[data-squad-save]:enabled':'[data-auto]:enabled',
+    task:picked?'Tap Save Squad':'Tap Equip Best',
+    text:picked?'Slot 1 attacks first. Swap cards if you want!':'Grab your best four in one tap, or pick them yourself.'};
   }
   const finish='#battleRoom .outcome-actions button[data-finish]:enabled';
   if((phase==='tour'||phase==='battle')&&open?.id==='levelUp')return {part:'Victory',title:'Level up!',text:'Collect your rewards.',dialog:open,focus:'[data-continue-level]:enabled',task:'Continue'};
@@ -130,7 +128,7 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
   if((phase==='battle'||phase==='tour')&&shown(finish)&&battle?.status!=='active'){
    const lost=battle?.status==='lost';
    return {part:'Campaign',title:lost?'Regroup':'Stage cleared!',focus:finish,allow:'#battleRoom [data-orders]',task:'Tap Return to Campaign',
-    text:lost?'Swap cards or try again.':'Your rewards are saved.'};
+    text:lost?'Swap cards or try again.':'GG! Time to grab your diamonds.'};
   }
   if(phase==='squad'||phase==='battle'&&battle?.status!=='active'){
    const step={part:'Campaign',title:'Build your squad'};
@@ -138,38 +136,61 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
    if(!shown('#battleRoom'))return {...step,focus:battleTab,task:'Tap Battle Mode',action:'Do it for me',text:'Start with the Campaign.'};
    if(phase==='battle'&&shown(start))return {...step,title:'Stage 1',text:'Win fast and keep everyone alive.',task:'Tap Enter Stage',focus:start,allow:'#battleRoom [data-edit]'};
    return {...step,focus:shown(edit)?edit:'#battleRoom [data-edit]:enabled',allow:'#battleRoom [data-edit]',
-    text:'Pick up to 4 cards for Stage 1.',task:'Tap Edit Squad'};
+    text:'Let’s bring your best four to Stage 1!',task:'Tap Edit Squad'};
   }
   if(phase==='battle'){
    const step={part:'Stage 1',allow:enemy};
-   if(!battle.seq&&!targetPicked)return {...step,focus:enemy,task:'Tap any standing rival',title:'Choose a target',text:'Your squad is on the bottom.'};
-   if(!battle.seq)return {...step,focus:'#battleRoom [data-move="strike"]:enabled',task:'Tap Attack',title:'Build charge',text:'Attack to gain 1 charge.'};
-   if(!logOpened)return {...step,title:'See what happened',focus:'#battleRoom [data-orders]:enabled',task:'Open Tactics & Log',text:'Review the last turn.'};
-   return {...step,turnTip:true,title:'Take the lead',focus:'#battleRoom .live-intent',task:'Choose your moves',allow:enemy+',#battleRoom [data-move],#battleRoom [data-orders],#battleRoom [data-move-library]',
-    text:'Protect Ally reduces damage. Break Cast stops a charged attack.'};
+   if(!battle.seq&&!targetPicked)return {...step,focus:enemy,task:'Tap a rival card',title:'Choose a target',text:'Your squad is on the bottom.'};
+   if(!battle.seq)return {...step,focus:'#battleRoom [data-move="strike"]:enabled',task:'Tap Attack',title:'Build charge',text:'Each attack gives you 1 charge. Save up for a big hit!'};
+   return {...step,turnTip:true,title:'Your turn!',focus:'#battleRoom .live-intent',task:'Choose your moves',allow:enemy+',#battleRoom [data-move],#battleRoom [data-orders],#battleRoom [data-move-library]',
+    text:'Charged cast? Tap Disrupt!'};
   }
   if(phase!=='tour')return null;
-  const step=state.step,data=tour[step];
-  if(!data)return null;
-  const [title,text,,page]=data,part='Kingdom tour  '+(step+1)+' / '+tour.length;
-  const dialog=step>=6&&document.getElementById(page)?.open?document.getElementById(page):null;
-  // A resumed step may need to open its page first. Only advance once it is visible.
-  const here=step===0||(step>=6?!!dialog:location.hash==='#'+page);
-  const destination=here?tour[step+1]:data;
-  const advance=async()=>{
-   await send('tutorial.next',{step});
-   if(dialog?.open)dialog.close();
+  const step=tourStep(state),part='Quick tour  '+(step+1)+' / '+tutorialTourLength;
+  const next=async page=>{
+   await send('tutorial.next',{step:state.step});
+   if(page)location.hash=page;
   };
-  if(!destination)return {part,title,text,dialog,action:'Finish tutorial',run:advance};
-  const [name,,selector]=destination;
-  const viaGacha=selector.startsWith('[data-gacha-tab')&&!shown(selector);
-  const next=viaGacha?gacha:selector;
-  const canClaim=here&&step===3&&shown(claimAll);
-  return {part,title,text,dialog,focus:canClaim?claimAll:dialog?null:next,
-   task:canClaim?'Claim All':'Open '+(viaGacha?'Gacha':name),
-   allow:here&&step===1?'.collection-binder':null,
-   advance:here?next:null,action:'Do it for me',
-   run:here?advance:null};
+  const go=(title,text,focus,task,page)=>({part,title,text,focus,task,action:'Take me there',run:()=>{location.hash=page}});
+  const tab=(id,title,text,page)=>{
+   const selector='[data-gacha-tab="'+id+'"]';
+   return shown(selector)?go(title,text,selector,'Tap '+title,page):
+    go(title,text,gacha,'Tap Packs or Gacha',page);
+  };
+  if(step===0)return {part,title:'First clear!',text:'GG! Let’s check your pulls and grab some diamonds.',action:'My cards',run:()=>next('gacha/collection')};
+  if(step===1){
+   if(!shown('.collection-binder'))return tab('collection','My cards','All your pulls live here.','gacha/collection');
+   return {part,title:'My cards',text:'Tap any card to check its moves. New levels pay diamonds!',
+    focus:'[data-gacha-tab="index"]',advance:'[data-gacha-tab="index"]',allow:'.collection-binder',action:'Card Index',run:()=>next('gacha/index')};
+  }
+  if(step===2){
+   if(!shown('.collection-index'))return tab('index','Card Index','Grab diamonds for each new level.','gacha/index');
+   if(shown(claimAll))return {part,title:'Free diamonds!',text:'Each new level pays once. Claim All gets the whole lot.',focus:claimAll,task:'Tap Claim All'};
+   return {part,title:'Nice haul!',text:'Now for the coin grind. Your first clear gets you into the Coin Mine!',action:'Unlock the mine',run:()=>next('economy/mine')};
+  }
+  if(step===3||step===4){
+   if(!shown('#mineHit'))return go('Coin Clicker','Find the big coin in Economy.',economy,'Tap Economy','economy/mine');
+   if(step===3){
+    const taps=state.taps||0;
+    if(taps<tutorialTaps||wallet.coins<common.price)return {part,title:'Coin Clicker',text:'Tap the big coin! Buy Auto Cursors later to earn while you’re away.',
+     focus:'#mineHit',task:taps<tutorialTaps?'Taps  '+taps+' / '+tutorialTaps:'Get '+common.price+' coins'};
+    return {part,title:'GG, you’re mining!',text:'One quick stop before we spend those coins.',action:'Find codes',run:()=>next()};
+   }
+   if(open?.id==='coinCode'){sawCodes=true;return null}
+   if(!sawCodes)return {part,title:'Got a code?',text:'Use Discord codes here. Just open the box and close it if you don’t have one.',focus:'#codeEntry',task:'Tap Enter code',action:'Show me'};
+   return {part,title:'Time for a pack!',text:'Back to Gacha, then Packs. This one costs '+common.price+' coins. Keep your keys!',action:'Go to Gacha',run:()=>next('gacha')};
+  }
+  if(step===5){
+   if(state.packed){
+    if(!shown('.pull-continue'))return {part,title:'Pack opened!',text:'Your cards are saved. Let’s see what you pulled!',action:'View cards',run:()=>{location.hash='gacha/results'}};
+    return {part,title:'New pulls!',text:'Check out your cards. Every new level earns more diamonds in the Index!',focus:'.pull-continue',advance:'.pull-continue',allow:'[data-result-next],[data-result-prev],.result-card-grid',action:'Next',run:()=>next()};
+   }
+   if(wallet.coins<common.price)return shown('#mineHit')?{part,title:'Almost there!',text:'Tap to earn a few more coins.',focus:'#mineHit',task:'Get '+common.price+' coins'}:go('More coins','Grab enough for one pack.',economy,'Tap Economy','economy/mine');
+   if(!shown('#buyPack'))return tab('shop','Packs','Pick a Common pack. It only costs coins.','gacha/common');
+   return {part,title:'Common pack',text:'Spend '+common.price+' coins. Swipe the top to tear it open, then flip your cards!',focus:'#buyPack',task:'Buy 1 pack'};
+  }
+  return {part,title:'GG! You’re set.',text:'Hit 100K power? Try Stage 2 with your best four. Come back to the mine for more packs!',
+   action:'Let’s play!',run:()=>next('battle/campaign')};
  }
  function position(target){
   const rect=target?.getBoundingClientRect();
@@ -184,7 +205,7 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
  function paint(){
   frame=0;
   const open=currentDialog();
-  if(wallet.battle?.id!==seenBattle){seenBattle=wallet.battle?.id;targetPicked=logOpened=false;}
+  if(wallet.battle?.id!==seenBattle){seenBattle=wallet.battle?.id;targetPicked=false;}
   const state=active()&&enabled?specification(open):null;
   const permitted=state?.dialog&&open===state.dialog;
   const playing=Boolean(document.querySelector('#battleRoom .command.is-resolving'));
@@ -209,6 +230,7 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
    const folded=minimized&&!state.hero;
    const focused=document.activeElement?.dataset?.tutorialControl;
    panel.innerHTML='<header><span>'+ico('largeInfo')+gdText(state.part)+'</span>'+
+    '<button type="button" class="outline tutorial-collapse" data-tutorial-control="skip" aria-label="Skip tutorial">'+gdText(state.hero?'Skip tutorial':'Skip')+'</button>'+
     (!permitted?'<button type="button" class="iconbtn" data-tutorial-control="settings" aria-label="Settings">'+ico('accountSettings')+'</button>':'')+
     (state.hero?'':'<button type="button" class="outline tutorial-collapse" data-tutorial-control="fold" aria-expanded="'+!folded+'">'+gdText(folded?'Show':'Hide')+'</button>')+'</header>'+
     (folded?'':(state.gift?'<div class="tutorial-prize" aria-hidden="true">'+ico('demonKey')+
@@ -247,11 +269,23 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
   catch(err){announce(err.message)}
   finally{pending=false;requestRender(true)}
   // The real control handles routing, opening native dialogs and respecting page locks.
-  if(next&&specification(currentDialog())?.focus===next)shown(next)?.click();
+  if(next&&!state.run&&specification(currentDialog())?.focus===next)shown(next)?.click();
  }
- panel.addEventListener('click',event=>{
+ panel.addEventListener('click',async event=>{
   const control=event.target.closest('[data-tutorial-control]')?.dataset.tutorialControl;
   if(!control||pending)return;
+  if(control==='skip'){
+   pending=true;
+   try{
+    if(await confirmTutorialSkip()){
+     await send('tutorial.skip');
+     currentStep?.dialog?.matches('.squad-editor,.battle-orders,.signature-library')&&currentStep.dialog.close();
+     announce('Have fun! Find codes in Economy → Coin Mine.');
+    }
+   }catch(error){announce(error.message)}
+   finally{pending=false;requestRender()}
+   return;
+  }
   if(control==='fold'){minimized=!minimized;requestRender(!minimized);return;}
   if(control==='settings'){document.getElementById('openPlayerSettings').click();return;}
   // An optional claim uses the real reward button and stays on the index.
@@ -269,13 +303,13 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
   }
   if(!pending&&state&&((state.focus&&el.closest(state.focus))||(state.allow&&el.closest(state.allow)))){
    if(el.closest(enemy))targetPicked=true;
-   if(el.closest('#battleRoom [data-orders]'))logOpened=true;
    requestRender();return;
   }
   if(!el.closest('button,a,input,select,textarea,[role="button"],[tabindex]'))return;
   event.preventDefault();event.stopImmediatePropagation();blocked();
  },true);
  const observer=new MutationObserver(entries=>{
+  if(document.getElementById('coinCode')?.open)sawCodes=true;
   if(!active()||entries.every(entry=>panel.contains(entry.target)||pointer.owns(entry.target)))return;
   requestRender();
  });

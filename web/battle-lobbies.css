@@ -130,7 +130,7 @@ body .drill-modal .drill-actions button:not(.game-play-button) {min-height:42px}
 #pvpRoom .pvp-standing {gap:8px;flex-wrap:wrap}
 #pvpRoom .pvp-standing>div {flex:1;min-width:0;color:#ffe9a4}
 #pvpRoom .pvp-standing strong {font-size:clamp(16px,1.6vw,24px)}
-#pvpRoom .pvp-lobby .pvp-primary,body .squad-editor .pvp-primary {
+#pvpRoom :is(.pvp-lobby,.duel-room) .pvp-primary,body .squad-editor .pvp-primary {
  background:var(--gd-green) center / 160% 160%;color:white;border:2px solid white;box-shadow:inset 0 0 0 2px #19291a,0 2px #0d1622;
 }
 #pvpRoom .pvp-lobby-actions button {min-height:44px}

@@ -615,10 +615,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(epoch!==visit)return;
    showAward(receipt);
    if(!room?.active)world?.popProduction(id);
-   rewards.launch(ticket,origin);
-   const unit=computer?(result.earned===1?'Star':'Stars'):kind==='forge'?'mana':result.earned===1?'gem':'gems';
-   const message='+'+amount(result.earned)+' '+unit;
-   if(notify)notify(message);else announce(message);
+   rewards.launch(ticket,origin,{popup:true});
   }catch(error){
    if(epoch===visit){if(notify)notify(error.message);else announce(error.message,{error:true});}
   }finally{
