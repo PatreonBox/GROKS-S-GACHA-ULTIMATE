@@ -778,7 +778,7 @@ test('Arcade pickup credits the correct recipient once and does not mutate a wal
 });
 
 import {shuffle,startOrbs,orbMove,orbView,orbTimeout,offlineOrb} from '../server/orb-match.mjs';
-import {mixMs,passMs,mixSamples} from '../web/orb-timing.js';
+import {mixMs,passMs,mixSamples,orbCoreColor} from '../web/orb-timing.js';
 import {seatAngles,rivalsInOrder} from '../web/orb-seats.js';
 
 test('Orb shuffle can reach every permutation and keeps the order private throughout each reveal',()=>{
@@ -815,6 +815,34 @@ test('Orb shuffle can reach every permutation and keeps the order private throug
  assert.equal(room.core.readyAt,secondImpact+passMs+mixMs);
  assert.equal(room.deadline,room.core.readyAt+2400);
  for(const p of room.players)assert.equal(p.items.filter(Boolean).length,2);
+});
+
+test('Orb scan shows the actual amplified shot privately in either item order',()=>{
+ for(const color of ['yellow','red'])for(const first of ['amp','scan']){
+  const a={id:'a'},b={id:'b',bot:true},room={solo:true,players:[a,b]};
+  startOrbs(room,0);
+  room.core.bag=[color,'yellow','red'];
+  a.items=[first,first==='amp'?'scan':'amp'];
+  const view=()=>orbView(room,a.id);
+  for(const slot of [0,1]){
+   orbMove(room,a,{action:'use',slot},room.core.readyAt);
+   orbTimeout(room,room.deadline);
+   assert.equal(orbCoreColor(view()),slot===0&&first==='amp'?'pink':color);
+  }
+  assert.equal(view().amp,true);
+  for(const other of [orbView(room,b.id),orbView(room,a.id,true)]){
+   assert.equal(other.scan,undefined);
+   assert.equal(orbCoreColor(other),'pink');
+  }
+  orbMove(room,a,{action:'pulse',target:b.id},room.core.readyAt);
+  const preview=orbCoreColor(view());
+  orbTimeout(room,room.deadline);
+  const after=view(),hit=after.log.at(-1);
+  assert.equal(preview,hit.color);
+  assert.equal(b.hp,color==='red'?3:5);
+  assert.equal(orbCoreColor(after,hit,.1),color);
+  assert.equal(orbCoreColor(after,hit,1),'green');
+ }
 });
 
 test('Orb seats face inward across the table and targets skip eliminated or departed rivals',()=>{

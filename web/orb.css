@@ -44,9 +44,9 @@
 .orb-counts,.orb-read{top:9px;flex-wrap:wrap;max-width:46%}
 .orb-counts{left:10px}.orb-read{right:10px;justify-content:end}
 .orb-table b,.orb-turn{border:1px solid #6686b288;box-shadow:0 2px 4px #06091488;background:#02091de8;padding:4px 9px;border-radius:6px}
+.orb-hud .orb-read b{color:#ff89ed}
 .orb-counts b:first-child,.orb-read b.red{color:#ff8782}
 .orb-counts b:last-child,.orb-read b.yellow{color:#ffe66e}
-.orb-read b{color:#ff89ed}
 .orb-turn{bottom:7px;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;justify-content:center;flex-wrap:wrap;line-height:1.1;font-size:.92rem;overflow-wrap:anywhere}
 .orb-turn strong{color:#81ffdc}
 .orb-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;max-width:770px;margin:9px auto}

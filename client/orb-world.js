@@ -1,6 +1,6 @@
 import {lowDetail,pixelRatio} from '../web/render-quality.js';
 import {seatAngles} from '../web/orb-seats.js';
-import {passMs,dealMs} from '../web/orb-timing.js';
+import {passMs,dealMs,orbCoreColor} from '../web/orb-timing.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -430,10 +430,12 @@ export async function orbWorld(canvas,actions){
   camera.zoom=1+kick*.115;
   projectView(now);
   if(!steady){camera.position.x+=power*Math.sin(t*80)*.08;camera.position.y+=power*Math.cos(t*91)*.08}
-  const activeColor=age<.82&&move?.color?move.color:o.amp?'pink':o.scan||'green';
+  const activeColor=orbCoreColor(o,move,age);
   const tint=colors[activeColor];
   for(const key in balls)balls[key].visible=key===activeColor;
-  rune.color.set(blast&&move.amp&&age<.88?colors.pink:tint);pulseLight.color.copy(rune.color);
+  const boostedHit=blast&&move.amp&&age<.88;
+  rune.color.set(o.amp||boostedHit?colors.pink:tint);
+  pulseLight.color.set(boostedHit?colors.pink:tint);
   pulseLight.intensity=7+Math.sin(t*3)*1.6+swell*15+(steady?0:power*54);
   const mixing=now<dealEnd,collect=mixing&&now<arrival;
   const passing=passEnd>now&&passEnd>passStart;

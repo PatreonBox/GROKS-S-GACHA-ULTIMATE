@@ -5,6 +5,12 @@ export const passMs=1350;
 export const mixMs=4900;
 export const dealMs=650;
 
+// Impact is public. Between shots only the scanning player has a color.
+export function orbCoreColor({scan,amp},move,age){
+ if(age<.82&&move?.color)return move.color;
+ return scan||(amp?'pink':'green');
+}
+
 // Only public pre-move information affects the wait. A red and a yellow
 // charge at the same table must give exactly the same cues.
 export function windupMs(action,actor,target,amp,left){
