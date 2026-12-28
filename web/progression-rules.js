@@ -221,7 +221,7 @@ export const achievements=[
   goal=>'Upgrade a Spike Shooter to Level '+goal+'.',{symbol:'badgeTurret'}),
  track('Kingdom','house-upgrades','From Cottage to Manor','upgradedHomes',[[2,'Normal'],[6,'Hard'],[12,'Insane']],
   goal=>'Finish '+n(goal)+' '+plural(goal,'house upgrade')+'.',{symbol:'badgeManor'}),
- track('Kingdom','kingdom-visits','The Welcome Party','visitors',[[2,'Normal'],[8,'Harder'],[16,'Insane']],
+ track('Kingdom','kingdom-visits','The Welcome Party','visitors',[[2,'Normal'],[8,'Harder'],[12,'Insane']],
   goal=>'Attract '+n(goal)+' different '+plural(goal,'visitor')+' to your Kingdom.',{symbol:'badgeHandshake'}),
 
  track('Cards','banner-passport','Banner Passport','bannerVariety',[[2,'Hard'],[3,'Insane']],

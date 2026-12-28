@@ -6,6 +6,7 @@ import {features} from './level-access.js';
 import {demonKeyDailyStock,demonKeyPrice} from './demon-keys.js';
 import {demonPity} from './demon-banner.js';
 import {endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
+import {startCash} from './lane-battle.js';
 
 export const sectionGuides={
  'level-leaderboard':{title:'Level leaderboard',art:'/assets/faces/demon-extreme.webp',steps:[
@@ -102,9 +103,9 @@ export const sectionGuides={
   ['Watch enemy intent','Your squad takes turns in order. Select a rival card to target it, then pick a move from Turn controls.']
  ]},
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
-  ['Deploy up to ten units','Equip cards, then pick a trilogy. Destroy each rival tower to clear the trilogy. Bosses keep returning on the timer.'],
+  ['Deploy up to ten units','Equip cards, then pick a trilogy. Destroy each rival tower to clear the trilogy. The boss returns after you defeat it.'],
   ['Move the camera','Drag sideways or press A and D. Watch both towers. Units march and attack on their own.'],
-  ['Fight in real time','Start with a card costing 300 GD or less. Raise Flow at the bank to afford stronger cards. SPA is seconds per attack.']
+  ['Fight in real time','Start with '+startCash()+' GD. Deploy a Flow 1 defender, then upgrade Flow at the bank to afford Demons. SPA is seconds per attack.']
  ]},
  'training-cards-2':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Pick your trainee','Choose a card, then check its level, attack and HP. That card earns the upgrades from your drills.'],

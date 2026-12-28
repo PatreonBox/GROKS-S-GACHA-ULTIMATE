@@ -20,7 +20,7 @@ import {trainingCapacity,drillTypes} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findPlayableRemix,findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
-import {laneUnlocked,laneVersion,replayLane} from './lane-battle.js';
+import {armyTrialSlots,laneUnlocked,laneVersion,replayLane} from './lane-battle.js';
 import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {drillAccuracy,drillVersion} from './drill-physics.js';
@@ -214,10 +214,11 @@ async function armySetup({map,chapter,seriesKey,tier,ids},getPool,hasArt) {
  const starterRows=await getPool('Easy');
  return {rivals:armyRivals(rows,tier,chapter,series,hasArt),starterRows,series};
 }
-function armyPlayers(wallet,records,ids,starterRows,now,finishes) {
+function armyPlayers(wallet,records,ids,starterRows,now,finishes,series) {
  requireRule(finishes===undefined||Array.isArray(finishes)&&finishes.length===ids.length,'Select one finish per Army slot.');
  const owned=new Map(records.filter(c=>c.copies>0).map(c=>[c.id,c]));
- if(!owned.size)for(const row of starterRows)if(armyTrialIds.includes(row[0]))owned.set(row[0],{row,copies:1});
+ const trials=series?armyTrialSlots([...owned.values()],wallet,now):owned.size?[]:armyTrialIds;
+ if(trials.length)for(const row of starterRows)if(trials.includes(row[0]))owned.set(row[0],{id:row[0],row,copies:1});
  const count=new Map(),prints=new Map();
  return ids.map((id,slot)=>{
   const card=owned.get(id),used=(count.get(id)||0)+1;
@@ -709,7 +710,7 @@ const rules={
    ...(series?{laneVersion,towerLevel:w.kingdom?.towerLevel||1}:{}),
    signatureVersion:armySignatureVersion,rewardVersion:armyRewardVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,
    encounterVersion:armyEncounterVersion,
-   rivals,players:armyPlayers(w,records,ids,starterRows,now,finishes)};
+   rivals,players:armyPlayers(w,records,ids,starterRows,now,finishes,series)};
   w.armyRun=run;
   return run;
  }},

@@ -5,7 +5,7 @@ import {armyStageAbilities} from './army-stage-abilities.js';
 export const cardStrengthVersion=2;
 // Version 3 uses the deployed print's stats. Version 4 applies Weak to incoming hits.
 export const armyIncomingWeakVersion=4;
-export const armyEncounterVersion=9; // New deployments must use the same Flow gates as the server.
+export const armyEncounterVersion=10; // Require the updated bank and wave rules on new deployments.
 export const encounterRange=195;
 const patterns={
  surge:{

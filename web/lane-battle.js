@@ -2,7 +2,8 @@ import {impossibleCategory} from './impossible-cards.js';
 import {arenaSkillsFor,skillsFor} from './card-skills.js';
 import {equipEncounterAbility,armyEncounterVersion} from './army-encounters.js';
 import {armyStats,lanePeriod,resolveLaneMove} from './army-battle.js';
-import {armySeries,beginArmyRun,findArmySeries,seriesUnlocked} from './army-trilogy.js';
+import {armySeries,armyTrialIds,beginArmyRun,findArmySeries,seriesUnlocked} from './army-trilogy.js';
+import {difficulties} from './drop-access.js';
 
 // The opening AlterGame stage teaches Easy. Subsequent groups use the
 // existing strength bands, including Hexagon Hyperdrive as the Normal opener.
@@ -41,7 +42,7 @@ export function nextArmyStage(wallet,current){
 
 export const laneHz=20, laneLength=1920, laneTimeout=laneHz*210, flowSlot=10;
 // Server and client replay the exact economy captured when the run started.
-export const laneVersion=7;
+export const laneVersion=8;
 // Range still controls movement and target selection. Styles specialize each basic move.
 // Replays carry their rule version so a deployment never changes a battle in progress.
 export const armyStyles={
@@ -55,18 +56,40 @@ export const armyStyles={
  vortex:['Hexer','+4% reach, 5% faster respawn',{reach:1.04,cooldown:.95}]
 };
 const orderLimit=version=>version>=5?2000:300;
-export const startCash=version=>version===1?350:version===2?225:300;
-export const cashPerSecond=(level,version=laneVersion)=>version>=5?[44,62,83,110,145,185,235][level-1]:version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
-export const flowCost=(level,version=laneVersion)=>level>=7?Infinity:version>=5?[380,725,1210,1720,2300,3050][level-1]:version===1?110+level*85:version===2?130+80*(level-1):200+115*(level-1);
-const flowCaps=[450,950,1650,2450,3300,4250,5500];
-export const cashLimit=(level,version=laneVersion)=>version===1?1700+level*400:version===2?275+200*(level-1):version===3?6000:flowCaps[level-1];
+const bank={
+ caps:[550,1100,1750,2450,3300,4250,5500],
+ rates:[70,90,115,145,180,220,260],
+ costs:[280,540,860,1250,1740,2350]
+};
+const oldBank={
+ caps:[450,950,1650,2450,3300,4250,5500],
+ rates:[44,62,83,110,145,185,235],
+ costs:[380,725,1210,1720,2300,3050]
+};
+const bankFor=version=>version>=8?bank:oldBank;
+export const startCash=(version=laneVersion)=>version>=8?bank.caps[0]:version===1?350:version===2?225:300;
+export const cashPerSecond=(level,version=laneVersion)=>version>=5?bankFor(version).rates[level-1]:version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
+export const flowCost=(level,version=laneVersion)=>level>=7?Infinity:version>=5?bankFor(version).costs[level-1]:version===1?110+level*85:version===2?130+80*(level-1):200+115*(level-1);
+export const cashLimit=(level,version=laneVersion)=>version===1?1700+level*400:version===2?275+200*(level-1):version===3?6000:bankFor(version).caps[level-1];
 export function requiredFlow(cost,version){
  let level=1;
  while(level<7&&cost>cashLimit(level,version))level++;
  return level;
 }
+// A collection containing only expensive Demons still needs an opener.
+// Trial prints exist only in the battle roster, never in the inventory.
+export function armyTrialSlots(owned,wallet,now){
+ const healthy=id=>(wallet.injuries?.[id]||0)<=now;
+ if(!owned.length)return armyTrialIds;
+ const available=owned.filter(c=>healthy(c.id));
+ if(!available.length||available.some(c=>{
+  const tier=difficulties.indexOf(c.row[6]);
+  return tier>=0&&tier<=5;
+ }))return [];
+ return armyTrialIds.filter(id=>healthy(id)&&!owned.some(c=>c.id===id)).slice(0,1);
+}
 // Each base print has stable handling, even across reconnects.
-function pricePrint(row,stats,premium){
+function pricePrint(row,stats,premium,version){
  const {tier,level,style}=stats;
  const vault=row[6]===impossibleCategory;
  const rank=Math.max(1,row[10]||2000),ranged=style==='Ranged';
@@ -76,13 +99,21 @@ function pricePrint(row,stats,premium){
  const price=vault?4000+(10-Math.min(10,rank))*52+10*(level-1):
   [100,135,185,250,330,430,550,700,880,1090,1370][tier]+
   (6+tier*2)*(level-1)+ranked+handling*3+(ranged?25:0);
- const cost=5*Math.round((price+premium)/5);
+ // Training a non-Demon should never remove a player's opening defender.
+ const cost=Math.min(version>=8&&tier<=5?startCash(version):Infinity,5*Math.round((price+premium)/5));
  const cooldown=2*Math.round(14+cost/28+(ranged?4:0)+((seed>>>8)%13));
  return {cost,cooldown};
 }
-// Only player deployments gain the extra power. Keep costs, income, and
-// enemy stats intact, and use the old thresholds on already-issued runs.
-function eliteBoost(row){
+// Player-only bonuses. The enemy roster still uses its own stage scaling.
+// Each entry is [minimum Flow, HP %, attack %].
+const demonBonuses=[[2,8,8],[2,18,18],[2,32,32],[3,50,50]];
+function eliteBoost(row,tier,version){
+ if(version>=8){
+  if(row[6]===impossibleCategory)return [7,160,165];
+  if(tier<10)return demonBonuses[tier-6]||[1,0,0];
+  const rank=row[10]>0?row[10]:Infinity;
+  return rank<=10?[6,140,145]:rank<=150?[5,130,135]:[4,120,125];
+ }
  if(row[6]===impossibleCategory)return [7,10,15];
  if(row[6]!=='Extreme Demon')return [1,0,0];
  const rank=row[10]>0?row[10]:Infinity;
@@ -106,11 +137,11 @@ export function laneCard(card,version=laneVersion,player=true){
  const premium=version===1?0:(finish==='antimatter'?30:finish==='holo'?15:0);
  const vault=version!==1&&row[6]===impossibleCategory?Math.max(0,61-Math.max(1,row[10]||1)):0;
  const oldCost=80+45*tier+12*(level-1)+60*rarity+premium+vault;
- const {cost,cooldown}=version>=3?pricePrint(row,stats,premium):{cost:oldCost,cooldown:oldCooldown};
+ const {cost,cooldown}=version>=3?pricePrint(row,stats,premium,version):{cost:oldCost,cooldown:oldCooldown};
  const hp=Math.round((ranged?155:239)*power),attack=Math.round((ranged?51:43)*(power+Math.log2(stats.attack/stats.maxHp*3.2)*.38));
  const unit={id:row[0],name:row[1],row,art:kit.basicArt,finish,condition,edition:card.edition,paper:card.paper,tier,level,style,cost,cooldown,hp,maxHp:hp,attack,
   speed:3.8+(row[0]%7)*.25,reach:version===1?(ranged?215:53):(ranged?278:122),period:ranged?27:21};
- const [minimum,hpBonus,attackBonus]=version>=6&&player?eliteBoost(row):[1,0,0];
+ const [minimum,hpBonus,attackBonus]=version>=6&&player?eliteBoost(row,tier,version):[1,0,0];
  unit.flow=Math.max(minimum,requiredFlow(cost,version));
  if(attackBonus){
   unit.hp=unit.maxHp=Math.round(hp*(100+hpBonus)/100);
@@ -141,13 +172,20 @@ export function makeLane(run){
  // line can buy time for a trained damage dealer.
  const spacing=version>=3?Math.max(0,difficulty-5):0;
  const pressure=(.68+.055*difficulty+.105*run.chapter+(series?.challenge.fraction||0)*.3)*(1-spacing*(.038+.009*run.chapter));
+ // Leave time to fund a front line. The first three Demon supports ramp
+ // up to full strength, while early groups get a gentler stage multiplier.
+ const stageScale=version>=8 ? .83+.017*difficulty : 1;
+ const openingRelief=version>=8?Math.max(0,difficulty-6)*.025:0;
+ const waveGap=Math.round((5.75-.12*difficulty-.1*run.chapter)*laneHz);
+ const firstWave=(3+Math.max(0,difficulty-5))*laneHz;
  const deck=run.players.map(card=>laneCard(card,version));
  const enemies=run.rivals.map((card,i)=>{
   const boss=i===run.rivals.length-1,unit=laneCard(card,version,false);
-  const hp=Math.round(unit.hp*pressure*(boss?2.55:1));
+  const strength=pressure*stageScale*(boss?1:1-Math.max(0,3-i)*openingRelief);
+  const hp=Math.round(unit.hp*strength*(boss?2.55:1));
   return {...unit,hp,maxHp:hp,boss,side:1,x:laneLength-40,speed:unit.speed*.79,
-   attack:Math.round(unit.attack*pressure*(boss?1.36:.94)),timer:0,hit:0,
-   spawn:12+i*(100-4*difficulty+spacing*5)+(boss?26:0)};
+   attack:Math.round(unit.attack*strength*(boss?1.36:.94)),timer:0,hit:0,
+   spawn:(version>=8?firstWave+i*waveGap:12+i*(100-4*difficulty+spacing*5))+(boss?26:0)};
  });
  const s={id:run.id,tick:0,series,difficulty,chapter:run.chapter,towerLevel,status:'fighting',orders:[],
   version,cash:startCash(version),flow:1,ready:deck.map(()=>0),deck,enemies,units:[],next:0,
@@ -162,9 +200,10 @@ export function makeLane(run){
   }
   // Snapshot before any combat. Every following wave starts at full health
   // with no inherited statuses, cooldowns or bounties from the first wave.
-  Object.assign(s,{flowReady:5*laneHz,templates:enemies.map(e=>({...e})),extra:[],
+  Object.assign(s,{flowReady:(version>=8?3:5)*laneHz,templates:enemies.map(e=>({...e})),extra:[],
    nextBoss:captain.spawn,bossInterval:(28-Math.min(10,difficulty)-2*run.chapter)*laneHz,
    nextFoot:captain.spawn+5*laneHz,footIndex:0,bosses:0});
+  if(version>=8)Object.assign(s,{waveGap,regularLimit:difficulty<=5?3:4});
  }
  return s;
 }
@@ -177,7 +216,7 @@ export function laneOrder(s,slot){
  if(!canOrder(s,slot))return false;
  if(slot===flowSlot){
   s.cash-=flowCost(s.flow,s.version);
-  if(s.version>=5)s.flowReady=s.tick+(6+2*s.flow)*laneHz;
+  if(s.version>=5)s.flowReady=s.tick+(s.version>=8?4+s.flow:6+2*s.flow)*laneHz;
   s.flow++;
  }
  else{
@@ -193,7 +232,7 @@ export function stepLane(s,animate=false){
  s.tick++;
  s.cash=Math.min(cashLimit(s.flow,s.version),s.cash+cashPerSecond(s.flow,s.version)/laneHz);
  const next=s.enemies[s.next];
- if(next&&s.tick>=next.spawn)s.next++;
+ if(s.version<8&&next&&s.tick>=next.spawn)s.next++;
  if(s.version>=5)return stepSiege(s,animate);
  if(animate)s.effects=s.effects.filter(f=>s.tick-f.at<9);
  const rivals=s.enemies.slice(0,s.next).filter(e=>e.hp>0);
@@ -292,13 +331,42 @@ export function replayLane(run,orders,ticks,withdrawn,now){
 export function activeRivals(s){
  return s.enemies.slice(0,s.next).concat(s.extra||[]).filter(u=>u.hp>0);
 }
+// A full lane pauses the opening queue. Never release the backlog in a burst.
+// After the first wave, both kinds of reinforcement share a minimum spawn gap.
+function advanceWave(s,spawn){
+ const next=s.enemies[s.next];
+ if(next&&s.tick<next.spawn)return;
+ const boss=next?next.boss:s.nextBoss!==null&&s.tick>=s.nextBoss;
+ if(!next&&!boss){
+  if(s.tick<s.nextFoot||s.templates.length===1)return;
+  // Leave the last three seconds clear without delaying the announced return.
+  if(s.nextBoss!==null&&s.nextBoss-s.tick<3*laneHz)return;
+ }
+ if(!boss&&activeRivals(s).filter(u=>!u.boss).length>=s.regularLimit){
+  if(next){
+   for(let i=s.next;i<s.enemies.length;i++)s.enemies[i].spawn+=laneHz;
+   s.nextBoss+=laneHz;
+  }else s.nextFoot=s.tick+laneHz;
+  return;
+ }
+ if(next)s.next++;
+ else if(boss)spawn(s.templates.at(-1));
+ else spawn(s.templates[s.footIndex++%(s.templates.length-1)]);
+ s.nextFoot=s.tick+s.waveGap;
+ if(boss){
+  s.bosses++;
+  s.lastBoss=s.tick;
+  s.nextBoss=null;
+ }
+}
 function reinforce(s){
  s.extra=s.extra.filter(u=>u.hp>0);
- // Boss and regular clocks run independently. Never wait for the previous boss to die.
  const spawn=template=>{
   const power=1+Math.max(0,s.tick/laneHz-180)/40;
   s.extra.push({...template,spawn:s.tick,attack:Math.round(template.attack*power)});
  };
+ if(s.version>=8)return advanceWave(s,spawn);
+ // Older runs allowed overlapping bosses on independent clocks.
  if(s.tick>=s.nextBoss){
   if(s.bosses)spawn(s.templates.at(-1));
   s.bosses++;
@@ -345,12 +413,14 @@ function stepSiege(s,animate){
    if(animate)s.effects.push({...base,to:target.x,damage,art:u.art,tower:true,ko:!target.hp});
    continue;
   }
-  battle.advantage=1+Math.max(-.45,Math.min(.45,(u.tier-target.tier)*.043+(u.level-target.level)*.006));
+  const tierEdge=s.version>=8 ? .06 : .043;
+  battle.advantage=1+Math.max(-.45,Math.min(.45,(u.tier-target.tier)*tierEdge+(u.level-target.level)*.006));
   const {event,events}=resolveLaneMove(u,target,battle);
   let named=event.signature?event.name:null;
   for(const e of events){
    if(e.kind==='ko'){
     if(e.target.side===1){
+     if(s.version>=8&&e.target.boss)s.nextBoss=s.tick+s.bossInterval;
      s.kills++;
      s.cash=Math.min(cashLimit(s.flow,s.version),s.cash+65+9*e.target.tier);
     }

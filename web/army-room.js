@@ -4,18 +4,18 @@ import {playableCard} from './card-frame.js';
 import {libraryButton,openSongs} from './music-picker.js';
 import {laneAudio} from './lane-audio.js';
 import {gdText} from './gd-text.js';
-import {armySeries,armyTrialIds,findArmySeries,seriesCleared,seriesKeyPlan,seriesStageGems,seriesFinaleReward,seriesUnlocked,startArmyBattle} from './army-trilogy.js';
+import {armySeries,findArmySeries,seriesCleared,seriesKeyPlan,seriesStageGems,seriesFinaleReward,seriesUnlocked,startArmyBattle} from './army-trilogy.js';
 import {difficulties,readCollection,pool} from './pack-engine.js';
 import {battleNavigation} from './battle-navigation.js';
 import {playerProgress} from './player-progression.js';
 import {cardFace} from './card-print.js';
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {armyPrint,armyPrintIndex} from './squad-print.js';
-import {startCash,nextArmyStage,canOrder,cashLimit,cashPerSecond,flowCost,laneCard,laneGroups,laneHz,laneOrder,laneTier,laneTimeout,laneUnlocked,makeLane,recoverLane,stepLane} from './lane-battle.js';
+import {armyTrialSlots,armyStyles,startCash,nextArmyStage,canOrder,cashLimit,cashPerSecond,flowCost,laneCard,laneGroups,laneHz,laneOrder,laneTier,laneTimeout,laneUnlocked,makeLane,recoverLane,stepLane} from './lane-battle.js';
 import {createLaneField} from './lane-field.js';
-
 import {finishCount} from './card-copies.js';
-import {armyStyles} from './lane-battle.js';
+
+const starter=unit=>unit.flow===1&&unit.cost<=startCash();
 const finishOrder=['antimatter','holo','standard'];
 const variantName={standard:'Standard',holo:'Holo',antimatter:'Antimatter'};
 const slotId=c=>c.id+'/'+c.variant;
@@ -110,7 +110,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    <div class="lane-progress"><strong></strong><span></span></div>
    <div class="lane-path" hidden></div>
    <div class="lane-chapters"></div>
-   <p class="lane-guide">Break the rival tower to win. Reinforcements keep coming, and the boss returns on a timer. Clear all three stages to finish a trilogy.</p>
+   <p class="lane-guide">Break the rival tower to win. Defeat the boss to start its return timer. Clear all three stages to finish a trilogy.</p>
    <dialog class="player-dialog lane-dialog" aria-label="Army setup">
     <div class="player-dialog-head"><h2></h2><button data-lane="close" aria-label="Close" class="lane-x">${ico('x')}</button></div>
     <div class="lane-dialog-body"></div>
@@ -200,7 +200,13 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   $('.lane-meter i').style.transform='scaleX('+cash/cap+')';
   set($('.lane-rate'),`+${cashPerSecond(flow,version)} / s · Cap ${cap}`);
   set($('.lane-time'),lane?clock(seconds):'Preview');
-  set($('.lane-foes'),lane?.version>=5?'Boss '+clock(Math.max(0,Math.ceil((lane.nextBoss-lane.tick)/laneHz))):lane?`${lane.kills} / ${lane.enemies.length}`:'Stage '+(chapter+1));
+  let foes='Stage '+(chapter+1);
+  if(lane){
+   if(lane.version<5)foes=lane.kills+' / '+lane.enemies.length;
+   else if(lane.nextBoss===null)foes='Boss active';
+   else foes='Boss '+clock(Math.max(0,Math.ceil((lane.nextBoss-lane.tick)/laneHz)));
+  }
+  set($('.lane-foes'),foes);
   const level=lane?.towerLevel||wallet().kingdom?.towerLevel||1;
   const homes=[1700+550*(level-1),740+220*laneTier(series)+225*chapter];
   root.querySelectorAll('.lane-health>div').forEach((el,i)=>{
@@ -246,9 +252,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(!open||locked())return;
   const q=++revision;printCache.clear();
   try{
-   const records=await readCollection(),easy=records.length?[]:await pool('Easy');
+   const records=await readCollection(),trials=armyTrialSlots(records,wallet(),Date.now());
+   const easy=trials.length?await pool('Easy'):[];
    if(q!==revision||!open||locked())return;
-   roster=records.length?records:armyTrialIds.map(id=>easy.find(r=>r[0]===id)).filter(Boolean).map(row=>({id:row[0],row,copies:1,trial:true}));
+   roster=records.concat(trials.map(id=>easy.find(r=>r[0]===id)).filter(Boolean).map(row=>({id:row[0],row,copies:1,trial:true})));
    roster=roster.filter(c=>c.copies>0).sort((a,b)=>tierOrder(a)-tierOrder(b)||a.row[1].localeCompare(b.row[1]));
    roster=roster.flatMap(rosterVariants);
    const ids=selectionLoaded?equipped.map(packSlot):read(cardKey);
@@ -260,14 +267,19 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    }
    if(!equipped.length){
     const healthy=roster.filter(c=>alive(c.id)).sort((a,b)=>candidate(b).power-candidate(a).power);
-    const starter=healthy.findIndex(c=>candidate(c).unit.cost<=startCash());
-    if(starter>0)healthy.unshift(healthy.splice(starter,1)[0]);
+    // Keep the first row usable during the climb to elite Flow levels.
+    const opening=[];
+    for(const flow of [1,2,3]){
+     const index=healthy.findIndex(c=>candidate(c).unit.flow===flow);
+     if(index>=0)opening.push(...healthy.splice(index,1));
+    }
+    healthy.unshift(...opening);
     equipped=healthy.slice(0,10);
    }
    loaded=selectionLoaded=true;updateDeck();stage();
    if(!deck.length)say('All cards are recovering. Try again after they heal.');
-   else if(!deck.some(c=>c.cost<=startCash()))say('No starter equipped. Choose a card for 300 GD or less to deploy immediately.');
-   else if(!$('.lane-feedback').textContent)say((records.length?'':'Using trial cards. ')+'Tap a slot to change your army. Start battle to deploy cards and upgrade Flow.');
+   else if(!deck.some(starter))say('No starter equipped. Choose a Flow 1 card to deploy immediately.');
+   else if(!$('.lane-feedback').textContent)say((equipped.some(c=>c.trial)?'Using a trial starter. ':'')+'Tap a slot to change your army. Start battle to deploy cards and upgrade Flow.');
   }catch(error){if(open&&q===revision)say(error.message)}
  }
  function dialog(title,html,report=false){
@@ -349,7 +361,7 @@ function matching(f){
   const {unit,sub,used,text,effects}=candidate(c);
   if((f.ready||stock==='Available')&&(!alive(c.id)||used>=c.quantity))return false;
   if(stock==='Equipped'&&!used)return false;
-  if(stock==='Starters'&&unit.cost>startCash())return false;
+  if(stock==='Starters'&&!starter(unit))return false;
   if((stock==='Holo'||stock==='Antimatter')&&unit.finish!==stock.toLowerCase())return false;
   if(f.finish.length&&!f.finish.includes(variantName[c.variant]))return false;
   if(f.gap&&taken.has(sub))return false;
@@ -471,7 +483,7 @@ function seriesSearch(g){
  }
  function showCards(){
   const price=c=>`<span class="lane-pair"><b>${ico('coin')}${c.cost}</b><span>${ico('clock')}${seconds(c)}</span></span>`;
-  $('.lane-plan').textContent=deck.length+' / 10 equipped · '+results.length+' matches'+(deck.some(c=>c.cost<=startCash())?'':' · Bring a starter for '+startCash()+' GD or less');
+  $('.lane-plan').textContent=deck.length+' / 10 equipped · '+results.length+' matches'+(deck.some(starter)?'':' · Bring a Flow 1 starter');
   $('.lane-deck').innerHTML=Array.from({length:10},(_,i)=>{
    const c=deck[i];
    if(!c)return `<span>${i+1}</span>`;
@@ -489,7 +501,7 @@ function seriesSearch(g){
      <small>Flow ${unit.flow} · ${unit.style} · ${(unit.period/laneHz).toFixed(2)} SPA</small>
      ${unit.boost?`<small class="lane-boost">+${unit.boost.hp}% HP · +${unit.boost.attack}% ATK included</small>`:''}
      <small class="lane-skill">${enc(unit.kit.signatureName)} · ${unit.kit.cooldown}s</small>
-     <small>${alive(c.id)?(swap&&available?'Swap · ':used+'/'+c.quantity+' · ')+variantName[c.variant]:'Recovering'}</small></span></button>`;
+     <small>${alive(c.id)?(c.trial?'Trial · ':swap&&available?'Swap · ':used+'/'+c.quantity+' · ')+variantName[c.variant]:'Recovering'}</small></span></button>`;
   }).join('')||'<p>No matching cards.</p>';
   $('.lane-pages>span').textContent=(page+1)+' / '+Math.max(1,Math.ceil(results.length/12));
   at('prev').disabled=!page;at('next').disabled=page*12+12>=results.length;
@@ -570,6 +582,7 @@ function seriesSearch(g){
     if(saved.withdrawn){withdrawn=true;lane.status='retreated'}
    }else lane=makeLane(run);
   }catch{lane=makeLane(run)}
+  if(lane.deck.slice(0,5).every(c=>c.flow>lane.flow)&&lane.deck.slice(5).some(c=>c.flow<=lane.flow))row=1;
   busy=false;prev=remainder=0;
   field.prepare();audio.begin(lane);lastNumber=0;countdown=fresh?performance.now()+2340:0;
   $('.lane-countdown').hidden=$('.lane-callout').hidden=true;
@@ -585,7 +598,7 @@ function seriesSearch(g){
  }
  async function launch(confirmed=false){
   if(locked()||!equipped.length||!laneUnlocked(wallet(),series,chapter))return;
-  if(deck.every(c=>c.flow>1)&&!confirmed){
+  if(!deck.some(starter)&&!confirmed){
    const need=Math.min(...deck.map(c=>c.flow));
    dialog('No starter',`<p>Your first card needs Flow ${need}. Pick a starter to defend while you upgrade the bank.</p>
     <div class="lane-actions">${button('starters','Find starter','lane-go')}${button('play-anyway','Start anyway')}</div>`);
@@ -733,7 +746,7 @@ function seriesSearch(g){
     }
    }
    save(cardKey,equipped.map(packSlot));updateDeck();filterCards(false);stage();
-   say(deck.some(c=>c.cost<=startCash())?'':'Choose a starter for 300 GD or less to deploy immediately.');
+   say(deck.some(starter)?'':'Choose a Flow 1 card to deploy immediately.');
   }
   if(d.lane==='start')launch();
  });

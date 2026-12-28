@@ -1173,6 +1173,22 @@ test('the catalog awards each achievement at most one cube and reserves Mythics 
  assert(ids.every(id=>ownsCube(wallet,id)));
 });
 
+test('The Welcome Party can be completed by existing Kingdom saves without paying twice',()=>{
+ const badge=achievements.find(item=>item.id==='kingdom-visits');
+ assert.deepEqual(badge.stages.map(stage=>stage.goal),[2,8,12]);
+ assert.ok(badge.goal<=availableVisitorSlots.length);
+ const w=newWallet();
+ awardStages(w,{visitors:8});
+ assert.ok(ownsCube(w,'98'));
+ awardStages(w,{visitors:11});
+ assert.ok(!w.achievements[badge.id]);
+ w.achievementProgress.visitors=12;
+ assert.ok(awardStages(w).some(stage=>stage.id===badge.id));
+ const paid=w.achievementRewardXp;
+ assert.ok(!awardStages(w,{visitors:12}).some(stage=>stage.id===badge.id));
+ assert.equal(w.achievementRewardXp,paid);
+});
+
 test('the Army medal ladder tracks distinct catalog trilogies and awards just Cube #459',()=>{
  const badge=achievements.find(item=>item.id==='army-trilogy');
  assert.deepEqual(achievements.filter(item=>item.stat==='army'),[badge]);
@@ -3020,7 +3036,7 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
   const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
   assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
-  assert.equal(run.laneVersion,7);
+  assert.equal(run.laneVersion,8);
   const lane=makeLane(run);
   while(lane.status==='fighting'){
    if(!laneOrder(lane,0)&&lane.flow<7)laneOrder(lane,10);
@@ -6980,7 +6996,7 @@ test('Overlapping melee allies swing together and lethal trades count one bounty
  const row=armySeries.flatMap(g=>g.stages).map(c=>c.row).find(row=>laneCard({row}).style==='Melee');
  const card={row};
  const s=makeLane({laneVersion:4,seriesKey:armySeries[0].key,chapter:0,players:[card,card],rivals:[card]});
- s.cash=cashLimit(1);
+ s.cash=cashLimit(1,4);
  assert.ok(laneOrder(s,0));assert.ok(laneOrder(s,1));
  s.enemies[0].spawn=1;s.enemies[0].x=162;s.enemies[0].hp=1;
  const cash=s.cash;
@@ -6998,14 +7014,14 @@ test('Legacy v4 Army Flow raises the wallet limit each battle, with a reachable 
  const run={laneVersion:4,seriesKey:armySeries[0].key,chapter:0,towerLevel:5,players,rivals:[{row:armySeries[0].stages[0].row}]};
  const s=makeLane(run);
  assert.deepEqual([s.version,s.flow,s.cash],[4,1,300]);
- assert.deepEqual(Array.from({length:7},(_,i)=>cashLimit(i+1)),[450,950,1650,2450,3300,4250,5500]);
- assert.ok(s.deck.every(unit=>unit.cost>=4000&&unit.cost<=5000&&requiredFlow(unit.cost)>=6&&requiredFlow(unit.cost)<=7));
- const expensive=s.deck.findIndex(unit=>unit.cost>cashLimit(6));
+ assert.deepEqual(Array.from({length:7},(_,i)=>cashLimit(i+1,4)),[450,950,1650,2450,3300,4250,5500]);
+ assert.ok(s.deck.every(unit=>unit.cost>=4000&&unit.cost<=5000&&requiredFlow(unit.cost,4)>=6&&requiredFlow(unit.cost,4)<=7));
+ const expensive=s.deck.findIndex(unit=>unit.cost>cashLimit(6,4));
  assert.ok(expensive>=0);
  for(let i=1;i<=6;i++){
   assert.equal(s.flow,i);
-  assert.ok(flowCost(i,4)<=cashLimit(i));
-  const limit=i===1?cashLimit(i):flowCost(i,4);
+  assert.ok(flowCost(i,4)<=cashLimit(i,4));
+  const limit=i===1?cashLimit(i,4):flowCost(i,4);
   while(s.cash<limit&&s.status==='fighting')stepLane(s);
   assert.equal(laneOrder(s,expensive),false);
   assert.ok(laneOrder(s,10));
@@ -7239,12 +7255,12 @@ test('Army guidance recommends only open chapters and handles the last trilogy',
  assert.ok(armySeries.every(s=>wallet.armySeries[s.key]===7));
 });
 
-test('Army elite Flow gates and stats affect new player deployments only',async()=>{
+test('Army v7 elite Flow gates and stats affect new player deployments only',async()=>{
  const rows=await pool('Extreme Demon'),series=armySeries[0];
  const roster=[...rows.filter(r=>[6,7,8,11,151].includes(r[10])),(await pool('Impossible'))[0]];
  assert.equal(roster.length,6);
  for(const row of roster){
-  const card={row},run={seriesKey:series.key,chapter:0,towerLevel:5,players:[card],rivals:[card]};
+  const card={row},run={laneVersion:7,seriesKey:series.key,chapter:0,towerLevel:5,players:[card],rivals:[card]};
   const s=makeLane(run),prev=makeLane({...run,laneVersion:5}),unit=s.deck[0],old=prev.deck[0];
   const [flow,hp,atk]=row[6]==='Impossible'?[7,10,15]:row[10]<=10?[6,8,12]:row[10]===11?[5,5,8]:[4,3,5];
   assert.equal(unit.flow,flow);
@@ -7253,12 +7269,12 @@ test('Army elite Flow gates and stats affect new player deployments only',async(
   assert.equal(unit.attack,Math.round(old.attack*(100+atk)/100));
   assert.equal(s.enemies[0].attack,prev.enemies[0].attack);
   assert.equal(s.enemies[0].hp,prev.enemies[0].hp);
-  s.cash=cashLimit(flow-1);s.flow=flow-1;
+  s.cash=cashLimit(flow-1,7);s.flow=flow-1;
   assert.equal(laneOrder(s,0),false);
-  s.flow=flow;s.cash=cashLimit(flow);
+  s.flow=flow;s.cash=cashLimit(flow,7);
   assert.ok(laneOrder(s,0));
   assert.equal(laneOrder(s,0),false);
-  prev.flow=requiredFlow(old.cost);prev.cash=old.cost;
+  prev.flow=requiredFlow(old.cost,5);prev.cash=old.cost;
   assert.ok(laneOrder(prev,0));
  }
 });
@@ -7286,17 +7302,17 @@ test('Live Army Flow takes time, cannot be rushed and replays the same cooldown'
  const series=armySeries[0],starter={row:series.stages[0].row};
  const run={seriesKey:series.key,chapter:0,towerLevel:5,players:[starter],rivals:[starter]};
  const s=makeLane(run);
- assert.equal(s.version,7);
- assert.equal(flowCost(1),380);
- for(let i=0;i<99;i++)stepLane(s);
- assert.equal(s.cash,450);
+ assert.equal(s.version,8);
+ assert.equal(flowCost(1),280);
+ for(let i=0;i<59;i++)stepLane(s);
+ assert.equal(s.cash,550);
  assert.equal(laneOrder(s,10),false);
  stepLane(s);
  assert.ok(laneOrder(s,10));
  assert.equal(s.flow,2);
- assert.equal(s.flowReady,260);
+ assert.equal(s.flowReady,160);
  assert.equal(laneOrder(s,10),false);
- assert.throws(()=>recoverLane(run,[[99,10]],100),/Invalid deployment/);
+ assert.throws(()=>recoverLane(run,[[59,10]],60),/Invalid deployment/);
  assert.deepEqual(recoverLane(run,s.orders,s.tick),s);
  const funded=makeLane(run);
  // A full bank and even an uncontested lane cannot bypass any cooldown.
@@ -7307,13 +7323,106 @@ test('Live Army Flow takes time, cannot be rushed and replays the same cooldown'
   assert.ok(laneOrder(funded,10));
  }
  assert.equal(funded.flow,7);
- assert.equal(funded.tick,65*20);
+ assert.equal(funded.tick,38*20);
 });
 
-test('Army bosses overlap, regulars respawn, and the old draw timer does not stop waves',async()=>{
+test('Army starters stay affordable after training and player Demon bonuses climb with difficulty',async()=>{
+ const {startCash,cashPerSecond,canOrder}=await import('../web/lane-battle.js');
+ assert.deepEqual([startCash(),cashPerSecond(1),startCash(7),cashPerSecond(1,7)],[550,70,300,44]);
+ for(const name of difficulties.slice(0,6)){
+  const row=(await pool(name))[0],player={row,training:{xp:xpAt(50)},finish:'antimatter'};
+  const lane=makeLane({seriesKey:armySeries[0].key,chapter:0,players:[player],rivals:[{row}]});
+  assert.ok(canOrder(lane,0),name);
+ }
+ const bonuses=[[2,8,8],[2,18,18],[2,32,32],[3,50,50],[4,120,125],[5,130,135],[6,140,145],[7,160,165]];
+ const extremes=await pool('Extreme Demon');
+ const rows=[...await Promise.all(difficulties.slice(6,10).map(async name=>(await pool(name))[0])),
+  ...[151,11,1].map(rank=>extremes.find(row=>row[10]===rank)),(await pool('Impossible'))[0]];
+ rows.forEach((row,i)=>{
+  const unit=laneCard({row}),base=laneCard({row},8,false),[flow,hp,atk]=bonuses[i];
+  assert.equal(unit.flow,flow);
+  assert.equal(base.boost,undefined);
+  assert.equal(unit.maxHp,Math.round(base.maxHp*(100+hp)/100));
+  assert.equal(unit.attack,Math.round(base.attack*(100+atk)/100));
+  assert.ok(unit.cost<=cashLimit(flow));
+ });
+});
+
+test('Army loans one starter only when all available prints are Demons',async()=>{
+ const {armyTrialSlots}=await import('../web/lane-battle.js');
+ const {armyTrialIds}=await import('../web/army-trilogy.js');
+ const {prepareGameAction}=await import('../web/game-rules.js');
+ const row=(await pool('Hard Demon'))[0],demon={id:row[0],row,copies:1},now=123456;
+ const w={...newWallet(),playerXp:playerXpAt(8)},series=armySeries[0],id=armyTrialIds[0];
+ const easy={id,row:(await pool('Easy')).find(r=>r[0]===id),copies:1};
+ assert.deepEqual(armyTrialSlots([],w,now),armyTrialIds);
+ assert.deepEqual(armyTrialSlots([demon],w,now),[id]);
+ assert.deepEqual(armyTrialSlots([demon,easy],w,now),[]);
+ assert.deepEqual(armyTrialSlots([demon],{injuries:{[demon.id]:now+1}},now),[]);
+ const start=async ids=>(await prepareGameAction('army.begin',{ids,seriesKey:series.key,map:series.map,
+  chapter:0,tier:series.stages[0].tier,encounterVersion:armyEncounterVersion},pool)).apply(w,[demon],new Map(),now,true);
+ await assert.rejects(start([id,id]),/owned Army/);
+ await assert.rejects(start([armyTrialIds[1]]),/owned Army/);
+ const run=await start([id,demon.id]);
+ assert.ok(laneOrder(makeLane(run),0));
+});
+
+test('Dorabae 6-2 staggers waves and is winnable with untrained Insane and Hard Demon cards',async()=>{
+ const {activeRivals,laneHz}=await import('../web/lane-battle.js');
+ const series=armySeries.find(s=>s.key==='choose-way'),chapter=1,tier=series.stages[chapter].tier;
+ const rows=await pool(difficulties[tier]),hard=await pool('Hard Demon');
+ const run={seriesKey:series.key,chapter,tier,towerLevel:1,encounterVersion:armyEncounterVersion,
+  players:[{row:rows.find(r=>r[0]===12057578)},{row:hard.find(r=>r[0]===4284013)}], // Unity and Nine Circles
+  rivals:armyRivals(rows,tier,chapter,series)};
+ const s=makeLane(run);
+ assert.ok(laneOrder(s,0));
+ let spawns=0,last=0;
+ while(s.status==='fighting'&&s.tick<120*laneHz){
+  if(s.tick%10===0)laneOrder(s,s.flow===1?10:1);
+  stepLane(s);
+  const living=activeRivals(s);
+  assert.ok(living.filter(r=>!r.boss).length<=3);
+  assert.ok(living.filter(r=>r.boss).length<=1);
+  if(s.kills+living.length!==spawns){
+   assert.equal(s.kills+living.length,++spawns);
+   assert.ok(s.tick-last>=3*laneHz);
+   last=s.tick;
+  }
+ }
+ assert.equal(s.status,'won');
+ assert.deepEqual(recoverLane(run,s.orders,s.tick),s);
+ const idle=makeLane(run);
+ while(idle.status==='fighting'&&idle.tick<120*laneHz){
+  stepLane(idle);
+  assert.ok(activeRivals(idle).filter(r=>!r.boss).length<=3);
+ }
+ assert.equal(idle.status,'lost');
+});
+
+test('A living boss blocks a second boss and the return clock starts on defeat',()=>{
+ const entry={row:armySeries[0].stages[0].row};
+ const s=makeLane({seriesKey:armySeries[0].key,chapter:0,players:[entry],rivals:[entry]});
+ s.towers[0].hp=1e9;
+ const first=s.nextBoss;
+ while(s.tick<=first+s.bossInterval)stepLane(s);
+ assert.equal(s.bosses,1);
+ assert.equal(s.nextBoss,null);
+ assert.ok(laneOrder(s,0));
+ s.enemies[0].hp=1;s.enemies[0].x=s.units[0].x+1;
+ stepLane(s);
+ assert.equal(s.nextBoss,s.tick+s.bossInterval);
+ const due=s.nextBoss;
+ s.towers[1].hp=1e9;
+ while(s.tick<due-1)stepLane(s);
+ assert.equal(s.bosses,1);
+ stepLane(s);
+ assert.equal(s.bosses,2);
+});
+
+test('Legacy v7 Army bosses overlap, regulars respawn, and the old draw timer does not stop waves',async()=>{
  const {activeRivals,laneTimeout}=await import('../web/lane-battle.js');
  const series=armySeries[0],entry={row:series.stages[0].row};
- const s=makeLane({seriesKey:series.key,chapter:0,players:[entry],rivals:[entry,entry]});
+ const s=makeLane({laneVersion:7,seriesKey:series.key,chapter:0,players:[entry],rivals:[entry,entry]});
  s.towers[0].hp=1e9;
  const first=s.nextBoss;
  while(s.tick<first+s.bossInterval-1)stepLane(s);
@@ -7847,7 +7956,7 @@ test('Army styles change movement on new lanes and owned finishes are allocated 
  assert.equal(result.status,200,info.error);
  const run=info.result;
  assert.deepEqual(run.players.map(p=>[p.finish,p.edition]),[['holo',23],['antimatter',32]]);
- assert.equal(run.laneVersion,7);
+ assert.equal(run.laneVersion,8);
  const deployed=makeLane(run).deck[0],prior=makeLane({...run,laneVersion:6}).deck[0];
  assert.ok(deployed.combatStyle&&deployed.stylePerk);
  assert.ok(deployed.reach>prior.reach||deployed.speed>prior.speed||deployed.cooldown<prior.cooldown);
