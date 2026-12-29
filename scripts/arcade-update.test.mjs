@@ -750,6 +750,8 @@ test('Server word bank allows safe dictionary guesses and keeps all 3000 answers
  assert.ok(words.size>6000);
  for(const w of ['REBAR','SLATE','CRANE','APPLE','LIGHT','GRAPE','SHARE','BLOCK','CLASS','RAPID'])assert.ok(words.has(w),w);
  for(const w of words)assert.ok(safeWord(w));
+ assert.equal(safeWord('PORMO'),false);
+ assert.ok(!wordBank.extras.split(' ').includes('PORMO'));
  assert.equal(wordBank.answers.length,3000);
  for(const [word,type,id] of wordBank.answers){
   assert.ok(safeWord(word)&&word!=='REBAR'&&['Level','Creator'].includes(type)&&id>0);
